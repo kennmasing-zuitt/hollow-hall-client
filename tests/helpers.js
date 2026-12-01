@@ -1,15 +1,41 @@
 import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
+import { clearCsrf } from "../src/api.js";
+import { resetMockServer } from "../src/mocks/adapter.js";
 import { routes } from "../src/router.js";
+import { installAuthGuard } from "../src/routerGuard.js";
 
-// Mount a component with a fresh Pinia store and an in-memory router.
-export async function mountAt(component, path = "/") {
+// Fresh mock server (no session) and empty web storage for each test.
+export function resetEnvironment() {
+    resetMockServer();
+    clearCsrf();
+    localStorage.clear();
+    sessionStorage.clear();
+}
+
+// A fresh Pinia store and an in-memory router. Pass { guard: true } to also install
+// the sign-in guard.
+export async function createTestApp({ guard = false } = {}) {
     const pinia = createPinia();
     setActivePinia(pinia);
     const router = createRouter({ history: createMemoryHistory(), routes });
+    if (guard) installAuthGuard(router);
+    return { pinia, router };
+}
+
+// Mount a component at a path.
+export async function mountAt(component, path = "/", options = {}) {
+    const { pinia, router } = await createTestApp(options);
     router.push(path);
     await router.isReady();
     const wrapper = mount(component, { global: { plugins: [pinia, router] } });
     return { wrapper, router, pinia };
+}
+
+// Keys in web storage, ignoring vue-router's own scroll position entry.
+export function storedKeys() {
+    return [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter(
+        (key) => key !== "vue-router:scroll",
+    );
 }
