@@ -45,7 +45,18 @@
         },
     );
 
-    onBeforeUnmount(() => lockScroll(false));
+    // The sheet is for small screens: close it (and free the page scroll) if the window grows.
+    const wide =
+        typeof window.matchMedia === "function" ? window.matchMedia("(min-width: 768px)") : null;
+    const onWide = (event) => {
+        if (event.matches && props.open) emit("close");
+    };
+    wide?.addEventListener?.("change", onWide);
+
+    onBeforeUnmount(() => {
+        wide?.removeEventListener?.("change", onWide);
+        lockScroll(false);
+    });
 
     function onKeydown(event) {
         if (event.key === "Escape") {

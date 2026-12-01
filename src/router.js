@@ -55,6 +55,14 @@ export const routes = [
 export const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
     routes,
+    scrollBehavior(to, from, saved) {
+        if (saved) return saved;
+        // Moving between pages of the events list: back to the top.
+        if (to.name === "Events" && from.name === "Events" && to.query.page !== from.query.page) {
+            return { top: 0 };
+        }
+        return false;
+    },
 });
 
 installAuthGuard(router);

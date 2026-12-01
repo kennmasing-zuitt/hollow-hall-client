@@ -215,6 +215,27 @@ describe("EventsPage URL", () => {
             "Ben&Ben",
         );
     });
+
+    it("keeps page 2 when back/forward changes the search text and the URL", async () => {
+        const { wrapper, router } = await mountEvents("/events?q=hollow");
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        await router.push("/events?page=2");
+        await vi.advanceTimersByTimeAsync(450);
+        vi.useRealTimers();
+        await flushPromises();
+        expect(wrapper.get("input[type=search]").element.value).toBe("");
+        expect(router.currentRoute.value.query).toEqual({ page: "2" });
+    });
+
+    it("typing new text still goes back to page 1", async () => {
+        const { wrapper, router } = await mountEvents("/events?page=2");
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        await wrapper.get("input[type=search]").setValue("ben");
+        await vi.advanceTimersByTimeAsync(300);
+        vi.useRealTimers();
+        await flushPromises();
+        expect(router.currentRoute.value.query).toEqual({ q: "ben" });
+    });
 });
 
 describe("EventsPage empty and error states", () => {
@@ -222,6 +243,7 @@ describe("EventsPage empty and error states", () => {
         const { wrapper, router } = await mountEvents("/events?q=zzzz-no-such-act");
         expect(wrapper.get(".state-empty").text()).toContain("No events match");
         expect(wrapper.get("h1").text()).toBe("0 events");
+        expect(wrapper.get("h1").attributes("aria-live")).toBe("polite");
         await wrapper.get(".state-empty .btn-primary").trigger("click");
         await flushPromises();
         expect(router.currentRoute.value.query).toEqual({});

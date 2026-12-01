@@ -81,10 +81,14 @@
 
     function applySearch() {
         clearTimer();
-        go({ ...state.value, q: searchText.value, page: 1 });
+        // The page only goes back to 1 when the search text really changed.
+        const changed = searchText.value.trim() !== state.value.q;
+        go({ ...state.value, q: searchText.value, page: changed ? 1 : state.value.page });
     }
     watch(searchText, () => {
         clearTimer();
+        // The text already matches the URL (e.g. it was filled from back/forward): nothing to apply.
+        if (searchText.value.trim() === state.value.q) return;
         searchTimer = setTimeout(applySearch, SEARCH_DELAY_MS);
     });
     // Back/forward or Clear changed the URL: show its text.
@@ -94,7 +98,6 @@
             if (q !== searchText.value.trim()) {
                 clearTimer();
                 searchText.value = q;
-                clearTimer();
             }
         },
     );
@@ -152,7 +155,7 @@
     <section class="events-page">
         <header class="events-head">
             <div class="label-lg">What's on /</div>
-            <h1 class="display hollow events-count">{{ countWord }}</h1>
+            <h1 class="display hollow events-count" aria-live="polite">{{ countWord }}</h1>
 
             <form class="events-search" role="search" @submit.prevent="applySearch">
                 <label for="events-q" class="visually-hidden">Search events or acts</label>
@@ -204,7 +207,7 @@
             />
             <EmptyState
                 v-else-if="result.items.length === 0"
-                title="No events match"
+                :title="anyActive ? 'No events match' : 'No events yet'"
                 :message="
                     anyActive
                         ? 'Try a different name, day or venue, or clear the filters.'
