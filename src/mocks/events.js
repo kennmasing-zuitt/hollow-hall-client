@@ -24,6 +24,30 @@ const ga = (price, extra = {}) => ({
 });
 const vip = (price, extra = {}) => ({ id: "vip", name: "VIP", price, soldOut: false, ...extra });
 
+// Detail-page fields (EBS-6). Events without them simply hide those sections.
+// TODO(EBS-6): field names are guesses until the backend exists.
+const MAIN_STAGE_ADDRESS = "Hollow Hall Main Stage, Araneta Ave, Quezon City";
+const STANDARD_FAQ = [
+    {
+        q: "Is the venue outdoors?",
+        a: "The Main Stage is covered. The standing area is open-air, so bring a light rain jacket.",
+    },
+    {
+        q: "Is there a shuttle?",
+        a: "A free shuttle runs from the nearest train station from gates until one hour after the show.",
+    },
+    {
+        q: "Can I change the name on my ticket?",
+        a: "Yes, up to 48 hours before gates. Open My bookings and choose the ticket.",
+    },
+];
+const STANDARD_FACTS = [
+    { label: "Weather", value: "Rain or shine" },
+    { label: "Photos", value: "Phones only, no pro cameras" },
+    { label: "Policy", value: "Paid tickets are not refunded" },
+    { label: "Access", value: "Ramp and lift at the east gate" },
+];
+
 export const mockEvents = [
     {
         id: "1",
@@ -38,7 +62,25 @@ export const mockEvents = [
         status: "scheduled",
         soldOut: false,
         pick: false,
-        tiers: [ga(2500), vip(6500)],
+        description:
+            "SB19 close the Simula at Wakas era where it began: a homecoming trilogy finale under the open sky, with four stages, fireworks and the full trilogy setlist.",
+        guestsNote: "Special guests to be announced",
+        ageLimit: "7 and up",
+        venueAddress: MAIN_STAGE_ADDRESS,
+        goodToKnow: STANDARD_FACTS,
+        faq: STANDARD_FAQ,
+        tiers: [
+            ga(2500, { remaining: 240 }),
+            vip(6500, { remaining: 12 }),
+            { id: "gold", name: "Gold", price: 4200, soldOut: true },
+            {
+                id: "skybox",
+                name: "Skybox",
+                price: null,
+                soldOut: false,
+                onRequest: true,
+            },
+        ],
     },
     {
         id: "2",
@@ -54,7 +96,17 @@ export const mockEvents = [
         soldOut: false,
         // TODO(EBS-4): this flag is a stand-in until EBS-19 decides how the team picks the Pick of the week.
         pick: true,
-        tiers: [ga(2000), vip(5500)],
+        description:
+            "BINI take over the Main Stage for one night: the full Biniverse setlist, a live band and a closing run of the fan-voted favourites.",
+        guestsNote: "",
+        ageLimit: "All ages",
+        venueAddress: MAIN_STAGE_ADDRESS,
+        goodToKnow: STANDARD_FACTS,
+        faq: STANDARD_FAQ,
+        tiers: [
+            ga(2000, { remaining: 400, salesEndAt: daysFromNow(2, "23:00") }),
+            vip(5500, { remaining: 30 }),
+        ],
     },
     {
         id: "3",
@@ -159,6 +211,8 @@ export const mockEvents = [
         status: "cancelled",
         soldOut: false,
         pick: false,
+        description: "This festival day was cancelled. We will announce a new date soon.",
+        ageLimit: "All ages",
         tiers: [ga(2200)],
     },
     {
@@ -174,6 +228,15 @@ export const mockEvents = [
         status: "scheduled",
         soldOut: true,
         pick: false,
+        description:
+            "Two of the funniest people in Manila share one big room. Every ticket for this night is gone.",
+        ageLimit: "18 and up",
+        faq: [
+            {
+                q: "Will more tickets be released?",
+                a: "Returned tickets go back on sale here without notice. Check again closer to the show.",
+            },
+        ],
         tiers: [ga(1200, { soldOut: true }), vip(2800, { soldOut: true })],
     },
     {

@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import CheckoutPlaceholderPage from "./pages/CheckoutPlaceholderPage.vue";
 import ErrorPage from "./pages/ErrorPage.vue";
+import EventDetailPage from "./pages/EventDetailPage.vue";
 import EventsPage from "./pages/EventsPage.vue";
 import HomePage from "./pages/HomePage.vue";
 import NoAccessPage from "./pages/NoAccessPage.vue";
@@ -12,7 +13,6 @@ import { installAuthGuard } from "./routerGuard.js";
 // `meta` marks who may open it: requiresAuth (signed in) or requiresAdmin (admin role).
 // Routes without those flags are public.
 const placeholders = [
-    { path: "/events/:id", name: "EventDetail", title: "Event" },
     { path: "/vip", name: "VIP", title: "VIP" },
     { path: "/my-bookings", name: "MyBookings", title: "My bookings", requiresAuth: true },
     { path: "/account", name: "Account", title: "Account", requiresAuth: true },
@@ -33,6 +33,12 @@ const devRoutes = import.meta.env.DEV
 export const routes = [
     { path: "/", name: "Home", component: HomePage },
     { path: "/events", name: "Events", component: EventsPage, meta: { title: "Events" } },
+    {
+        path: "/events/:id",
+        name: "EventDetail",
+        component: EventDetailPage,
+        meta: { title: "Event" },
+    },
     ...placeholders.map(({ path, name, title, ...access }) => ({
         path,
         name,

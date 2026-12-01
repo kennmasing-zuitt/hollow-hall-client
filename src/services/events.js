@@ -7,6 +7,14 @@ export async function fetchUpcomingEvents() {
     return data;
 }
 
+// One event with its tiers and details. A missing event rejects with a 404 response.
+// TODO(EBS-6): the detail fields (description, faq, goodToKnow, remaining, salesEndAt,
+// onRequest) are guesses until the backend exists.
+export async function fetchEvent(id) {
+    const { data } = await api.get(`/events/${encodeURIComponent(id)}`);
+    return data;
+}
+
 // The team's Pick of the week, or null when nobody has set one.
 export async function fetchPickOfWeek() {
     const { data } = await api.get("/events/pick");
