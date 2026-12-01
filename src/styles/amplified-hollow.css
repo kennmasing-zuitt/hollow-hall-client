@@ -629,7 +629,7 @@ input:focus-visible,
     grid-row: 1;
 }
 
-.signin-form {
+.signin-main {
     grid-column: 1 / span 5;
     grid-row: 2;
 }
@@ -637,6 +637,22 @@ input:focus-visible,
 .signin-summary {
     grid-column: 7 / span 5;
     grid-row: 1 / span 2;
+}
+
+.signin-photo {
+    grid-column: 7 / span 6;
+    grid-row: 1 / span 2;
+}
+
+.signin-photo-text {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    bottom: 24px;
+    margin: 0;
+    color: var(--ah-white);
+    font-size: 4.5rem;
+    line-height: 0.88;
 }
 
 .signin-title {
@@ -650,11 +666,80 @@ input:focus-visible,
     margin: 0 0 32px;
 }
 
-.signin-field {
+.field {
     display: flex;
     flex-direction: column;
     gap: 8px;
     margin-bottom: 24px;
+}
+
+.field-error,
+.field-hint {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+.field-error {
+    color: var(--ah-signal);
+}
+
+.field-hint {
+    color: var(--ah-ash);
+}
+
+/* Error state: signal border, no Bootstrap icon or glow. */
+.form-control.is-invalid,
+.form-control.is-invalid:focus {
+    padding-right: 16px;
+    border-color: var(--ah-signal);
+    background-image: none;
+    box-shadow: none;
+}
+
+.signin-email-chip {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 24px;
+}
+
+.signin-email-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 48px;
+    padding: 0 16px;
+    border: 1px solid var(--ah-rule);
+    background: var(--ah-stage);
+}
+
+.signin-email {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--ah-white);
+}
+
+.signin-change {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ah-bone);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    cursor: pointer;
+}
+
+.signin-change:hover {
+    color: var(--ah-white);
+}
+
+.signin-terms {
+    margin: 24px 0 0;
+    color: var(--ah-ash);
+    font-size: 0.875rem;
 }
 
 .signin-error {
@@ -731,8 +816,9 @@ input:focus-visible,
 
 @media (max-width: 991.98px) {
     .signin-head,
-    .signin-form,
-    .signin-summary {
+    .signin-main,
+    .signin-summary,
+    .signin-photo {
         grid-column: 1 / -1;
         grid-row: auto;
     }
@@ -749,6 +835,11 @@ input:focus-visible,
 
     .signin-title {
         font-size: 2.5rem;
+    }
+
+    /* Photo panel is for desktop and tablet only. */
+    .signin-photo {
+        display: none;
     }
 
     .ticket-summary {
