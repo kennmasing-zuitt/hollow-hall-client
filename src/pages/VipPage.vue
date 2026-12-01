@@ -123,7 +123,7 @@
     .vip-headline {
         max-width: 18ch;
         color: var(--ah-white);
-        font-size: clamp(2rem, 4.5vw, 3.5rem);
+        font-size: clamp(2.5rem, 4.5vw, 3.5rem);
         line-height: 1;
     }
     .vip-links {

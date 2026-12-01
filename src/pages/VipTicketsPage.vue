@@ -163,7 +163,7 @@
     .vip-tickets-title {
         margin: 0 0 32px;
         color: var(--ah-white);
-        font-size: clamp(2.25rem, 5vw, 4rem);
+        font-size: clamp(2.5rem, 5vw, 4rem);
         line-height: 1;
     }
     .vip-tickets-tier {
