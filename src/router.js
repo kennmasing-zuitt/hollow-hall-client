@@ -1,15 +1,22 @@
 import { createRouter, createWebHistory } from "vue-router";
+import CheckoutPlaceholderPage from "./pages/CheckoutPlaceholderPage.vue";
 import ErrorPage from "./pages/ErrorPage.vue";
 import HomePage from "./pages/HomePage.vue";
+import NoAccessPage from "./pages/NoAccessPage.vue";
 import PlaceholderPage from "./pages/PlaceholderPage.vue";
+import SignInPage from "./pages/SignInPage.vue";
+import { installAuthGuard } from "./routerGuard.js";
 
 // Pages that later tickets replace. Each one shows a "Coming soon" state for now.
+// `meta` marks who may open it: requiresAuth (signed in) or requiresAdmin (admin role).
+// Routes without those flags are public.
 const placeholders = [
     { path: "/events", name: "Events", title: "Events" },
+    { path: "/events/:id", name: "EventDetail", title: "Event" },
     { path: "/vip", name: "VIP", title: "VIP" },
-    { path: "/sign-in", name: "SignIn", title: "Sign in" },
-    { path: "/my-bookings", name: "MyBookings", title: "My bookings" },
-    { path: "/account", name: "Account", title: "Account" },
+    { path: "/my-bookings", name: "MyBookings", title: "My bookings", requiresAuth: true },
+    { path: "/account", name: "Account", title: "Account", requiresAuth: true },
+    { path: "/admin", name: "Admin", title: "Admin", requiresAdmin: true },
 ];
 
 // Developer-only page to check the photo looks. Not in the nav and not in the production build.
@@ -25,12 +32,21 @@ const devRoutes = import.meta.env.DEV
 
 export const routes = [
     { path: "/", name: "Home", component: HomePage },
-    ...placeholders.map(({ path, name, title }) => ({
+    ...placeholders.map(({ path, name, title, ...access }) => ({
         path,
         name,
         component: PlaceholderPage,
-        meta: { title },
+        meta: { title, ...access },
     })),
+    { path: "/sign-in", name: "SignIn", component: SignInPage, meta: { title: "Sign in" } },
+    { path: "/no-access", name: "NoAccess", component: NoAccessPage, meta: { title: "No access" } },
+    {
+        // Book goes here with ?tier=<id>&qty=<n>. The real checkout is a later ticket.
+        path: "/events/:id/checkout",
+        name: "Checkout",
+        component: CheckoutPlaceholderPage,
+        meta: { title: "Checkout", requiresAuth: true },
+    },
     ...devRoutes,
     { path: "/:pathMatch(.*)*", name: "Error", component: ErrorPage },
 ];
@@ -39,3 +55,5 @@ export const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
     routes,
 });
+
+installAuthGuard(router);
