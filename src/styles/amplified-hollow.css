@@ -409,6 +409,23 @@ input:focus-visible,
     margin-top: 32px;
 }
 
+/* Chip: a small red label (DESIGN.md "chip"). Sold out uses the rule colour, never a grayed-out red. */
+
+.chip {
+    display: inline-block;
+    padding: 6px 10px;
+    background: var(--ah-primary);
+    color: var(--ah-white);
+    font: 700 0.8125rem/1 var(--ah-font-label);
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+}
+
+.chip-sold-out {
+    background: var(--ah-rule);
+    color: var(--ah-bone);
+}
+
 /* Footer */
 
 .ah-footer {
@@ -763,6 +780,11 @@ input:focus-visible,
     .ah-footer {
         padding-top: 64px;
         padding-bottom: 32px;
+    }
+
+    /* The pinned Book bar (56px) would cover the end of the footer. */
+    body:has(.hero-book) .ah-footer {
+        padding-bottom: 88px;
     }
 
     .ah-newsletter-row {
