@@ -26,6 +26,13 @@ describe("router guard", () => {
         });
     }
 
+    it("a guest opening the profile lands on sign-in", async () => {
+        const { router } = await createTestApp({ guard: true });
+        const route = await go(router, "/account/profile");
+        expect(route.name).toBe("SignIn");
+        expect(route.query.redirect).toBe("/account/profile");
+    });
+
     it("a guest going to checkout lands on sign-in and keeps the same link", async () => {
         const { router } = await createTestApp({ guard: true });
         const route = await go(router, checkout);

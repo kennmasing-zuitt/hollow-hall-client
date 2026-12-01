@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
+import AccountPage from "./pages/AccountPage.vue";
 import CheckoutPlaceholderPage from "./pages/CheckoutPlaceholderPage.vue";
 import ErrorPage from "./pages/ErrorPage.vue";
 import EventDetailPage from "./pages/EventDetailPage.vue";
@@ -6,6 +7,7 @@ import EventsPage from "./pages/EventsPage.vue";
 import HomePage from "./pages/HomePage.vue";
 import NoAccessPage from "./pages/NoAccessPage.vue";
 import PlaceholderPage from "./pages/PlaceholderPage.vue";
+import ProfilePage from "./pages/ProfilePage.vue";
 import SignInPage from "./pages/SignInPage.vue";
 import VipIndexPage from "./pages/VipIndexPage.vue";
 import VipPage from "./pages/VipPage.vue";
@@ -17,7 +19,6 @@ import { installAuthGuard } from "./routerGuard.js";
 // Routes without those flags are public.
 const placeholders = [
     { path: "/my-bookings", name: "MyBookings", title: "My bookings", requiresAuth: true },
-    { path: "/account", name: "Account", title: "Account", requiresAuth: true },
     { path: "/admin", name: "Admin", title: "Admin", requiresAdmin: true },
 ];
 
@@ -48,6 +49,18 @@ export const routes = [
         name: "VipTickets",
         component: VipTicketsPage,
         meta: { title: "VIP tickets" },
+    },
+    {
+        path: "/account",
+        name: "Account",
+        component: AccountPage,
+        meta: { title: "Account", requiresAuth: true },
+    },
+    {
+        path: "/account/profile",
+        name: "Profile",
+        component: ProfilePage,
+        meta: { title: "Profile", requiresAuth: true },
     },
     ...placeholders.map(({ path, name, title, ...access }) => ({
         path,

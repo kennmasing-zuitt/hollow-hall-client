@@ -1,6 +1,12 @@
 <script setup>
     import { useTemplateRef, watch } from "vue";
-    import { RouterLink, useRoute, useRouter } from "vue-router";
+    import {
+        isNavigationFailure,
+        NavigationFailureType,
+        RouterLink,
+        useRoute,
+        useRouter,
+    } from "vue-router";
     import { useAuthStore } from "../../stores/auth.js";
 
     const route = useRoute();
@@ -17,8 +23,10 @@
     );
 
     async function signOut() {
+        // Go home first: a page can ask to confirm (unsaved changes). Sign out only if we left.
+        const failure = await router.push("/");
+        if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) return;
         await auth.signOut();
-        router.push("/");
     }
 </script>
 
