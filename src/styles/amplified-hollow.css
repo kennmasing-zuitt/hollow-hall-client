@@ -858,3 +858,15 @@ input:focus-visible,
         display: none;
     }
 }
+
+/* VIP marks (EBS-7). Brass is only for VIP labels and thin VIP lines, never for buttons or fills. */
+
+.vip-label {
+    color: var(--ah-brass);
+}
+
+/* Brass colour for a 1px border: the selected VIP row and the VIP summary divider.
+   The element sets the border width and style; !important beats the component's own colour. */
+.vip-line {
+    border-color: var(--ah-brass) !important;
+}
