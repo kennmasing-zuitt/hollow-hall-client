@@ -12,3 +12,11 @@ export async function fetchPickOfWeek() {
     const { data } = await api.get("/events/pick");
     return data?.event ?? null;
 }
+
+// One page of the Events list. `params` is { q, when, date, venue, page }; empty values are fine.
+// Returns { items, page, pageSize, total, totalPages, venues }.
+// TODO(EBS-5): the endpoint and the response shape are guesses until the backend exists.
+export async function searchEvents(params = {}) {
+    const { data } = await api.get("/events/search", { params });
+    return data;
+}
