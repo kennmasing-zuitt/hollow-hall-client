@@ -1,0 +1,147 @@
+import { flushPromises } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../src/api.js";
+import HomePage from "../src/pages/HomePage.vue";
+import { fetchUpcomingEvents } from "../src/services/events.js";
+import { pickHero } from "../src/utils/events.js";
+import { mountAt, resetEnvironment } from "./helpers.js";
+
+beforeEach(resetEnvironment);
+
+let mounted = [];
+// Unmount after each test: a mounted faded photo keeps its one-per-screen claim.
+afterEach(() => {
+    vi.restoreAllMocks();
+    mounted.forEach((wrapper) => wrapper.unmount());
+    mounted = [];
+});
+
+async function mountHome() {
+    const result = await mountAt(HomePage, "/");
+    mounted.push(result.wrapper);
+    await flushPromises();
+    return result;
+}
+
+describe("HomePage", () => {
+    it("shows the loading state first", async () => {
+        const { wrapper } = await mountAt(HomePage, "/");
+        mounted.push(wrapper);
+        expect(wrapper.find(".state-loading").exists()).toBe(true);
+        expect(wrapper.find(".hero").exists()).toBe(false);
+        await flushPromises();
+        expect(wrapper.find(".state-loading").exists()).toBe(false);
+    });
+
+    it("shows one hero with the red duotone photo, linked to the event", async () => {
+        const { wrapper } = await mountHome();
+        const heroEvent = pickHero(await fetchUpcomingEvents());
+        expect(wrapper.findAll(".hero")).toHaveLength(1);
+        expect(wrapper.find(".hero .photo--duotone").exists()).toBe(true);
+        expect(wrapper.get(".hero h1").text()).toBe(heroEvent.title);
+        const links = wrapper.findAll(".hero a").map((a) => a.attributes("href"));
+        expect(links).toEqual([`/events/${heroEvent.id}`, `/events/${heroEvent.id}`]);
+        expect(wrapper.findAll(".btn-primary")).toHaveLength(1);
+    });
+
+    it("shows the pick of the week in faded colour with a solid title", async () => {
+        const { wrapper } = await mountHome();
+        const pickBlock = wrapper.get(".pick");
+        expect(pickBlock.find(".photo--faded").exists()).toBe(true);
+        expect(pickBlock.text()).toContain("Pick of the week");
+        expect(pickBlock.get(".pick-title").text()).toBe("BINI");
+        expect(pickBlock.get(".pick-title").classes()).not.toContain("hollow");
+        expect(pickBlock.attributes("href")).toBe("/events/2");
+        // Only one faded photo on the screen; cards are monochrome.
+        expect(wrapper.findAll(".photo--faded")).toHaveLength(1);
+        expect(wrapper.findAll(".photo--duotone")).toHaveLength(1);
+    });
+
+    it("hides the pick block when no event is picked", async () => {
+        const get = api.get.bind(api);
+        vi.spyOn(api, "get").mockImplementation((url, ...rest) =>
+            url === "/events/pick" ? Promise.resolve({ data: { event: null } }) : get(url, ...rest),
+        );
+        const { wrapper } = await mountHome();
+        expect(wrapper.find(".pick").exists()).toBe(false);
+        expect(wrapper.find(".photo--faded").exists()).toBe(false);
+        expect(wrapper.find(".hero").exists()).toBe(true);
+    });
+
+    it("still shows the page when only the pick request fails", async () => {
+        const get = api.get.bind(api);
+        vi.spyOn(api, "get").mockImplementation((url, ...rest) =>
+            url === "/events/pick" ? Promise.reject(new Error("down")) : get(url, ...rest),
+        );
+        const { wrapper } = await mountHome();
+        expect(wrapper.find(".hero").exists()).toBe(true);
+        expect(wrapper.find(".pick").exists()).toBe(false);
+        expect(wrapper.find(".state-error").exists()).toBe(false);
+    });
+
+    it("never shows the hero or the pick again in the lists", async () => {
+        const { wrapper } = await mountHome();
+        const heroHref = wrapper.get(".hero-book").attributes("href");
+        const listHrefs = wrapper
+            .findAll(".event-card, .event-row")
+            .map((link) => link.attributes("href"));
+        expect(listHrefs.length).toBeGreaterThan(0);
+        expect(listHrefs).not.toContain(heroHref);
+        expect(listHrefs).not.toContain("/events/2");
+    });
+
+    it("shows a retryable error, and Try again loads the page", async () => {
+        const get = api.get.bind(api);
+        let calls = 0;
+        vi.spyOn(api, "get").mockImplementation((url, ...rest) => {
+            calls += 1;
+            return calls <= 2 ? Promise.reject(new Error("down")) : get(url, ...rest);
+        });
+        const { wrapper } = await mountHome();
+        const error = wrapper.get(".state-error");
+        expect(error.text()).toContain("Try again");
+        expect(wrapper.find(".hero").exists()).toBe(false);
+
+        await error.get("button").trigger("click");
+        expect(wrapper.find(".state-loading").exists()).toBe(true);
+        await flushPromises();
+        expect(calls).toBe(4); // events + pick, twice
+        expect(wrapper.find(".state-error").exists()).toBe(false);
+        expect(wrapper.find(".hero").exists()).toBe(true);
+    });
+
+    it("shows the empty state when there are no events", async () => {
+        const get = api.get.bind(api);
+        vi.spyOn(api, "get").mockImplementation((url, ...rest) =>
+            url === "/events" ? Promise.resolve({ data: [] }) : get(url, ...rest),
+        );
+        const { wrapper } = await mountHome();
+        expect(wrapper.get("h1").text()).toContain("Nothing on yet");
+        expect(wrapper.get("a").attributes("href")).toBe("/events");
+        expect(wrapper.find(".hero").exists()).toBe(false);
+    });
+
+    it("category chips link to the events list", async () => {
+        const { wrapper } = await mountHome();
+        const hrefs = wrapper.findAll(".home-chip").map((a) => a.attributes("href"));
+        expect(hrefs).toEqual([
+            "/events",
+            "/events?category=P-Pop",
+            "/events?category=OPM",
+            "/events?category=Bands",
+            "/events?category=Comedy",
+            "/events?category=Festivals",
+            "/events?category=Free",
+        ]);
+    });
+
+    it("opens the event page when a card is clicked", async () => {
+        const { wrapper, router } = await mountHome();
+        const card = wrapper.get(".event-card");
+        const id = card.attributes("href").split("/").pop();
+        await card.trigger("click");
+        await flushPromises();
+        expect(router.currentRoute.value.name).toBe("EventDetail");
+        expect(router.currentRoute.value.params.id).toBe(id);
+    });
+});
