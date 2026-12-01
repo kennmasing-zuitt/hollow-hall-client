@@ -57,6 +57,12 @@ describe("tiers", () => {
         expect(tierAvailability(tier, now)).toBe("Sales ended");
     });
 
+    it("does not offer a tier with no tickets left", () => {
+        const tier = { id: "none", price: 100, remaining: 0 };
+        expect(isSelectable(tier, now)).toBe(false);
+        expect(tierAvailability(tier, now)).toBe("Sold out");
+    });
+
     it("limits the quantity to the tickets left", () => {
         expect(maxQtyFor(event.tiers[2])).toBe(3);
         expect(maxQtyFor(event.tiers[1])).toBe(6);

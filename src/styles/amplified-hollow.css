@@ -782,9 +782,10 @@ input:focus-visible,
         padding-bottom: 32px;
     }
 
-    /* The pinned Book bar (56px) would cover the end of the footer. */
-    body:has(.hero-book) .ah-footer {
-        padding-bottom: 88px;
+    /* The pinned Book bars (home hero, event page) would cover the end of the footer. */
+    body:has(.hero-book) .ah-footer,
+    body:has(.bookbar) .ah-footer {
+        padding-bottom: 96px;
     }
 
     .ah-newsletter-row {

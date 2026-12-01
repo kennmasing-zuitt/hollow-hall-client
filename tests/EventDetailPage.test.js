@@ -71,6 +71,15 @@ describe("EventDetailPage content", () => {
         expect(wrapper.text()).toContain("On request");
     });
 
+    it("uses h2 headings for the section labels and lists the lowest price", async () => {
+        const { wrapper } = await mountEvent();
+        const headings = wrapper.findAll("h2.label").map((h) => h.text());
+        expect(headings).toEqual(
+            expect.arrayContaining(["Lineup /", "About /", "Good to know /", "Getting here /"]),
+        );
+        expect(wrapper.text()).toMatch(/From\s*₱2,500/);
+    });
+
     it("shows the FAQ questions", async () => {
         const { wrapper } = await mountEvent();
         expect(wrapper.findAll(".faq-item")).toHaveLength(event1.faq.length);

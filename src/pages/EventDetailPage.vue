@@ -18,7 +18,7 @@
         totalFor,
     } from "../utils/booking.js";
     import { isCancelled, lowestPrice } from "../utils/events.js";
-    import { formatTime } from "../utils/format.js";
+    import { formatPrice, formatTime } from "../utils/format.js";
 
     const route = useRoute();
     const router = useRouter();
@@ -105,7 +105,9 @@
         ]
             .filter(Boolean)
             .join(" · ");
+        const from = lowestPrice(e);
         return [
+            { label: "From", value: from === null ? "" : formatPrice(from) },
             { label: "Age", value: e.ageLimit },
             { label: "Gates / show", value: gatesShow },
             ...(e.goodToKnow ?? []),
@@ -115,7 +117,7 @@
 </script>
 
 <template>
-    <section class="event-page" :class="{ 'has-bar': status === 'ready' && !cancelled }">
+    <section class="event-page">
         <LoadingState v-if="status === 'loading'" class="event-state" label="Loading event" />
         <div v-else-if="status === 'error'" class="event-state">
             <ErrorState
@@ -161,7 +163,7 @@
 
                 <div class="col-12 col-lg-7 order-lg-1">
                     <section v-if="event.acts?.length" class="event-section">
-                        <div class="label">Lineup /</div>
+                        <h2 class="label event-heading">Lineup /</h2>
                         <ul class="display event-acts">
                             <li v-for="act in event.acts" :key="act">{{ act }}</li>
                         </ul>
@@ -171,22 +173,22 @@
                     </section>
 
                     <section v-if="event.description" class="event-section">
-                        <div class="label">About /</div>
+                        <h2 class="label event-heading">About /</h2>
                         <p class="event-about">{{ event.description }}</p>
                     </section>
 
                     <section class="event-section">
-                        <div class="label event-section-label">Good to know /</div>
+                        <h2 class="label event-heading event-section-label">Good to know /</h2>
                         <EventFacts :rows="goodToKnow" />
                     </section>
 
                     <section v-if="event.faq?.length" class="event-section">
-                        <div class="label event-section-label">Questions /</div>
+                        <h2 class="label event-heading event-section-label">Questions /</h2>
                         <FaqList :items="event.faq" />
                     </section>
 
                     <section class="event-section">
-                        <div class="label">Getting here /</div>
+                        <h2 class="label event-heading">Getting here /</h2>
                         <p class="event-venue">{{ event.venue }}</p>
                         <p v-if="venueLine" class="mono event-address">{{ venueLine }}</p>
                     </section>
@@ -224,6 +226,9 @@
     }
     .event-section {
         margin-bottom: 64px;
+    }
+    .event-heading {
+        margin: 0;
     }
     .event-section-label {
         margin-bottom: 16px;
@@ -274,10 +279,6 @@
     @media (max-width: 767.98px) {
         .event-page {
             padding: 0 0 64px;
-        }
-        /* Room for the pinned bar so it never covers the last section. */
-        .event-page.has-bar {
-            padding-bottom: 112px;
         }
         .event-body {
             margin-top: 40px;

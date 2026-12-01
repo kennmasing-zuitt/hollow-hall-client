@@ -14,9 +14,11 @@ export function clampQty(value, max = MAX_QTY) {
 const salesEnded = (tier, now) =>
     Boolean(tier.salesEndAt) && new Date(tier.salesEndAt).getTime() < new Date(now).getTime();
 
-// A tier a visitor can pick: on sale, not sold out, and not "on request".
+const noneLeft = (tier) => Number.isFinite(tier.remaining) && tier.remaining <= 0;
+
+// A tier a visitor can pick: on sale, not sold out, has tickets left, and not "on request".
 export function isSelectable(tier, now = new Date()) {
-    return !tier.soldOut && !tier.onRequest && !salesEnded(tier, now);
+    return !tier.soldOut && !tier.onRequest && !noneLeft(tier) && !salesEnded(tier, now);
 }
 
 export function selectableTiers(event, now = new Date()) {
@@ -45,7 +47,7 @@ export function totalFor(tier, qty) {
 // The availability line under a tier: "42 left", "Sales end SAT, DEC 5", "Sold out", "On request".
 export function tierAvailability(tier, now = new Date()) {
     if (tier.onRequest) return "On request";
-    if (tier.soldOut) return "Sold out";
+    if (tier.soldOut || noneLeft(tier)) return "Sold out";
     if (salesEnded(tier, now)) return "Sales ended";
     const parts = [];
     if (Number.isFinite(tier.remaining)) parts.push(`${tier.remaining} left`);
