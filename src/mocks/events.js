@@ -15,11 +15,14 @@ export function daysFromNow(days, time) {
 
 const MAIN_STAGE = "Hollow Hall Main Stage";
 
+// TODO(EBS-10): `inclusions` (what a tier gives you, shown in checkout) is a guess until the
+// backend exists. The VIP tier uses its `benefits` plus "General admission included".
 const ga = (price, extra = {}) => ({
     id: "ga",
     name: "General admission",
     price,
     soldOut: false,
+    inclusions: ["Entry to the event", "E-ticket by email"],
     ...extra,
 });
 // VIP tiers (EBS-7). Prices stay all-in pesos: general admission is included.

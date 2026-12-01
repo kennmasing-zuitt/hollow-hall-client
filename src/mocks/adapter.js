@@ -6,6 +6,7 @@
 // guesses until the backend exists. Update here and in api.js together.
 import { AxiosError } from "axios";
 import { mockEvents } from "./events.js";
+import { createHold, getHold, releaseHold, resetHolds } from "./holds.js";
 import { validateEmail, validateName, validatePassword } from "../utils/authForm.js";
 import { paginate, searchEvents } from "../utils/eventSearch.js";
 import { fullNameOf, normalizeProfile, validateProfile } from "../utils/profile.js";
@@ -29,6 +30,7 @@ export function resetMockServer() {
     server.userId = null;
     server.csrf = null;
     server.users = mockUsers.map((user) => ({ ...user }));
+    resetHolds();
 }
 
 // Pretend the session cookie ran out. The next protected call answers 401.
@@ -174,6 +176,26 @@ const routes = [
             user.name = fullNameOf(user);
             return [200, { profile: toProfile(user), user: toPublicUser(user) }];
         },
+    },
+    // Checkout holds (EBS-10). The deadline and the total are worked out in mocks/holds.js.
+    // TODO(EBS-10): paths and shapes are guesses until the backend exists.
+    {
+        method: "post",
+        path: /^\/holds$/,
+        auth: true,
+        handle: ({ body }) => createHold(body, currentUser()),
+    },
+    {
+        method: "get",
+        path: /^\/holds\/([^/]+)$/,
+        auth: true,
+        handle: ({ params }) => getHold(decodeURIComponent(params[0]), currentUser()),
+    },
+    {
+        method: "delete",
+        path: /^\/holds\/([^/]+)$/,
+        auth: true,
+        handle: ({ params }) => releaseHold(decodeURIComponent(params[0]), currentUser()),
     },
     {
         method: "post",
