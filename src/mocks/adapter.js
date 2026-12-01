@@ -6,6 +6,7 @@
 // guesses until the backend exists. Update here and in api.js together.
 import { AxiosError } from "axios";
 import { mockEvents } from "./events.js";
+import { getPhoto } from "./photos.js";
 import { mockUsers, toPublicUser } from "./users.js";
 
 const DELAY_MS = import.meta.env.MODE === "test" ? 0 : 200;
@@ -29,6 +30,14 @@ export function expireMockSession() {
     server.userId = null;
     server.csrf = null;
 }
+
+// The real API will send the photo with the event; the mock joins it by photoId.
+const withPhoto = (event) => ({ ...event, photo: getPhoto(event.photoId) });
+
+const upcomingEvents = () =>
+    mockEvents
+        .filter((event) => new Date(event.startsAt).getTime() >= Date.now())
+        .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
 
 const currentUser = () => mockUsers.find((user) => user.id === server.userId) ?? null;
 
@@ -75,13 +84,23 @@ const routes = [
     },
     // Stand-in for "my bookings": any call that needs a session.
     { method: "get", path: /^\/bookings$/, auth: true, handle: () => [200, []] },
-    { method: "get", path: /^\/events$/, handle: () => [200, mockEvents] },
+    // Upcoming events, earliest first. Paged /events (12 per page) is the Events list ticket.
+    { method: "get", path: /^\/events$/, handle: () => [200, upcomingEvents().map(withPhoto)] },
+    // Must stay before /events/:id. { event: null } when nobody is picked.
+    {
+        method: "get",
+        path: /^\/events\/pick$/,
+        handle: () => {
+            const event = upcomingEvents().find((e) => e.pick && e.status !== "cancelled");
+            return [200, { event: event ? withPhoto(event) : null }];
+        },
+    },
     {
         method: "get",
         path: /^\/events\/([^/]+)$/,
         handle: ({ params }) => {
             const event = mockEvents.find((e) => e.id === decodeURIComponent(params[0]));
-            return event ? [200, event] : [404, { message: "Event not found." }];
+            return event ? [200, withPhoto(event)] : [404, { message: "Event not found." }];
         },
     },
 ];

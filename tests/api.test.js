@@ -2,6 +2,7 @@ import { AxiosHeaders } from "axios";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { api } from "../src/api.js";
 import { mockAdapter } from "../src/mocks/adapter.js";
+import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { createTestApp, resetEnvironment, storedKeys } from "./helpers.js";
 
@@ -90,5 +91,21 @@ describe("api client", () => {
             .map((c) => c.headers.get("X-CSRF-Token"));
         expect(tokens).toHaveLength(2);
         expect(tokens[0]).not.toBe(tokens[1]);
+    });
+
+    it("lists upcoming events earliest first, with their photo", async () => {
+        const { data } = await api.get("/events");
+        expect(Array.isArray(data)).toBe(true);
+        const times = data.map((event) => new Date(event.startsAt).getTime());
+        expect(times).toEqual([...times].sort((a, b) => a - b));
+        expect(times.every((time) => time >= Date.now())).toBe(true);
+        expect(data[0].photo.src).toBeTruthy();
+    });
+
+    it("GET /events/pick returns the one picked event, or null", async () => {
+        const { data } = await api.get("/events/pick");
+        expect(data.event.pick).toBe(true);
+        expect(data.event.photo.src).toBeTruthy();
+        expect(mockEvents.filter((event) => event.pick)).toHaveLength(1);
     });
 });

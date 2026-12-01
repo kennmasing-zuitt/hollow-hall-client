@@ -1,0 +1,69 @@
+// Pure helpers for event data. Days are Manila (PHT) days, like every date on the site.
+const TIME_ZONE = "Asia/Manila";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// "This week" is the next 7 days after today; "later" runs to 30 days from today.
+const WEEK_DAYS = 7;
+const LATER_DAYS = 30;
+
+const dayFormatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+});
+
+// Whole days since 1970-01-01 for the Manila calendar day of `value`. NaN if invalid.
+function manilaDay(value) {
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return NaN;
+    const parts = {};
+    for (const { type, value: text } of dayFormatter.formatToParts(date)) parts[type] = text;
+    return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / DAY_MS;
+}
+
+const startTime = (event) => new Date(event.startsAt).getTime();
+
+// Upcoming events (not started yet), earliest first. Does not change the input.
+function upcoming(events, now) {
+    const from = new Date(now).getTime();
+    return events
+        .filter((event) => startTime(event) >= from)
+        .sort((a, b) => startTime(a) - startTime(b));
+}
+
+// The lowest ticket price, or null when the event has no tiers.
+export function lowestPrice(event) {
+    const prices = (event.tiers ?? []).map((tier) => tier.price).filter(Number.isFinite);
+    return prices.length ? Math.min(...prices) : null;
+}
+
+export function isSoldOut(event) {
+    if (event.soldOut) return true;
+    const tiers = event.tiers ?? [];
+    return tiers.length > 0 && tiers.every((tier) => tier.soldOut);
+}
+
+export function isCancelled(event) {
+    return event.status === "cancelled";
+}
+
+// The hero: the first upcoming event that is not cancelled. A sold-out event is
+// only used when nothing else is left. Null when there is none.
+export function pickHero(events, now = new Date()) {
+    const open = upcoming(events, now).filter((event) => !isCancelled(event));
+    return open.find((event) => !isSoldOut(event)) ?? open[0] ?? null;
+}
+
+// Split upcoming events by Manila day: today, the next 7 days, then up to 30 days out.
+export function groupByWhen(events, now = new Date()) {
+    const today = manilaDay(now);
+    const groups = { tonight: [], thisWeek: [], laterThisMonth: [] };
+    for (const event of upcoming(events, now)) {
+        const days = manilaDay(event.startsAt) - today;
+        if (days === 0) groups.tonight.push(event);
+        else if (days <= WEEK_DAYS) groups.thisWeek.push(event);
+        else if (days <= LATER_DAYS) groups.laterThisMonth.push(event);
+    }
+    return groups;
+}
