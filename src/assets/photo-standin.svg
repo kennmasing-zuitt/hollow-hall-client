@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" role="img" aria-label="Stand-in stage photo">
+  <defs>
+    <radialGradient id="light" cx="50%" cy="38%" r="55%">
+      <stop offset="0" stop-color="#f4d9a8"/>
+      <stop offset="0.35" stop-color="#c0653a"/>
+      <stop offset="1" stop-color="#1a1416"/>
+    </radialGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2d2523"/>
+      <stop offset="1" stop-color="#0d0b0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="600" fill="url(#light)"/>
+  <rect y="430" width="900" height="170" fill="url(#floor)"/>
+  <g fill="#0d0b0b">
+    <circle cx="300" cy="300" r="34"/><rect x="268" y="334" width="64" height="130" rx="10"/>
+    <circle cx="450" cy="280" r="38"/><rect x="414" y="318" width="72" height="150" rx="10"/>
+    <circle cx="600" cy="305" r="34"/><rect x="568" y="339" width="64" height="125" rx="10"/>
+  </g>
+</svg>

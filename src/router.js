@@ -12,6 +12,17 @@ const placeholders = [
     { path: "/account", name: "Account", title: "Account" },
 ];
 
+// Developer-only page to check the photo looks. Not in the nav and not in the production build.
+const devRoutes = import.meta.env.DEV
+    ? [
+          {
+              path: "/dev/photo-looks",
+              name: "PhotoLooks",
+              component: () => import("./pages/PhotoLooksPage.vue"),
+          },
+      ]
+    : [];
+
 export const routes = [
     { path: "/", name: "Home", component: HomePage },
     ...placeholders.map(({ path, name, title }) => ({
@@ -20,6 +31,7 @@ export const routes = [
         component: PlaceholderPage,
         meta: { title },
     })),
+    ...devRoutes,
     { path: "/:pathMatch(.*)*", name: "Error", component: ErrorPage },
 ];
 
