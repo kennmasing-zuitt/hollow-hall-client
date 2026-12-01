@@ -15,6 +15,7 @@ colors:
   rule: "#3A3431"
   ember: "#78081A"
   success: "#7FD1A0"
+  brass: "#C9A96E"
 typography:
   display-xl:
     fontFamily: Big Shoulders Display
@@ -194,6 +195,10 @@ components:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.success}"
     typography: "{typography.label}"
+  vip-label:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.brass}"
+    typography: "{typography.label}"
   footer:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.ash}"
@@ -226,9 +231,14 @@ The palette is near-black, bone and one red. There are no gradients between hues
 - **White (#FFFFFF):** reserved for the brightest solid on a screen, such as a stat or price total, and text on red.
 - **Ash (#968E86):** labels, metadata, footer. Passes AA on ink (5.7:1).
 - **Rule (#3A3431):** hairline dividers, input borders, sold-out chips.
-- **Success (#7FD1A0):** booking-confirmed status only. This is the single exception to the three-color rule, kept small.
+- **Success (#7FD1A0):** booking-confirmed status only. This is one of two exceptions to the three-color rule, kept small.
+- **Brass (#C9A96E):** VIP only, like a backstage laminate. Used for VIP marks: the VIP pass (strap, border, label, divider), the "VIP lane" label in VIP checkout, VIP section labels, and a 1-2px line on a selected VIP row. Never on buttons and never as a fill behind text; red stays the action color. Passes AA on ink (8.3:1) and stage (7.8:1).
 
-Photography is treated as **grayscale with real grain** by default. The hero image (one per page) can be **red duotone**: shadows go to ember, highlights to primary.
+Photography has three looks, each with one job. Organisers upload one colour photo; the site makes all three.
+
+- **Red duotone (hero only):** the poster or hero image, one per page. Shadows go to ember, highlights to primary, with an outlined title crossing its edge.
+- **Soft monochrome (default):** every event card, listing and thumbnail. Grayscale with softened contrast (blacks lifted to about 7%, whites held near 91%) and light film grain (about 7%), so bright stage lights keep their detail and cards stay quieter than the hero.
+- **Faded colour (one highlight):** at most one image per screen, for the "Pick of the week" (a block on Home, the first Featured card in listings). Natural colour with lifted blacks, softened whites and a slight warm shift. Titles on it are solid white, never hollow, because outlines get lost on a colour photo.
 
 ## Typography
 
@@ -279,12 +289,14 @@ Everything is square-edged (`rounded.none`). The only exception is seat cells (`
 - **button-ghost:** a big `headline` word with a 2px bone underline (the canvas's "BUY TICKETS / EXPLORE" gesture). Used for secondary navigation such as "All events", "Explore". Hover turns it signal red, and the arrow slides 8px right.
 - **chip:** a small red label next to a section label ("TONIGHT", "NEW DATE"). Sold out uses `chip-sold-out`, never a grayed-out red.
 - **hero-light:** full-bleed red-duotone image, ember fallback, hollow `display-xl` title crossing its bottom edge, tempo marks top right.
-- **event-card:** grayscale image (it gains color or the red duotone on hover, 400ms), event name in `title-md`, date/venue in `event-meta` mono. No border, no radius, no shadow.
+- **event-card:** soft-monochrome image (no colour change on hover; hover lifts the panel to haze and the name to white), event name in `title-md`, date/venue in `event-meta` mono. No border, no radius, no shadow.
+- **pick-card:** the one faded-colour highlight per screen, labelled "PICK OF THE WEEK" or "FEATURED" with a solid white title. Chosen by the team, never a paid placement.
 - **stat-block:** small `label` over a white `stat` value, as in TODAY / TUE. JAN. 30. Used for date, doors and price-from on the home strip and event detail.
 - **seat-available / seat-selected:** haze squares; selected seats light primary red. Unavailable seats are a `rule`-colored outline only.
 - **ticket-summary:** a stage panel set entirely in mono, as if it were a printed ticket stub: line items, a 1px dashed divider, total in white `stat`.
 - **input:** ink fill, 1px `rule` border, mono text, uppercase Jura label above. Focus lifts the fill to stage and turns the border signal red.
 - **status-confirmed:** a small success-green label with a dot, used only on the confirmation screen and booking history.
+- **vip-label:** a brass `label` for VIP marks ("VIP LANE · 01 TICKETS", "VIP · FRONT PIT"), on ink or stage. The VIP pass uses the same brass for its strap, 1px border and divider.
 
 **Motion:** slow and stage-like. Light fades in (300–500ms, ease-out); hollow display words draw their stroke in once on first view (600ms); everything else is still. Respect `prefers-reduced-motion` by disabling the stroke draw and fades.
 
@@ -292,6 +304,7 @@ Everything is square-edged (`rounded.none`). The only exception is seat cells (`
 
 **Do**
 - Use red only for the one booking action, selected state, chips and the hero light.
+- Use brass only to mark VIP: the pass, VIP labels and thin VIP lines.
 - Make the biggest word on each screen hollow; let one smaller element be the bright solid.
 - Set every date, time, seat and price in DM Mono with tabular numbers.
 - Leave large areas of empty ink between sections; treat space as material.
@@ -300,7 +313,8 @@ Everything is square-edged (`rounded.none`). The only exception is seat cells (`
 **Don't**
 - Don't use rounded corners, drop shadows, gradients between hues or pure #000.
 - Don't use the base red (#E21638) for small text on dark; use signal.
-- Don't add a second accent color or color-coded categories; use labels.
+- Don't add accent colors beyond brass, don't use brass outside VIP or on buttons, and don't color-code categories; use labels.
 - Don't write paragraphs in display or label fonts, or set Big Shoulders below 2.5rem.
 - Don't let anything overlap except the planned hero title crossing.
 - Don't put two red buttons in the same viewport.
+- Don't use the red duotone below the hero, put more than one faded-colour image on a screen, or set hollow type on a colour photo.
