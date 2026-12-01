@@ -9,7 +9,7 @@ export default defineConfig([
     js.configs.recommended,
     ...vue.configs["flat/recommended"],
     {
-        files: ["src/**/*.{js,vue}"],
+        files: ["src/**/*.{js,vue}", "tests/**/*.js"],
         languageOptions: { globals: globals.browser },
     },
     {

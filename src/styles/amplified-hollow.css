@@ -12,6 +12,7 @@
     --ah-bone: #ece6dc;
     --ah-white: #ffffff;
     --ah-ash: #968e86;
+    --ah-brass: #c9a96e;
     --ah-success: #7fd1a0;
 
     --ah-font-display: "Big Shoulders Display", sans-serif;
@@ -75,6 +76,9 @@ body::after {
     background-image: var(--ah-noise);
 }
 
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
 :focus-visible,
 .btn:focus-visible,
 .navbar-toggler:focus-visible,
@@ -82,6 +86,39 @@ body::after {
     outline: 2px solid var(--ah-signal);
     outline-offset: 3px;
     box-shadow: none;
+}
+
+#app {
+    display: flex;
+    flex-direction: column;
+    min-height: 100svh;
+}
+
+.page {
+    flex: 1 0 auto;
+}
+
+.page:focus {
+    outline: none;
+}
+
+.skip-link {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 100;
+    padding: 16px 24px;
+    background: var(--ah-ink);
+    color: var(--ah-bone);
+    font: 700 0.8125rem/1 var(--ah-font-label);
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transform: translateY(-100%);
+}
+
+.skip-link:focus {
+    transform: translateY(0);
 }
 
 .hollow {
@@ -185,6 +222,34 @@ body::after {
     background: currentColor;
 }
 
+.ah-nav .ah-nav-account {
+    align-items: center;
+}
+
+.ah-nav .ah-nav-user {
+    color: var(--ah-ash);
+}
+
+.ah-nav .ah-nav-button {
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+@media (min-width: 768px) {
+    .ah-nav .navbar-collapse {
+        justify-content: flex-end;
+    }
+
+    /* Links sit in the centre of the bar, brand left, account right. */
+    .ah-nav .ah-nav-links {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+    }
+}
+
 .ah-nav .navbar-toggler {
     height: 71px;
     padding: 0;
@@ -230,6 +295,61 @@ body::after {
     letter-spacing: 0.24em;
     text-transform: uppercase;
     transition: background-color 0.3s ease-out;
+}
+
+.btn-outline {
+    --bs-btn-color: var(--ah-bone);
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: var(--ah-bone);
+    --bs-btn-hover-color: var(--ah-signal);
+    --bs-btn-hover-bg: transparent;
+    --bs-btn-hover-border-color: var(--ah-signal);
+    --bs-btn-active-color: var(--ah-signal);
+    --bs-btn-active-bg: transparent;
+    --bs-btn-active-border-color: var(--ah-signal);
+    --bs-btn-padding-x: 28px;
+    --bs-btn-padding-y: 0;
+    --bs-btn-border-width: 1px;
+    --bs-btn-font-family: var(--ah-font-label);
+    --bs-btn-font-size: 0.8125rem;
+    --bs-btn-font-weight: 700;
+    --bs-btn-line-height: 1;
+    --bs-btn-border-radius: 0;
+    --bs-btn-box-shadow: none;
+    --bs-btn-focus-box-shadow: none;
+    display: inline-flex;
+    align-items: center;
+    height: 48px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    transition:
+        color 0.3s ease-out,
+        border-color 0.3s ease-out;
+}
+
+/* Input: ink fill, hairline border, mono text. Focus lifts to stage with a signal border. */
+
+.form-control {
+    height: 48px;
+    padding: 14px 16px;
+    border: 1px solid var(--ah-rule);
+    border-radius: 0;
+    background: var(--ah-ink);
+    color: var(--ah-bone);
+    font: 400 0.8125rem/1.4 var(--ah-font-mono);
+    letter-spacing: 0.08em;
+}
+
+.form-control::placeholder {
+    color: var(--ah-ash);
+    opacity: 1;
+}
+
+.form-control:focus {
+    border-color: var(--ah-signal);
+    background: var(--ah-stage);
+    color: var(--ah-white);
+    box-shadow: none;
 }
 
 .ghost {
@@ -287,6 +407,97 @@ body::after {
 
 .stage-section .btn-primary {
     margin-top: 32px;
+}
+
+/* Footer */
+
+.ah-footer {
+    padding: 128px var(--ah-margin) 64px;
+    border-top: 1px solid var(--ah-rule);
+    color: var(--ah-ash);
+}
+
+.ah-footer-title {
+    display: block;
+    margin: 0 0 24px;
+}
+
+.ah-footer-links {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+}
+
+.ah-footer-links a {
+    color: var(--ah-ash);
+    font: 500 0.75rem/1.2 var(--ah-font-label);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: color 0.3s ease-out;
+}
+
+.ah-footer-links a:hover {
+    color: var(--ah-bone);
+}
+
+.ah-newsletter-row {
+    display: flex;
+    gap: 16px;
+}
+
+.ah-newsletter-row .form-control {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ah-footer-bottom {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 96px;
+    padding-top: 24px;
+    border-top: 1px solid var(--ah-rule);
+    color: var(--ah-ash);
+}
+
+/* Empty, loading and error states */
+
+.state-block {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+    padding: 64px 0;
+}
+
+.state-message {
+    max-width: 420px;
+    margin: 0;
+    color: var(--ah-ash);
+}
+
+.state-action {
+    margin-top: 8px;
+}
+
+.state-loading {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+}
+
+.state-spinner {
+    --bs-spinner-width: 20px;
+    --bs-spinner-height: 20px;
+    --bs-spinner-border-width: 1px;
+    color: var(--ah-bone);
+    border-color: var(--ah-bone);
+    border-right-color: var(--ah-rule);
+}
+
+.placeholder-page {
+    padding: 96px 0 64px;
 }
 
 /* Not found */
@@ -401,6 +612,32 @@ body::after {
     .ah-nav .nav-link {
         align-self: flex-start;
         padding: 16px 0;
+    }
+
+    .ah-nav .ah-nav-account {
+        align-items: flex-start;
+    }
+
+    .ah-footer {
+        padding-top: 64px;
+        padding-bottom: 32px;
+    }
+
+    .ah-newsletter-row {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .ah-newsletter-row .btn {
+        justify-content: center;
+    }
+
+    .ah-footer-bottom {
+        margin-top: 64px;
+    }
+
+    .placeholder-page {
+        padding: 48px 0 32px;
     }
 
     .stage-section {
