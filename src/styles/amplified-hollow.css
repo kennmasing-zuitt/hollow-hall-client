@@ -597,6 +597,148 @@ input:focus-visible,
     border-radius: 0;
 }
 
+/* Sign in (also used by the checkout placeholder): heading and form on the left, ticket summary on the right */
+
+.signin {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--ah-gutter);
+    align-items: start;
+    padding: 64px 0 96px;
+}
+
+.signin-head {
+    grid-column: 1 / span 5;
+    grid-row: 1;
+}
+
+.signin-form {
+    grid-column: 1 / span 5;
+    grid-row: 2;
+}
+
+.signin-summary {
+    grid-column: 7 / span 5;
+    grid-row: 1 / span 2;
+}
+
+.signin-title {
+    margin: 16px 0 16px;
+    font-size: 3.5rem;
+    line-height: 0.95;
+}
+
+.signin-copy {
+    max-width: 60ch;
+    margin: 0 0 32px;
+}
+
+.signin-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 24px;
+}
+
+.signin-error {
+    min-height: 20px;
+    margin-bottom: 16px;
+    color: var(--ah-signal);
+}
+
+.signin-form .btn-primary {
+    width: 100%;
+    justify-content: center;
+}
+
+.signin-demo {
+    margin: 24px 0 0;
+    color: var(--ah-ash);
+}
+
+/* Ticket summary: a stage panel set in mono, like a ticket stub */
+
+.ticket-summary {
+    padding: 32px;
+    border: 1px solid var(--ah-rule);
+    background: var(--ah-stage);
+}
+
+.ticket-summary .state-block {
+    padding: 8px 0;
+}
+
+.ts-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 16px;
+    padding-bottom: 20px;
+    border-bottom: 1px dashed var(--ah-ash);
+}
+
+.ts-line,
+.ts-total {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.ts-total {
+    align-items: baseline;
+    margin-top: 20px;
+}
+
+.ts-total-value {
+    color: var(--ah-white);
+    font: 800 2.5rem/1 var(--ah-font-display);
+}
+
+.ts-total-value .mono {
+    font: inherit;
+    letter-spacing: normal;
+}
+
+.ts-note {
+    margin: 16px 0 0;
+    color: var(--ah-ash);
+}
+
+.ts-saved {
+    text-transform: uppercase;
+}
+
+.ts-note .mono {
+    color: inherit;
+}
+
+@media (max-width: 991.98px) {
+    .signin-head,
+    .signin-form,
+    .signin-summary {
+        grid-column: 1 / -1;
+        grid-row: auto;
+    }
+
+    .signin-summary {
+        margin-bottom: 32px;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .signin {
+        padding: 32px 0 64px;
+    }
+
+    .signin-title {
+        font-size: 2.5rem;
+    }
+
+    .ticket-summary {
+        padding: 24px;
+    }
+}
+
 /* Phone */
 
 @media (max-width: 767.98px) {

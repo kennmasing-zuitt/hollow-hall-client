@@ -19,7 +19,7 @@ describe("one red button per screen", () => {
         });
     }
 
-    it("/sign-in has exactly the demo button", async () => {
+    it("/sign-in has exactly one primary button", async () => {
         const { wrapper } = await mountAt(App, "/sign-in");
         expect(wrapper.findAll(".btn-primary")).toHaveLength(1);
     });
