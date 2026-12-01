@@ -22,7 +22,7 @@ describe("LoadingState", () => {
 describe("ErrorState", () => {
     it("is an alert and emits retry", async () => {
         const wrapper = mount(ErrorState, {
-            props: { title: "Could not load", message: "Try again later.", onRetry: () => {} },
+            props: { title: "Could not load", message: "Try again later.", retryable: true },
         });
         expect(wrapper.attributes("role")).toBe("alert");
         expect(wrapper.text()).toContain("Could not load");
@@ -32,7 +32,7 @@ describe("ErrorState", () => {
         expect(wrapper.emitted("retry")).toHaveLength(1);
     });
 
-    it("hides the retry button when nobody listens", () => {
+    it("hides the retry button unless retryable", () => {
         const wrapper = mount(ErrorState, { props: { title: "Oops" } });
         expect(wrapper.find("button").exists()).toBe(false);
     });

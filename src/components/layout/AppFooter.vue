@@ -1,7 +1,7 @@
 <script setup>
-    import { Notyf } from "notyf";
     import { ref } from "vue";
     import { RouterLink } from "vue-router";
+    import { notify } from "../../notify.js";
 
     const columns = [
         {
@@ -34,7 +34,7 @@
 
     // TODO(EBS-1): no newsletter API yet. Show a toast only.
     function join() {
-        new Notyf().success("You're on the list");
+        notify().success("You're on the list");
         email.value = "";
     }
 </script>

@@ -1,7 +1,7 @@
 <script setup>
-    import { Notyf } from "notyf";
     import { RouterLink, useRoute, useRouter } from "vue-router";
     import EmptyState from "../components/state/EmptyState.vue";
+    import { notify } from "../notify.js";
     import { useAuthStore } from "../stores/auth.js";
 
     const route = useRoute();
@@ -11,7 +11,7 @@
     // TODO(EBS-8): replace this demo button with the real sign-in form.
     function signInAsDemo() {
         auth.signIn();
-        new Notyf().success(`Signed in as ${auth.user.name}`);
+        notify().success(`Signed in as ${auth.user.name}`);
         router.push("/");
     }
 </script>
@@ -19,6 +19,7 @@
 <template>
     <section class="placeholder-page">
         <EmptyState
+            heading-tag="h1"
             :title="`${route.meta.title} /`"
             message="Coming soon. This page is not built yet."
         >
