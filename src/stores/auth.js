@@ -55,6 +55,11 @@ export const useAuthStore = defineStore("auth", () => {
         sessionChecked.value = true;
     }
 
+    // The profile page changed the name: keep the header in step.
+    function setUser(next) {
+        user.value = next;
+    }
+
     function clearSession() {
         user.value = null;
         sessionChecked.value = true;
@@ -71,5 +76,6 @@ export const useAuthStore = defineStore("auth", () => {
         signOut,
         loadSession,
         clearSession,
+        setUser,
     };
 });

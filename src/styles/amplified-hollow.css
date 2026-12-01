@@ -758,6 +758,168 @@ input:focus-visible,
     color: var(--ah-ash);
 }
 
+/* Account and profile: sidebar and form on wide screens, one column below */
+
+.account-page {
+    padding: 64px 0 96px;
+}
+
+.account-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.account-side {
+    display: none;
+}
+
+.account-back {
+    display: inline-block;
+    margin-bottom: 24px;
+    color: var(--ah-bone);
+    text-decoration: none;
+}
+
+.account-title {
+    margin: 16px 0 16px;
+    font-size: 3.5rem;
+    line-height: 0.95;
+}
+
+.account-copy {
+    margin: 0 0 32px;
+}
+
+.account-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 88px;
+    height: 88px;
+    border: 1px solid var(--ah-rule);
+    background: var(--ah-stage);
+    color: var(--ah-white);
+    font: 500 1.5rem/1 var(--ah-font-label);
+    letter-spacing: 0.12em;
+}
+
+.account-profile-avatar {
+    margin-bottom: 32px;
+}
+
+.account-hub-avatar {
+    margin: 32px 0 24px;
+}
+
+.profile-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--ah-gutter);
+}
+
+.profile-field {
+    grid-column: 1 / -1;
+}
+
+.profile-field-half {
+    grid-column: span 1;
+}
+
+.account-rule {
+    margin: 8px 0 24px;
+    border: 0;
+    border-top: 1px solid var(--ah-rule);
+    opacity: 1;
+}
+
+.account-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+}
+
+.account-status {
+    margin: 0;
+    color: var(--ah-bone);
+}
+
+.account-nav-name {
+    margin: 0 0 8px;
+    color: var(--ah-white);
+    font-size: 1.5rem;
+    line-height: 1.2;
+}
+
+.account-nav-since {
+    margin: 0 0 32px;
+}
+
+.account-nav-links {
+    margin: 0 0 32px;
+    padding: 0;
+    list-style: none;
+}
+
+.account-nav-link {
+    display: block;
+    padding: 14px 0 14px 16px;
+    border-left: 1px solid var(--ah-rule);
+    color: var(--ah-ash);
+    font-size: 1.125rem;
+    text-decoration: none;
+}
+
+.account-nav-link:hover {
+    color: var(--ah-white);
+}
+
+.account-nav-sidebar .account-nav-link.router-link-active {
+    border-left-color: var(--ah-signal);
+    color: var(--ah-white);
+}
+
+.account-nav-extra {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.account-nav-action {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ah-bone);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.account-nav-action:hover {
+    color: var(--ah-white);
+}
+
+@media (min-width: 992px) {
+    .account-layout {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        column-gap: var(--ah-gutter);
+        align-items: start;
+    }
+
+    .account-side {
+        display: block;
+        grid-column: 1 / span 3;
+    }
+
+    .account-main {
+        grid-column: 4 / span 6;
+    }
+
+    .account-back {
+        display: none;
+    }
+}
+
 /* Ticket summary: a stage panel set in mono, like a ticket stub */
 
 .ticket-summary {

@@ -1,0 +1,209 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RouterView } from "vue-router";
+import { api } from "../src/api.js";
+import AppHeader from "../src/components/layout/AppHeader.vue";
+import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
+import ProfilePage from "../src/pages/ProfilePage.vue";
+import { useAuthStore } from "../src/stores/auth.js";
+import { createTestApp, resetEnvironment } from "./helpers.js";
+
+const customer = { email: mockUsers[0].email, password: MOCK_PASSWORD };
+const original = api.defaults.adapter;
+const mounted = [];
+
+// Mounts the whole route tree (not just the page) so leave guards run like in the app.
+async function openProfile() {
+    const { pinia, router } = await createTestApp({ guard: true });
+    await useAuthStore().signIn(customer);
+    router.push("/account/profile");
+    await router.isReady();
+    const wrapper = mount(
+        { components: { AppHeader, RouterView }, template: "<AppHeader /><RouterView />" },
+        { global: { plugins: [pinia, router] } },
+    );
+    mounted.push(wrapper);
+    await flushPromises();
+    return { wrapper, router };
+}
+
+const field = (wrapper, key) => wrapper.get(`input[name="${key}"]`);
+const saveButton = (wrapper) => wrapper.get("button.btn-primary");
+const status = (wrapper) => wrapper.get("[role=status].account-status");
+
+async function type(wrapper, key, value) {
+    await field(wrapper, key).setValue(value);
+    await flushPromises();
+}
+
+beforeEach(resetEnvironment);
+afterEach(() => {
+    // Unmounting removes each page's beforeunload listener.
+    for (const wrapper of mounted.splice(0)) wrapper.unmount();
+    api.defaults.adapter = original;
+    vi.restoreAllMocks();
+});
+
+describe("ProfilePage", () => {
+    it("shows a loading state, then the fields filled from the profile", async () => {
+        const { pinia, router } = await createTestApp({ guard: true });
+        await useAuthStore().signIn(customer);
+        router.push("/account/profile");
+        await router.isReady();
+        const wrapper = mount(ProfilePage, { global: { plugins: [pinia, router] } });
+        mounted.push(wrapper);
+        expect(wrapper.text()).toContain("Loading your profile");
+        await flushPromises();
+        expect(field(wrapper, "firstName").element.value).toBe("Ana");
+        expect(field(wrapper, "lastName").element.value).toBe("Reyes");
+        expect(field(wrapper, "mobile").element.value).toBe("+63 917 555 0142");
+        expect(field(wrapper, "city").element.value).toBe("Makati City");
+        expect(field(wrapper, "email").attributes("readonly")).toBeDefined();
+        expect(field(wrapper, "email").element.value).toBe("ana.reyes@example.com");
+        expect(wrapper.text()).toContain("Member since NOV 2026");
+    });
+
+    it("Save is disabled at first and the status says nothing to save", async () => {
+        const { wrapper } = await openProfile();
+        expect(saveButton(wrapper).attributes("disabled")).toBeDefined();
+        expect(status(wrapper).text()).toBe("Nothing to save yet");
+    });
+
+    it("Save turns on after a change and off again when the old value is typed back", async () => {
+        const { wrapper } = await openProfile();
+        await type(wrapper, "city", "Taguig");
+        expect(saveButton(wrapper).attributes("disabled")).toBeUndefined();
+        expect(status(wrapper).text()).toBe("Unsaved changes");
+        await type(wrapper, "city", "Makati City");
+        expect(saveButton(wrapper).attributes("disabled")).toBeDefined();
+    });
+
+    it("saves with PATCH, shows Saved, keeps the value and updates the header name", async () => {
+        const seen = [];
+        api.defaults.adapter = (config) => {
+            seen.push(config);
+            return original(config);
+        };
+        const { wrapper, router } = await openProfile();
+        await type(wrapper, "firstName", "Anna");
+        await type(wrapper, "city", "  Taguig ");
+        await wrapper.get("form").trigger("submit");
+        await flushPromises();
+
+        const patch = seen.find((c) => c.method === "patch");
+        expect(patch.url).toBe("/account/profile");
+        expect(JSON.parse(patch.data)).toMatchObject({ firstName: "Anna", city: "Taguig" });
+        expect(status(wrapper).text()).toBe("Saved");
+        expect(saveButton(wrapper).attributes("disabled")).toBeDefined();
+        expect(field(wrapper, "city").element.value).toBe("Taguig");
+        expect(wrapper.get("a.ah-nav-user").text()).toBe("Anna Reyes");
+
+        // Saved stays until the next edit.
+        await type(wrapper, "city", "Pasig");
+        expect(status(wrapper).text()).toBe("Unsaved changes");
+
+        // The mock server remembers it: a fresh page shows the new values.
+        wrapper.unmount();
+        mounted.splice(mounted.indexOf(wrapper), 1);
+        const { pinia } = await createTestApp({ guard: true });
+        const again = mount(ProfilePage, { global: { plugins: [pinia, router] } });
+        mounted.push(again);
+        await flushPromises();
+        expect(field(again, "city").element.value).toBe("Taguig");
+        expect(field(again, "firstName").element.value).toBe("Anna");
+    });
+
+    it("shows a field error for a bad mobile number and does not save", async () => {
+        const { wrapper } = await openProfile();
+        await type(wrapper, "mobile", "12345");
+        await wrapper.get("form").trigger("submit");
+        await flushPromises();
+        expect(wrapper.get("#profile-mobile-error").text()).toContain("Philippine mobile");
+        expect(wrapper.text()).not.toContain("Saved");
+        expect(field(wrapper, "mobile").attributes("aria-invalid")).toBe("true");
+    });
+
+    it("shows the server's field errors (422)", async () => {
+        const { wrapper } = await openProfile();
+        api.defaults.adapter = (config) => {
+            if (config.method === "patch") {
+                return original({ ...config, url: "/account/profile", data: "{}" });
+            }
+            return original(config);
+        };
+        await type(wrapper, "city", "Taguig");
+        await wrapper.get("form").trigger("submit");
+        await flushPromises();
+        expect(wrapper.find("#profile-firstName-error").exists()).toBe(true);
+        expect(wrapper.text()).not.toContain("Saved");
+    });
+
+    it("shows an error with retry when the profile cannot be loaded", async () => {
+        api.defaults.adapter = () => Promise.reject(new Error("offline"));
+        const { pinia, router } = await createTestApp({ guard: true });
+        router.push("/account/profile");
+        await router.isReady();
+        const wrapper = mount(ProfilePage, { global: { plugins: [pinia, router] } });
+        mounted.push(wrapper);
+        await flushPromises();
+        expect(wrapper.text()).toContain("We could not load your profile");
+        api.defaults.adapter = original;
+        await useAuthStore().signIn(customer);
+        await wrapper.get("button.btn-outline").trigger("click");
+        await flushPromises();
+        expect(field(wrapper, "firstName").element.value).toBe("Ana");
+    });
+
+    it("asks before leaving with unsaved changes, and stays when the answer is no", async () => {
+        const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+        const { wrapper, router } = await openProfile();
+        await type(wrapper, "city", "Taguig");
+        await router.push("/events");
+        await flushPromises();
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(router.currentRoute.value.path).toBe("/account/profile");
+
+        confirm.mockReturnValue(true);
+        await router.push("/events");
+        await flushPromises();
+        expect(router.currentRoute.value.path).toBe("/events");
+        wrapper.unmount();
+    });
+
+    it("does not ask when nothing changed", async () => {
+        const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+        const { wrapper, router } = await openProfile();
+        await router.push("/events");
+        await flushPromises();
+        expect(confirm).not.toHaveBeenCalled();
+        expect(router.currentRoute.value.path).toBe("/events");
+        wrapper.unmount();
+    });
+
+    it("header Sign out keeps the user signed in when they decline", async () => {
+        vi.spyOn(window, "confirm").mockReturnValue(false);
+        const { wrapper } = await openProfile();
+        await type(wrapper, "city", "Taguig");
+        await wrapper.get("button.ah-nav-button").trigger("click");
+        await flushPromises();
+        expect(useAuthStore().isSignedIn).toBe(true);
+        expect(wrapper.find("form").exists()).toBe(true);
+    });
+
+    it("warns before the tab closes only while there are unsaved changes", async () => {
+        const { wrapper } = await openProfile();
+        const clean = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(clean);
+        expect(clean.defaultPrevented).toBe(false);
+
+        await type(wrapper, "city", "Taguig");
+        const dirty = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(dirty);
+        expect(dirty.defaultPrevented).toBe(true);
+
+        wrapper.unmount();
+        const after = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(after);
+        expect(after.defaultPrevented).toBe(false);
+    });
+});

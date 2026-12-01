@@ -8,6 +8,7 @@ import { AxiosError } from "axios";
 import { mockEvents } from "./events.js";
 import { validateEmail, validateName, validatePassword } from "../utils/authForm.js";
 import { paginate, searchEvents } from "../utils/eventSearch.js";
+import { fullNameOf, normalizeProfile, validateProfile } from "../utils/profile.js";
 import { getPhoto } from "./photos.js";
 import { mockUsers, toPublicUser } from "./users.js";
 
@@ -57,6 +58,23 @@ const normalizeEmail = (value) =>
     String(value ?? "")
         .trim()
         .toLowerCase();
+
+// What the profile page sees: the editable fields, the email and the join date.
+const toProfile = ({ firstName, lastName, email, mobile, city, createdAt }) => ({
+    firstName,
+    lastName,
+    email,
+    mobile,
+    city,
+    memberSince: createdAt,
+});
+
+// Registration asks for one name: the last word is the last name, the rest the first name.
+function splitName(name) {
+    const words = name.trim().split(/\s+/);
+    const lastName = words.length > 1 ? words.pop() : "";
+    return { firstName: words.join(" "), lastName };
+}
 
 // Each route returns [status, data]. `auth: true` means a session is required.
 const routes = [
@@ -121,7 +139,11 @@ const routes = [
             const user = {
                 id: `u_${String(server.users.length + 1).padStart(3, "0")}`,
                 name: body.name.trim(),
+                ...splitName(body.name),
                 email,
+                mobile: "",
+                city: "",
+                createdAt: new Date().toISOString(),
                 role: "customer",
                 password: body.password,
             };
@@ -130,6 +152,27 @@ const routes = [
             server.userId = user.id;
             server.csrf = randomToken();
             return [201, { user: toPublicUser(user) }];
+        },
+    },
+    // The signed-in user's profile (Account pages).
+    // TODO(EBS-9): paths and shapes are guesses until the backend exists.
+    {
+        method: "get",
+        path: /^\/account\/profile$/,
+        auth: true,
+        handle: () => [200, { profile: toProfile(currentUser()) }],
+    },
+    {
+        method: "patch",
+        path: /^\/account\/profile$/,
+        auth: true,
+        handle: ({ body }) => {
+            const errors = validateProfile(body);
+            if (Object.keys(errors).length) return [422, { errors }];
+            const user = currentUser();
+            Object.assign(user, normalizeProfile(body));
+            user.name = fullNameOf(user);
+            return [200, { profile: toProfile(user), user: toPublicUser(user) }];
         },
     },
     {

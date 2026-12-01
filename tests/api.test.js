@@ -177,3 +177,58 @@ describe("mock register and lookup", () => {
         expect(after.data.exists).toBe(false);
     });
 });
+
+describe("mock account profile", () => {
+    it("GET and PATCH /account/profile need a session (401)", async () => {
+        await expect(api.get("/account/profile")).rejects.toMatchObject({
+            response: { status: 401 },
+        });
+        await expect(api.patch("/account/profile", {})).rejects.toMatchObject({
+            response: { status: 401 },
+        });
+    });
+
+    it("PATCH /account/profile needs the CSRF token (403)", async () => {
+        await api.post("/auth/sign-in", credentials);
+        const config = {
+            method: "patch",
+            url: "/account/profile",
+            data: JSON.stringify({ firstName: "A", lastName: "B" }),
+            validateStatus: (s) => s < 400,
+        };
+        await expect(mockAdapter({ ...config, headers: new AxiosHeaders() })).rejects.toMatchObject(
+            { response: { status: 403 } },
+        );
+    });
+
+    it("PATCH answers 422 for bad fields and saves good ones", async () => {
+        await api.post("/auth/sign-in", credentials);
+        await expect(
+            api.patch("/account/profile", { firstName: "", lastName: "Reyes", mobile: "1" }),
+        ).rejects.toMatchObject({
+            response: { status: 422, data: { errors: { firstName: expect.any(String) } } },
+        });
+        const { data } = await api.patch("/account/profile", {
+            firstName: "Anna",
+            lastName: "Reyes",
+            mobile: "",
+            city: "Pasig",
+        });
+        expect(data.profile).toMatchObject({ firstName: "Anna", city: "Pasig" });
+        expect(data.user.name).toBe("Anna Reyes");
+        expect(data.user.password).toBeUndefined();
+        const again = await api.get("/account/profile");
+        expect(again.data.profile.city).toBe("Pasig");
+    });
+
+    it("a new account starts with a name split and a join date of now", async () => {
+        await api.post("/auth/register", {
+            name: "Maria Clara Santos",
+            email: "maria@example.com",
+            password: "longenough1",
+        });
+        const { data } = await api.get("/account/profile");
+        expect(data.profile).toMatchObject({ firstName: "Maria Clara", lastName: "Santos" });
+        expect(Date.now() - new Date(data.profile.memberSince).getTime()).toBeLessThan(60000);
+    });
+});
