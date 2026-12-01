@@ -26,7 +26,7 @@
             </div>
             <div class="vip-step-text">
                 <span class="mono vip-step-time">{{ storyTime(step.time) }}</span>
-                <h3 class="display vip-step-title">{{ step.title }}</h3>
+                <h3 class="vip-step-title">{{ step.title }}</h3>
                 <p class="vip-step-copy">{{ step.text }}</p>
             </div>
         </li>
@@ -71,8 +71,7 @@
     .vip-step-title {
         margin: 0 0 12px;
         color: var(--ah-white);
-        font-size: 2rem;
-        line-height: 1.05;
+        font: 500 1.5rem/1.25 var(--ah-font-sans);
     }
     .vip-step-copy {
         margin: 0;

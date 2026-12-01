@@ -94,8 +94,7 @@
     .vip-card-name {
         display: block;
         color: var(--ah-white);
-        font: 800 1.75rem/1.1 var(--ah-font-display);
-        text-transform: uppercase;
+        font: 500 1.5rem/1.25 var(--ah-font-sans);
     }
     .is-disabled .vip-card-name {
         color: var(--ah-ash);
@@ -106,10 +105,9 @@
         align-items: flex-end;
         gap: 4px;
         color: var(--ah-white);
-        font: 800 1.75rem/1 var(--ah-font-display);
     }
     .vip-card-price :deep(.mono) {
-        font: inherit;
+        font: 500 1.5rem/1.2 var(--ah-font-mono);
         letter-spacing: normal;
     }
     .vip-card-price .vip-card-allin {
