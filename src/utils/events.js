@@ -3,8 +3,8 @@ const TIME_ZONE = "Asia/Manila";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // "This week" is the next 7 days after today; "later" runs to 30 days from today.
-const WEEK_DAYS = 7;
-const LATER_DAYS = 30;
+export const WEEK_DAYS = 7;
+export const LATER_DAYS = 30;
 
 const dayFormatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: TIME_ZONE,
@@ -14,12 +14,23 @@ const dayFormatter = new Intl.DateTimeFormat("en-CA", {
 });
 
 // Whole days since 1970-01-01 for the Manila calendar day of `value`. NaN if invalid.
-function manilaDay(value) {
+export function manilaDay(value) {
     const date = value instanceof Date ? value : new Date(value);
     if (Number.isNaN(date.getTime())) return NaN;
     const parts = {};
     for (const { type, value: text } of dayFormatter.formatToParts(date)) parts[type] = text;
     return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)) / DAY_MS;
+}
+
+// Manila day number for a "YYYY-MM-DD" string. NaN if it is not a real date.
+export function dayFromIso(text) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text ?? ""));
+    if (!match) return NaN;
+    const [year, month, day] = match.slice(1).map(Number);
+    const ms = Date.UTC(year, month - 1, day);
+    const check = new Date(ms);
+    if (check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) return NaN;
+    return ms / DAY_MS;
 }
 
 const startTime = (event) => new Date(event.startsAt).getTime();

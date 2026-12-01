@@ -1,7 +1,7 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { isSoldOut, lowestPrice } from "../../utils/events.js";
+    import { isCancelled, isSoldOut, lowestPrice } from "../../utils/events.js";
     import DateTime from "../DateTime.vue";
     import EventPhoto from "../media/EventPhoto.vue";
     import PriceText from "../Price.vue";
@@ -13,7 +13,9 @@
     });
 
     const price = computed(() => lowestPrice(props.event));
-    const soldOut = computed(() => isSoldOut(props.event));
+    const cancelled = computed(() => isCancelled(props.event));
+    // A cancelled event is never also shown as sold out.
+    const soldOut = computed(() => !cancelled.value && isSoldOut(props.event));
     const photo = computed(() => props.event.photo ?? null);
     // The photo is decorative: the event name next to it says the same thing.
     // TODO(EBS-4): small thumbs skip the photo credit; show it on the event page (EBS-5).
@@ -30,8 +32,11 @@
             <EventPhoto place="card" :src="photo?.src ?? ''" alt="" :credit="credit" />
         </div>
         <div class="event-card-body">
-            <span v-if="soldOut" class="chip chip-sold-out">Sold out</span>
-            <h3 class="event-card-name">{{ event.title }}</h3>
+            <span v-if="cancelled" class="chip chip-sold-out">Cancelled</span>
+            <span v-else-if="soldOut" class="chip chip-sold-out">Sold out</span>
+            <h3 class="event-card-name" :class="{ 'is-cancelled': cancelled }">
+                {{ event.title }}
+            </h3>
             <DateTime class="event-meta" :value="event.startsAt" />
             <div class="event-meta">{{ event.venue }}</div>
             <div v-if="price !== null" class="event-meta event-card-price">
@@ -70,6 +75,10 @@
         margin: 0;
         font: 500 1.5rem/1.25 var(--ah-font-sans);
         color: inherit;
+    }
+    .event-card-name.is-cancelled {
+        text-decoration: line-through;
+        color: var(--ah-ash);
     }
     .event-meta {
         color: var(--ah-ash);

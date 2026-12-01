@@ -6,6 +6,7 @@
 // guesses until the backend exists. Update here and in api.js together.
 import { AxiosError } from "axios";
 import { mockEvents } from "./events.js";
+import { paginate, searchEvents } from "../utils/eventSearch.js";
 import { getPhoto } from "./photos.js";
 import { mockUsers, toPublicUser } from "./users.js";
 
@@ -86,6 +87,17 @@ const routes = [
     { method: "get", path: /^\/bookings$/, auth: true, handle: () => [200, []] },
     // Upcoming events, earliest first. Paged /events (12 per page) is the Events list ticket.
     { method: "get", path: /^\/events$/, handle: () => [200, upcomingEvents().map(withPhoto)] },
+    // Search, filters and paging for the Events list (12 per page). Must stay before /events/:id.
+    // TODO(EBS-5): the path, the query names and the envelope are guesses until the backend exists.
+    {
+        method: "get",
+        path: /^\/events\/search$/,
+        handle: ({ query }) => {
+            const result = paginate(searchEvents(mockEvents, query, new Date()), query.page);
+            const venues = [...new Set(upcomingEvents().map((event) => event.venue))].sort();
+            return [200, { ...result, items: result.items.map(withPhoto), venues }];
+        },
+    },
     // Must stay before /events/:id. { event: null } when nobody is picked.
     {
         method: "get",
@@ -149,6 +161,7 @@ export async function mockAdapter(config) {
         const [status, data] = route.handle({
             body: parseBody(config.data),
             params: match.slice(1),
+            query: config.params ?? {},
         });
         return answer(config, status, data);
     }

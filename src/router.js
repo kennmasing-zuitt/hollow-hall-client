@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import CheckoutPlaceholderPage from "./pages/CheckoutPlaceholderPage.vue";
 import ErrorPage from "./pages/ErrorPage.vue";
+import EventsPage from "./pages/EventsPage.vue";
 import HomePage from "./pages/HomePage.vue";
 import NoAccessPage from "./pages/NoAccessPage.vue";
 import PlaceholderPage from "./pages/PlaceholderPage.vue";
@@ -11,7 +12,6 @@ import { installAuthGuard } from "./routerGuard.js";
 // `meta` marks who may open it: requiresAuth (signed in) or requiresAdmin (admin role).
 // Routes without those flags are public.
 const placeholders = [
-    { path: "/events", name: "Events", title: "Events" },
     { path: "/events/:id", name: "EventDetail", title: "Event" },
     { path: "/vip", name: "VIP", title: "VIP" },
     { path: "/my-bookings", name: "MyBookings", title: "My bookings", requiresAuth: true },
@@ -32,6 +32,7 @@ const devRoutes = import.meta.env.DEV
 
 export const routes = [
     { path: "/", name: "Home", component: HomePage },
+    { path: "/events", name: "Events", component: EventsPage, meta: { title: "Events" } },
     ...placeholders.map(({ path, name, title, ...access }) => ({
         path,
         name,
@@ -54,6 +55,14 @@ export const routes = [
 export const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
     routes,
+    scrollBehavior(to, from, saved) {
+        if (saved) return saved;
+        // Moving between pages of the events list: back to the top.
+        if (to.name === "Events" && from.name === "Events" && to.query.page !== from.query.page) {
+            return { top: 0 };
+        }
+        return false;
+    },
 });
 
 installAuthGuard(router);
