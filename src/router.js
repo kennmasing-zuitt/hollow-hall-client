@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import AccountPage from "./pages/AccountPage.vue";
-import CheckoutPlaceholderPage from "./pages/CheckoutPlaceholderPage.vue";
+import CheckoutPage from "./pages/CheckoutPage.vue";
 import ErrorPage from "./pages/ErrorPage.vue";
 import EventDetailPage from "./pages/EventDetailPage.vue";
 import EventsPage from "./pages/EventsPage.vue";
@@ -71,11 +71,18 @@ export const routes = [
     { path: "/sign-in", name: "SignIn", component: SignInPage, meta: { title: "Sign in" } },
     { path: "/no-access", name: "NoAccess", component: NoAccessPage, meta: { title: "No access" } },
     {
-        // Book goes here with ?tier=<id>&qty=<n>. The real checkout is a later ticket.
+        // Book goes here with ?tier=<id>&qty=<n>. The page holds the tickets and adds &hold=<id>.
         path: "/events/:id/checkout",
         name: "Checkout",
-        component: CheckoutPlaceholderPage,
+        component: CheckoutPage,
         meta: { title: "Checkout", requiresAuth: true },
+    },
+    {
+        // TODO(EBS-20): the payment step. Continue to payment lands here until it is built.
+        path: "/events/:id/checkout/payment",
+        name: "CheckoutPayment",
+        component: PlaceholderPage,
+        meta: { title: "Payment", requiresAuth: true },
     },
     ...devRoutes,
     { path: "/:pathMatch(.*)*", name: "Error", component: ErrorPage },
