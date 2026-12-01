@@ -22,7 +22,21 @@ const ga = (price, extra = {}) => ({
     soldOut: false,
     ...extra,
 });
-const vip = (price, extra = {}) => ({ id: "vip", name: "VIP", price, soldOut: false, ...extra });
+// VIP tiers (EBS-7). Prices stay all-in pesos: general admission is included.
+// TODO(EBS-7): the field names (vip, benefits, includesAdmission, vipStory, vipNotIncluded,
+// vipHeadline) are guesses until the backend exists.
+const VIP_BENEFITS = ["Own VIP entrance", "VIP bar and restrooms", "Standing room near the stage"];
+const vip = (price, extra = {}) => ({
+    id: "vip",
+    name: "VIP",
+    price,
+    soldOut: false,
+    vip: true,
+    description: "General admission plus a faster way in and a better spot.",
+    benefits: VIP_BENEFITS,
+    includesAdmission: true,
+    ...extra,
+});
 
 // Detail-page fields (EBS-6). Events without them simply hide those sections.
 // TODO(EBS-6): field names are guesses until the backend exists.
@@ -69,9 +83,73 @@ export const mockEvents = [
         venueAddress: MAIN_STAGE_ADDRESS,
         goodToKnow: STANDARD_FACTS,
         faq: STANDARD_FAQ,
+        vipHeadline: "Soundcheck at two. Your own gate at three. The barrier at six.",
+        vipStory: [
+            {
+                time: "14:00",
+                title: "Soundcheck, before anyone else",
+                text: "Watch SB19 run two songs on an almost empty field. Phones away, it is their rehearsal.",
+                photoId: "band",
+            },
+            {
+                time: "15:00",
+                title: "Your own gate",
+                text: "Gate 1 opens for VIP only. Pick up your wristband and merch pack at the VIP tent, then walk straight in.",
+                photoId: "vip-gate",
+            },
+            {
+                time: "16:00",
+                title: "A bar with a short line",
+                text: "The VIP bar and restrooms sit behind the pit. Drinks are paid, the queue is not.",
+                photoId: "vip-bar",
+            },
+            {
+                time: "18:00",
+                title: "The front pit",
+                text: "Standing room at the barrier in front of the main stage. Only 1,000 wristbands for 25,000 people.",
+                photoId: "vip-pit",
+            },
+            {
+                time: "After the last song",
+                title: "After the last song",
+                text: "Stay in the pit while the field empties, then leave through Gate 1. No crush at the exit.",
+                photoId: "after",
+            },
+        ],
+        vipNotIncluded: [
+            "Meet and greet with SB19",
+            "A seat in the main stand",
+            "Parking",
+            "Re-entry after 19:00",
+        ],
         tiers: [
             ga(2500, { remaining: 240 }),
-            vip(6500, { remaining: 12 }),
+            vip(6500, {
+                name: "VIP standing",
+                remaining: 12,
+                description:
+                    "Standing room at the front pit, with your own gate and the VIP bar. Soundcheck included.",
+                benefits: [
+                    "Front pit standing",
+                    "Gate 1 entry and VIP tent",
+                    "VIP bar and restrooms (drinks paid)",
+                    "Soundcheck at 14:00 (no photos)",
+                    "Merch pack: shirt and lanyard",
+                ],
+            }),
+            vip(9500, {
+                id: "vip-lounge",
+                name: "VIP lounge",
+                soldOut: true,
+                description:
+                    "A seat in the raised lounge with a host and a view of all four stages.",
+                benefits: [
+                    "Reserved lounge seat",
+                    "Host and table service (drinks paid)",
+                    "Gate 1 entry and VIP tent",
+                    "Soundcheck at 14:00 (no photos)",
+                ],
+            }),
             { id: "gold", name: "Gold", price: 4200, soldOut: true },
             {
                 id: "skybox",
