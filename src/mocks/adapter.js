@@ -6,6 +6,7 @@
 // guesses until the backend exists. Update here and in api.js together.
 import { AxiosError } from "axios";
 import { mockEvents } from "./events.js";
+import { validateEmail, validateName, validatePassword } from "../utils/authForm.js";
 import { paginate, searchEvents } from "../utils/eventSearch.js";
 import { getPhoto } from "./photos.js";
 import { mockUsers, toPublicUser } from "./users.js";
@@ -14,7 +15,9 @@ const DELAY_MS = import.meta.env.MODE === "test" ? 0 : 200;
 const MUTATING = new Set(["post", "put", "patch", "delete"]);
 
 // The "server" memory: one session (cookie) and its CSRF token.
-const server = { userId: null, csrf: null };
+// `users` is a copy of the mock accounts: registered users are added here, and
+// resetMockServer() drops them again.
+const server = { userId: null, csrf: null, users: mockUsers.map((user) => ({ ...user })) };
 
 function randomToken() {
     return globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
@@ -24,6 +27,7 @@ function randomToken() {
 export function resetMockServer() {
     server.userId = null;
     server.csrf = null;
+    server.users = mockUsers.map((user) => ({ ...user }));
 }
 
 // Pretend the session cookie ran out. The next protected call answers 401.
@@ -47,7 +51,12 @@ const upcomingEvents = () =>
         .filter((event) => new Date(event.startsAt).getTime() >= Date.now())
         .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
 
-const currentUser = () => mockUsers.find((user) => user.id === server.userId) ?? null;
+const currentUser = () => server.users.find((user) => user.id === server.userId) ?? null;
+
+const normalizeEmail = (value) =>
+    String(value ?? "")
+        .trim()
+        .toLowerCase();
 
 // Each route returns [status, data]. `auth: true` means a session is required.
 const routes = [
@@ -69,10 +78,8 @@ const routes = [
         method: "post",
         path: /^\/auth\/sign-in$/,
         handle: ({ body }) => {
-            const email = String(body?.email ?? "")
-                .trim()
-                .toLowerCase();
-            const user = mockUsers.find((u) => u.email === email);
+            const email = normalizeEmail(body?.email);
+            const user = server.users.find((u) => u.email === email);
             if (!user || user.password !== body?.password) {
                 return [401, { message: "Wrong email or password." }];
             }
@@ -82,11 +89,55 @@ const routes = [
             return [200, { user: toPublicUser(user) }];
         },
     },
+    // Does an account exist for this email? Sign-in and register share one first step.
+    // TODO(EBS-8): path and shapes are guesses until the backend exists.
+    {
+        method: "post",
+        path: /^\/auth\/lookup$/,
+        handle: ({ body }) => {
+            const problem = validateEmail(body?.email);
+            if (problem) return [422, { errors: { email: problem } }];
+            const email = normalizeEmail(body.email);
+            return [200, { exists: server.users.some((u) => u.email === email) }];
+        },
+    },
+    {
+        method: "post",
+        path: /^\/auth\/register$/,
+        handle: ({ body }) => {
+            const errors = {};
+            const nameProblem = validateName(body?.name);
+            const emailProblem = validateEmail(body?.email);
+            const passwordProblem = validatePassword(body?.password, { isNew: true });
+            if (nameProblem) errors.name = nameProblem;
+            if (emailProblem) errors.email = emailProblem;
+            if (passwordProblem) errors.password = passwordProblem;
+            if (Object.keys(errors).length) return [422, { errors }];
+
+            const email = normalizeEmail(body.email);
+            if (server.users.some((u) => u.email === email)) {
+                return [409, { errors: { email: "An account with this email already exists." } }];
+            }
+            const user = {
+                id: `u_${String(server.users.length + 1).padStart(3, "0")}`,
+                name: body.name.trim(),
+                email,
+                role: "customer",
+                password: body.password,
+            };
+            server.users.push(user);
+            // Registering signs the user in: new session, new CSRF token.
+            server.userId = user.id;
+            server.csrf = randomToken();
+            return [201, { user: toPublicUser(user) }];
+        },
+    },
     {
         method: "post",
         path: /^\/auth\/sign-out$/,
         handle: () => {
-            resetMockServer();
+            // End the session only: registered accounts stay.
+            expireMockSession();
             return [200, { ok: true }];
         },
     },

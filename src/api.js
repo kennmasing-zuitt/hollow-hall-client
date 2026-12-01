@@ -11,7 +11,14 @@ import { mockAdapter } from "./mocks/adapter.js";
 const CSRF_HEADER = "X-CSRF-Token";
 const MUTATING = new Set(["post", "put", "patch", "delete"]);
 // A 401 from these is expected (not signed in, wrong password): not "session ended".
-const NO_SESSION_REDIRECT = new Set(["/auth/me", "/auth/sign-in", "/auth/sign-out", "/auth/csrf"]);
+const NO_SESSION_REDIRECT = new Set([
+    "/auth/me",
+    "/auth/sign-in",
+    "/auth/sign-out",
+    "/auth/csrf",
+    "/auth/lookup",
+    "/auth/register",
+]);
 
 // Mocks are on unless VITE_USE_MOCKS is "false".
 const useMocks = import.meta.env.VITE_USE_MOCKS !== "false";
@@ -58,7 +65,7 @@ export function setUnauthorizedHandler(handler) {
 }
 
 // A new session (sign-in) or no session (sign-out) means the CSRF token is stale.
-const CHANGES_SESSION = new Set(["/auth/sign-in", "/auth/sign-out"]);
+const CHANGES_SESSION = new Set(["/auth/sign-in", "/auth/sign-out", "/auth/register"]);
 
 api.interceptors.response.use(
     (response) => {

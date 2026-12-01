@@ -9,11 +9,16 @@ import { createApp } from "vue";
 import App from "./App.vue";
 import { setUnauthorizedHandler } from "./api.js";
 import { router } from "./router.js";
+import { useAuthStore } from "./stores/auth.js";
 import { createUnauthorizedHandler } from "./routerGuard.js";
 
 const app = createApp(App);
 
-app.use(createPinia());
+const pinia = createPinia();
+app.use(pinia);
+
+// Ask the API who is signed in (not awaited: the page does not wait for it).
+useAuthStore(pinia).loadSession();
 
 // A 401 from the API means the session ended: go to sign-in and come back after.
 setUnauthorizedHandler(createUnauthorizedHandler(router));

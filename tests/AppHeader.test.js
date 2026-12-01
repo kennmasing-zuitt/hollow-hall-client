@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 import { flushPromises } from "@vue/test-utils";
 import AppHeader from "../src/components/layout/AppHeader.vue";
+import { api } from "../src/api.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { useAuthStore } from "../src/stores/auth.js";
 import { mountAt, resetEnvironment, storedKeys } from "./helpers.js";
@@ -43,6 +44,18 @@ describe("AppHeader", () => {
         await flushPromises();
         expect(auth.isSignedIn).toBe(false);
         expect(wrapper.text()).toContain("Sign in");
+    });
+
+    it("Sign out ends the session and opens Home", async () => {
+        const { wrapper, router } = await mountAt(AppHeader, "/events");
+        const auth = useAuthStore();
+        await auth.signIn(customer);
+        await nextTick();
+        await wrapper.get("button.ah-nav-button").trigger("click");
+        await flushPromises();
+        expect(router.currentRoute.value.name).toBe("Home");
+        expect(auth.isSignedIn).toBe(false);
+        await expect(api.get("/auth/me")).rejects.toMatchObject({ response: { status: 401 } });
     });
 
     it("keeps no token anywhere: web storage stays empty after sign-in and sign-out", async () => {

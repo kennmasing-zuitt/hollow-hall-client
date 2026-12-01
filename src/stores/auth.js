@@ -20,6 +20,19 @@ export const useAuthStore = defineStore("auth", () => {
         sessionChecked.value = true;
     }
 
+    // Is there an account for this email? Decides the next step: password or create account.
+    async function lookupEmail(email) {
+        const { data } = await api.post("/auth/lookup", { email });
+        return Boolean(data.exists);
+    }
+
+    // Creates the account and signs the user in.
+    async function register({ name, email, password }) {
+        const { data } = await api.post("/auth/register", { name, email, password });
+        user.value = data.user;
+        sessionChecked.value = true;
+    }
+
     async function signOut() {
         try {
             await api.post("/auth/sign-out");
@@ -30,7 +43,7 @@ export const useAuthStore = defineStore("auth", () => {
         for (const key of LEGACY_KEYS) localStorage.removeItem(key);
     }
 
-    // Ask the API once who we are (the cookie decides). TODO(EBS-8): also call on app start.
+    // Ask the API once who we are (the cookie decides). Called once from main.js.
     async function loadSession() {
         if (sessionChecked.value) return;
         try {
@@ -53,6 +66,8 @@ export const useAuthStore = defineStore("auth", () => {
         isSignedIn,
         isAdmin,
         signIn,
+        lookupEmail,
+        register,
         signOut,
         loadSession,
         clearSession,
