@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
+import { flushPromises } from "@vue/test-utils";
 import AppHeader from "../src/components/layout/AppHeader.vue";
+import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { useAuthStore } from "../src/stores/auth.js";
-import { mountAt } from "./helpers.js";
+import { mountAt, resetEnvironment, storedKeys } from "./helpers.js";
 
-beforeEach(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-});
+const customer = { email: mockUsers[0].email, password: MOCK_PASSWORD };
+
+beforeEach(resetEnvironment);
 
 describe("AppHeader", () => {
     it("signed out: shows logo, Events, VIP and Sign in", async () => {
@@ -24,7 +25,7 @@ describe("AppHeader", () => {
     it("signed in: shows the user name and My bookings, hides Sign in", async () => {
         const { wrapper } = await mountAt(AppHeader);
         const auth = useAuthStore();
-        auth.signIn();
+        await auth.signIn(customer);
         await nextTick();
         const text = wrapper.text();
         expect(text).toContain("Ana Reyes");
@@ -36,26 +37,22 @@ describe("AppHeader", () => {
     it("signing out brings back Sign in", async () => {
         const { wrapper } = await mountAt(AppHeader);
         const auth = useAuthStore();
-        auth.signIn();
+        await auth.signIn(customer);
         await nextTick();
         await wrapper.get("button.ah-nav-button").trigger("click");
+        await flushPromises();
         expect(auth.isSignedIn).toBe(false);
         expect(wrapper.text()).toContain("Sign in");
     });
 
-    it("keeps the token in memory only, never in web storage", async () => {
+    it("keeps no token anywhere: web storage stays empty after sign-in and sign-out", async () => {
         const { pinia } = await mountAt(AppHeader);
         const auth = useAuthStore(pinia);
-        auth.signIn();
-        expect(auth.token).toBeTruthy();
-        expect(localStorage.getItem("token")).toBeNull();
-        expect(localStorage.getItem("user")).toBeNull();
-        expect(localStorage.length).toBe(0);
-        for (const store of [localStorage, sessionStorage]) {
-            for (const key of Object.keys(store)) {
-                expect(store.getItem(key)).not.toContain(auth.token);
-            }
-        }
+        await auth.signIn(customer);
+        expect(auth.token).toBeUndefined();
+        expect(storedKeys()).toEqual([]);
+        await auth.signOut();
+        expect(storedKeys()).toEqual([]);
     });
 
     it("a fresh app starts signed out, and sign-out removes stale keys", async () => {
@@ -64,15 +61,14 @@ describe("AppHeader", () => {
         const { pinia } = await mountAt(AppHeader);
         const auth = useAuthStore(pinia);
         expect(auth.isSignedIn).toBe(false);
-        expect(auth.token).toBeNull();
-        auth.signOut();
+        await auth.signOut();
         expect(localStorage.getItem("token")).toBeNull();
         expect(localStorage.getItem("user")).toBeNull();
     });
 
     it("uses only links and buttons that can be reached with the keyboard", async () => {
         const { wrapper } = await mountAt(AppHeader);
-        useAuthStore().signIn();
+        await useAuthStore().signIn(customer);
         await nextTick();
         const interactive = wrapper.findAll("a, button, input");
         expect(interactive.length).toBeGreaterThan(4);
