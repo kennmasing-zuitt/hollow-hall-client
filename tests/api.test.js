@@ -109,3 +109,71 @@ describe("api client", () => {
         expect(mockEvents.filter((event) => event.pick)).toHaveLength(1);
     });
 });
+
+describe("mock register and lookup", () => {
+    const fresh = { name: "Mia Cruz", email: "mia@example.com", password: "longenough1" };
+    const failure = (promise) =>
+        promise.then(
+            () => null,
+            (e) => e.response,
+        );
+
+    it("POST /auth/lookup says whether an account exists", async () => {
+        const known = await api.post("/auth/lookup", { email: " Ana.Reyes@example.com " });
+        expect(known.data).toEqual({ exists: true });
+        const unknown = await api.post("/auth/lookup", { email: fresh.email });
+        expect(unknown.data).toEqual({ exists: false });
+    });
+
+    it("POST /auth/lookup answers 422 for a bad email", async () => {
+        const response = await failure(api.post("/auth/lookup", { email: "nope" }));
+        expect(response.status).toBe(422);
+        expect(response.data.errors.email).toBeTruthy();
+    });
+
+    it("POST /auth/register answers 201, starts a session and hides the password", async () => {
+        const { status, data } = await api.post("/auth/register", fresh);
+        expect(status).toBe(201);
+        expect(data.user).toMatchObject({ name: fresh.name, email: fresh.email });
+        expect(data.user.password).toBeUndefined();
+        const me = await api.get("/auth/me");
+        expect(me.data.user.email).toBe(fresh.email);
+    });
+
+    it("POST /auth/register answers 409 for a taken email", async () => {
+        const response = await failure(
+            api.post("/auth/register", { ...fresh, email: mockUsers[0].email }),
+        );
+        expect(response.status).toBe(409);
+        expect(response.data.errors.email).toBeTruthy();
+    });
+
+    it("POST /auth/register answers 422 with a message per bad field", async () => {
+        const response = await failure(
+            api.post("/auth/register", { name: " ", email: "bad", password: "short" }),
+        );
+        expect(response.status).toBe(422);
+        expect(Object.keys(response.data.errors).sort()).toEqual(["email", "name", "password"]);
+    });
+
+    it("register needs the CSRF token", async () => {
+        const base = { method: "post", url: "/auth/register", validateStatus: (s) => s < 400 };
+        await expect(
+            mockAdapter({ ...base, data: JSON.stringify(fresh), headers: new AxiosHeaders() }),
+        ).rejects.toMatchObject({ response: { status: 403 } });
+    });
+
+    it("a registered user can sign in again, and a server reset removes them", async () => {
+        await api.post("/auth/register", fresh);
+        await api.post("/auth/sign-out");
+        const signedIn = await api.post("/auth/sign-in", {
+            email: fresh.email,
+            password: fresh.password,
+        });
+        expect(signedIn.data.user.email).toBe(fresh.email);
+
+        resetEnvironment();
+        const after = await api.post("/auth/lookup", { email: fresh.email });
+        expect(after.data.exists).toBe(false);
+    });
+});

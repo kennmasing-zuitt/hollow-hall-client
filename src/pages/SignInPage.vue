@@ -1,19 +1,37 @@
 <script setup>
-    import { computed, ref } from "vue";
+    import { computed, nextTick, onMounted, ref } from "vue";
     import { useRoute, useRouter } from "vue-router";
+    import EmailStep from "../components/auth/EmailStep.vue";
+    import PasswordStep from "../components/auth/PasswordStep.vue";
+    import RegisterStep from "../components/auth/RegisterStep.vue";
+    import EventPhoto from "../components/media/EventPhoto.vue";
     import TicketSummary from "../components/TicketSummary.vue";
+    import { getPhoto } from "../mocks/photos.js";
     import { MOCK_PASSWORD, mockUsers } from "../mocks/users.js";
     import { useAuthStore } from "../stores/auth.js";
+    import {
+        mapServerErrors,
+        validateEmail,
+        validateName,
+        validatePassword,
+    } from "../utils/authForm.js";
     import { safeRedirect } from "../utils/redirect.js";
 
     const route = useRoute();
     const router = useRouter();
     const auth = useAuthStore();
 
+    // One page, three steps: "email", then "password" (known email) or "register" (new email).
+    const step = ref("email");
     const email = ref("");
     const password = ref("");
+    const name = ref("");
     const submitting = ref(false);
-    const error = ref("");
+    const errors = ref({}); // { email, password, name }: text shown under each field
+    const formError = ref(""); // network trouble, shown above the button
+    const formArea = ref(null);
+
+    const NETWORK_ERROR = "We could not reach Hollow Hall. Check your connection and try again.";
 
     // Where to go after sign-in. Never leaves this app, and never loops back to sign-in.
     const target = computed(() => {
@@ -32,40 +50,157 @@
         };
     });
 
-    // TODO(EBS-8): remove the demo hint once the real sign-in and register forms exist.
-    const demoHint = import.meta.env.DEV ? `${mockUsers[0].email} / ${MOCK_PASSWORD}` : "";
+    // TODO(EBS-8): a real photo for this panel (a mock record stands in until then).
+    const photo = getPhoto("crowd");
 
-    async function submit() {
+    const heading = computed(() => {
+        if (step.value === "password") {
+            return {
+                label: booking.value ? "One step before checkout /" : "Welcome back /",
+                title: "Sign in",
+                copy: "Enter your password to sign in.",
+            };
+        }
+        if (step.value === "register") {
+            return {
+                label: booking.value ? "One step before checkout /" : "New here /",
+                title: "Create account",
+                copy: "We found no account for this email. Add your name and a password to create one.",
+            };
+        }
+        return booking.value
+            ? {
+                  label: "One step before checkout /",
+                  title: "Sign in to book",
+                  copy: "Your ticket choice is saved. Use your email to sign in or create an account; you come straight back here.",
+              }
+            : {
+                  label: "Welcome /",
+                  title: "Sign in or create an account",
+                  copy: "Browse freely. You need an account to book, so your tickets are always in one place.",
+              };
+    });
+
+    // Dev only: tell testers which mock account exists.
+    const demoHint = import.meta.env.DEV
+        ? `Demo: ${mockUsers[0].email} / ${MOCK_PASSWORD} · new email -> create account`
+        : "";
+
+    // Move focus to the first field with an error, or the first field of the step.
+    async function focusField() {
+        await nextTick();
+        const area = formArea.value;
+        (area?.querySelector(".is-invalid") ?? area?.querySelector("input"))?.focus();
+    }
+
+    function setErrors(next) {
+        errors.value = next;
+        focusField();
+    }
+
+    function clearError(field) {
+        if (errors.value[field]) errors.value = { ...errors.value, [field]: "" };
+    }
+
+    function goToStep(next) {
+        step.value = next;
+        errors.value = {};
+        formError.value = "";
+        focusField();
+    }
+
+    // A failed request is either a field problem the server explained, or a network problem.
+    function showFailure(e) {
+        const fields = mapServerErrors(e);
+        if (Object.keys(fields).length) {
+            // An email problem belongs to step one.
+            if (fields.email && step.value !== "email") step.value = "email";
+            setErrors(fields);
+        } else {
+            formError.value = NETWORK_ERROR;
+        }
+    }
+
+    async function run(work) {
         if (submitting.value) return;
-        error.value = "";
+        formError.value = "";
         submitting.value = true;
         try {
-            await auth.signIn({ email: email.value.trim(), password: password.value });
-        } catch (e) {
-            error.value =
-                e.response?.status === 401
-                    ? "Wrong email or password. Check them and try again."
-                    : "We could not sign you in. Check your connection and try again.";
+            await work();
+        } finally {
             submitting.value = false;
-            return;
         }
-        submitting.value = false;
-        await router.replace(target.value);
     }
+
+    function submitEmail() {
+        const problem = validateEmail(email.value);
+        if (problem) return setErrors({ email: problem });
+        email.value = email.value.trim();
+        return run(async () => {
+            let exists;
+            try {
+                exists = await auth.lookupEmail(email.value);
+            } catch (e) {
+                return showFailure(e);
+            }
+            password.value = "";
+            goToStep(exists ? "password" : "register");
+        });
+    }
+
+    function submitPassword() {
+        const problem = validatePassword(password.value);
+        if (problem) return setErrors({ password: problem });
+        return run(async () => {
+            try {
+                await auth.signIn({ email: email.value, password: password.value });
+            } catch (e) {
+                if (e.response?.status === 401) {
+                    password.value = "";
+                    return setErrors({ password: "Wrong password. Check it and try again." });
+                }
+                return showFailure(e);
+            }
+            await router.replace(target.value);
+        });
+    }
+
+    function submitRegister() {
+        const next = {};
+        const nameProblem = validateName(name.value);
+        const passwordProblem = validatePassword(password.value, { isNew: true });
+        if (nameProblem) next.name = nameProblem;
+        if (passwordProblem) next.password = passwordProblem;
+        if (Object.keys(next).length) return setErrors(next);
+        return run(async () => {
+            try {
+                await auth.register({
+                    name: name.value.trim(),
+                    email: email.value,
+                    password: password.value,
+                });
+            } catch (e) {
+                return showFailure(e);
+            }
+            await router.replace(target.value);
+        });
+    }
+
+    // "Change email": back to step one with the email still filled in.
+    function changeEmail() {
+        password.value = "";
+        goToStep("email");
+    }
+
+    onMounted(focusField);
 </script>
 
 <template>
     <section class="signin">
         <div class="signin-head">
-            <div class="label">{{ booking ? "One step before checkout /" : "Sign in /" }}</div>
-            <h1 class="display signin-title">{{ booking ? "Sign in to book" : "Sign in" }}</h1>
-            <p class="signin-copy">
-                {{
-                    booking
-                        ? "Your ticket choice is saved. Sign in and you come straight back here."
-                        : "Use your email and password to sign in."
-                }}
-            </p>
+            <div class="label">{{ heading.label }}</div>
+            <h1 class="display signin-title">{{ heading.title }}</h1>
+            <p class="signin-copy">{{ heading.copy }}</p>
         </div>
 
         <TicketSummary
@@ -75,43 +210,55 @@
             :tier-id="booking.tierId"
             :qty="booking.qty"
         />
+        <EventPhoto
+            v-else-if="photo"
+            class="signin-photo"
+            :src="photo.src"
+            alt=""
+            place="card"
+            :credit="photo.credit"
+            credit-position="top"
+            ratio="4 / 5"
+        >
+            <p class="display signin-photo-text" aria-hidden="true">See you at the front</p>
+        </EventPhoto>
 
-        <form class="signin-form" novalidate @submit.prevent="submit">
-            <div class="signin-field">
-                <label class="label" for="signin-email">Email address</label>
-                <input
-                    id="signin-email"
-                    v-model="email"
-                    class="form-control"
-                    type="email"
-                    name="email"
-                    autocomplete="username"
-                    required
-                />
-            </div>
-            <div class="signin-field">
-                <label class="label" for="signin-password">Password</label>
-                <input
-                    id="signin-password"
-                    v-model="password"
-                    class="form-control"
-                    type="password"
-                    name="password"
-                    autocomplete="current-password"
-                    required
-                />
-            </div>
-            <div class="signin-error mono" aria-live="polite">{{ error }}</div>
-            <button type="submit" class="btn btn-primary" :disabled="submitting">
-                <span
-                    v-if="submitting"
-                    class="spinner-border spinner-border-sm me-2"
-                    aria-hidden="true"
-                ></span>
-                {{ submitting ? "Signing in" : "Continue" }}
-            </button>
-            <p v-if="demoHint" class="signin-demo mono">Demo account: {{ demoHint }}</p>
-            <!-- TODO(EBS-8): register link, Google sign-in (left out: one red button per screen), terms line. -->
-        </form>
+        <div ref="formArea" class="signin-main">
+            <EmailStep
+                v-if="step === 'email'"
+                v-model="email"
+                :error="errors.email"
+                :form-error="formError"
+                :submitting="submitting"
+                @edit="clearError('email')"
+                @submit="submitEmail"
+            />
+            <PasswordStep
+                v-else-if="step === 'password'"
+                v-model="password"
+                :email="email"
+                :error="errors.password"
+                :form-error="formError"
+                :submitting="submitting"
+                @edit="clearError('password')"
+                @change-email="changeEmail"
+                @submit="submitPassword"
+            />
+            <RegisterStep
+                v-else
+                v-model:name="name"
+                v-model:password="password"
+                :email="email"
+                :errors="errors"
+                :form-error="formError"
+                :submitting="submitting"
+                @edit="clearError"
+                @change-email="changeEmail"
+                @submit="submitRegister"
+            />
+            <!-- TODO(EBS-8): link Terms and Privacy Policy once those pages exist. -->
+            <p class="signin-terms">By continuing you agree to the Terms and Privacy Policy.</p>
+            <p v-if="demoHint && step === 'email'" class="signin-demo mono">{{ demoHint }}</p>
+        </div>
     </section>
 </template>
