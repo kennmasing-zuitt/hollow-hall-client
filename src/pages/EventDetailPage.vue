@@ -18,6 +18,7 @@
         totalFor,
     } from "../utils/booking.js";
     import { isCancelled, lowestPrice } from "../utils/events.js";
+    import { hasVip } from "../utils/vip.js";
     import { formatPrice, formatTime } from "../utils/format.js";
 
     const route = useRoute();
@@ -158,6 +159,13 @@
                             :sold-out="soldOut"
                             @book="book"
                         />
+                        <RouterLink
+                            v-if="!cancelled && hasVip(event)"
+                            class="ghost event-vip"
+                            :to="{ name: 'VipEvent', params: { id: event.id } }"
+                        >
+                            VIP experiences
+                        </RouterLink>
                     </div>
                 </div>
 
@@ -216,6 +224,9 @@
     }
     .event-all {
         margin-top: 32px;
+    }
+    .event-vip {
+        margin-top: 24px;
     }
     .event-body {
         margin-top: 64px;

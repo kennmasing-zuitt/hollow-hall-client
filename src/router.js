@@ -7,13 +7,15 @@ import HomePage from "./pages/HomePage.vue";
 import NoAccessPage from "./pages/NoAccessPage.vue";
 import PlaceholderPage from "./pages/PlaceholderPage.vue";
 import SignInPage from "./pages/SignInPage.vue";
+import VipIndexPage from "./pages/VipIndexPage.vue";
+import VipPage from "./pages/VipPage.vue";
+import VipTicketsPage from "./pages/VipTicketsPage.vue";
 import { installAuthGuard } from "./routerGuard.js";
 
 // Pages that later tickets replace. Each one shows a "Coming soon" state for now.
 // `meta` marks who may open it: requiresAuth (signed in) or requiresAdmin (admin role).
 // Routes without those flags are public.
 const placeholders = [
-    { path: "/vip", name: "VIP", title: "VIP" },
     { path: "/my-bookings", name: "MyBookings", title: "My bookings", requiresAuth: true },
     { path: "/account", name: "Account", title: "Account", requiresAuth: true },
     { path: "/admin", name: "Admin", title: "Admin", requiresAdmin: true },
@@ -39,6 +41,14 @@ export const routes = [
         component: EventDetailPage,
         meta: { title: "Event" },
     },
+    { path: "/vip", name: "VIP", component: VipIndexPage, meta: { title: "VIP" } },
+    { path: "/events/:id/vip", name: "VipEvent", component: VipPage, meta: { title: "VIP" } },
+    {
+        path: "/events/:id/vip/tickets",
+        name: "VipTickets",
+        component: VipTicketsPage,
+        meta: { title: "VIP tickets" },
+    },
     ...placeholders.map(({ path, name, title, ...access }) => ({
         path,
         name,
@@ -63,6 +73,8 @@ export const router = createRouter({
     routes,
     scrollBehavior(to, from, saved) {
         if (saved) return saved;
+        // Links like #compare scroll to that element.
+        if (to.hash) return { el: to.hash };
         // Moving between pages of the events list: back to the top.
         if (to.name === "Events" && from.name === "Events" && to.query.page !== from.query.page) {
             return { top: 0 };

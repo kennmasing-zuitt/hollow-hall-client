@@ -33,7 +33,14 @@ export function expireMockSession() {
 }
 
 // The real API will send the photo with the event; the mock joins it by photoId.
-const withPhoto = (event) => ({ ...event, photo: getPhoto(event.photoId) });
+// VIP story steps (EBS-7) get their photo the same way.
+const withPhoto = (event) => ({
+    ...event,
+    photo: getPhoto(event.photoId),
+    ...(event.vipStory
+        ? { vipStory: event.vipStory.map((step) => ({ ...step, photo: getPhoto(step.photoId) })) }
+        : {}),
+});
 
 const upcomingEvents = () =>
     mockEvents

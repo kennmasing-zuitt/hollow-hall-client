@@ -8,15 +8,22 @@
 
     const props = defineProps({
         event: { type: Object, required: true },
+        // Where the row links. Defaults to the event page.
+        to: { type: Object, default: null },
+        // Price to show instead of the lowest ticket price (the VIP list shows the VIP price).
+        amount: { type: Number, default: null },
     });
 
-    const price = computed(() => lowestPrice(props.event));
+    const price = computed(() => props.amount ?? lowestPrice(props.event));
+    const target = computed(
+        () => props.to ?? { name: "EventDetail", params: { id: props.event.id } },
+    );
     const soldOut = computed(() => isSoldOut(props.event));
     const cancelled = computed(() => isCancelled(props.event));
 </script>
 
 <template>
-    <RouterLink class="event-row" :to="{ name: 'EventDetail', params: { id: event.id } }">
+    <RouterLink class="event-row" :to="target">
         <div class="event-row-when">
             <DateTime :value="event.startsAt" :with-time="false" />
             <span class="mono">{{ formatTime(event.startsAt) }}</span>
