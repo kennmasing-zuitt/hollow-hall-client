@@ -41,6 +41,23 @@ const PAST_EVENTS = [
     },
 ];
 
+// The Figma demo set for My bookings (EBS-42): a free show for the first user, so the list has a
+// "Free" row and a booking that can still be cancelled in the app. Not in mockEvents either.
+// TODO(EBS-42): `organiserName` and `doorsLabel` are guesses until the API has them.
+const EXTRA_EVENTS = [
+    {
+        id: "extra-1",
+        title: "Hollow Sessions: Open Mic",
+        acts: [],
+        venue: "Hollow Hall · Lounge, Makati",
+        startsAt: daysFromNow(23, "20:00"),
+        doorsAt: daysFromNow(23, "19:00"),
+        doorsLabel: "Doors",
+        organiserName: "Hollow Hall",
+        tiers: [{ id: "free", name: "Free admission", price: 0, inclusions: [] }],
+    },
+];
+
 // What a seeded booking is made from:
 // [ref, event id, tier id, qty, status, payment ref, buyer, days ago].
 // `buyer` is a mock user index, or { name, email } for a guest buyer (EBS-15): a guest gets the
@@ -53,7 +70,17 @@ const SEEDS = [
     ["HB-260418-0644", "3", "ga", 1, "failed", "7644 0418", 0],
     // Past, cancelled, and one that belongs to the admin (must never show for the first user).
     ["HB-251120-0210", "past-1", "ga", 2, "confirmed", "7210 1120", 0],
-    ["HB-251023-0377", "past-2", "vip", 1, "confirmed", "7377 1023", 0],
+    // Glass Choir belongs to a guest buyer, so the first user has one past show (Figma 51-1211).
+    [
+        "HB-251023-0377",
+        "past-2",
+        "vip",
+        1,
+        "confirmed",
+        "7377 1023",
+        guest("Mia Roque", "mia.roque@example.com"),
+        0,
+    ],
     ["HB-260418-0520", "4", "ga", 1, "cancelled", "7520 0418", 0],
     ["HB-260418-0999", "6", "ga", 1, "confirmed", "7999 0418", 1],
     // Cancel and refund seeds for the first user (EBS-22). Event 2 starts in 3 days, so the
@@ -62,6 +89,8 @@ const SEEDS = [
     ["HB-260418-0610", "2", "ga", 2, "confirmed", "7610 0418", 0, 0.01],
     ["HB-260418-0611", "4", "ga", 1, "cancelled", "7611 0418", 0, 0.02],
     ["HB-260418-0612", "5", "ga", 1, "cancelled", "7612 0418", 0, 0.03],
+    // The Figma demo booking of a free show (EBS-42), the second row of My bookings.
+    ["HB-260509-0214", "extra-1", "free", 2, "confirmed", "0214 0509", 0],
     // Guest buyers for the organiser Bookings page (EBS-15). Booked from today to 45 days ago.
     [
         "HB-261202-1204",
@@ -280,6 +309,10 @@ const SEED_REFUNDS = {
     "HB-261114-0779": { status: "failed", reason: "late_payment" },
 };
 
+// A seeded booking that was paid on a set day (month-day), in the year of its event: the Figma
+// sample reads "Apr 1" on the details page. Only the payment date; `createdAt` is not touched.
+const SEED_PAID_ON = { "HB-260418-0731": "04-01" };
+
 function paymentRef() {
     const digits = String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
     return `${digits.slice(0, 4)} ${digits.slice(4)}`;
@@ -304,6 +337,7 @@ function build({
     status,
     confirmAt,
     createdAt,
+    paidAt = null, // seeds only: when the payment was verified, when it is not `createdAt`
     payRef = paymentRef(),
     refundStatus = null, // seeds only: how a cancelled booking's refund reads
     refundReason = "buyer_cancel", // buyer_cancel | event_cancelled | late_payment (EBS-23)
@@ -323,6 +357,10 @@ function build({
             startsAt: event.startsAt,
             doorsAt: event.doorsAt ?? null,
             venue: event.venue,
+            // "Gates" or "Doors" in front of the doors time. TODO(EBS-42): guess until the API has it.
+            doorsLabel: event.doorsLabel ?? "Doors",
+            // The organiser named in the paid-ticket help. TODO(EBS-42): guess until the API has it.
+            organiserName: event.organiserName ?? null,
         },
         tier: {
             id: tier.id,
@@ -338,7 +376,7 @@ function build({
             ref: payRef,
             // TODO(EBS-41): the real descriptor comes from the payment provider.
             statementDescriptor: statementDescriptor(event),
-            verifiedAt: confirmed ? createdAt : null,
+            verifiedAt: confirmed ? (paidAt ?? createdAt) : null,
         },
         name: name ?? user?.name ?? "",
         email: email ?? user?.email ?? "",
@@ -365,7 +403,9 @@ function build({
 function seed() {
     const now = Date.now();
     return SEEDS.map(([ref, eventId, tierId, qty, status, payRef, buyer, daysAgo], index) => {
-        const event = [...mockEvents, ...PAST_EVENTS].find((e) => e.id === eventId);
+        const event = [...mockEvents, ...PAST_EVENTS, ...EXTRA_EVENTS].find(
+            (e) => e.id === eventId,
+        );
         const tier = event.tiers.find((t) => t.id === tierId);
         return build({
             ref,
@@ -376,6 +416,9 @@ function seed() {
             qty,
             status,
             payRef,
+            paidAt: SEED_PAID_ON[ref]
+                ? `${event.startsAt.slice(0, 4)}-${SEED_PAID_ON[ref]}T10:00:00+08:00`
+                : null,
             refundStatus: SEED_REFUNDS[ref]?.status,
             refundReason: SEED_REFUNDS[ref]?.reason,
             // A pending seed starts its clock on the first read (see present()).
@@ -483,9 +526,13 @@ export function allBookings() {
     return load().map((booking) => present(booking, false));
 }
 
-// GET /bookings: only the bookings of the signed-in user.
+// GET /bookings: only the bookings of the signed-in user, confirmed and cancelled ones. A booking
+// that is still processing or whose payment failed is not a ticket yet, so it is not listed
+// (Figma 51-1211); it can still be opened by its reference. TODO(EBS-42): the API decides this.
 export function listBookings(user) {
-    const own = load().filter((b) => b.userId === user.id);
+    const own = load().filter(
+        (b) => b.userId === user.id && ["confirmed", "cancelled"].includes(b.status),
+    );
     return [200, { bookings: own.map(present) }];
 }
 

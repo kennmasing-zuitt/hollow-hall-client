@@ -129,10 +129,13 @@ describe("GET /bookings", () => {
             expect.arrayContaining([
                 "HB-260418-0731",
                 "HB-251120-0210",
-                "HB-251023-0377",
                 "HB-260418-0520",
+                "HB-260509-0214",
             ]),
         );
+        // Still processing or not paid: not a ticket yet, so not in the list (but open by reference).
+        expect(refs(response)).not.toContain("HB-260418-0915");
+        expect(refs(response)).not.toContain("HB-260418-0644");
         expect(refs(response)).not.toContain("HB-260418-0999");
         for (const booking of response.data.bookings) {
             expect(booking).not.toHaveProperty("userId");
