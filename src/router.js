@@ -235,3 +235,8 @@ export const router = createRouter({
 });
 
 installAuthGuard(router);
+
+// Browser tab title: "<page> · Hollow Hall", or just the site name.
+router.afterEach((to) => {
+    document.title = to.meta.title ? `${to.meta.title} · Hollow Hall` : "Hollow Hall";
+});
