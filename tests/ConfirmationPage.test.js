@@ -1,8 +1,11 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
+import * as notifyModule from "../src/notify.js";
 import { createBooking } from "../src/mocks/bookings.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import ConfirmationPage from "../src/pages/ConfirmationPage.vue";
 import { POLL_MS, MAX_POLLS } from "../src/utils/useBookingPoll.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
@@ -36,6 +39,12 @@ async function advance(ms) {
 }
 
 const links = (wrapper) => wrapper.findAll("a").map((a) => a.attributes("href"));
+const statValue = (wrapper, label) => {
+    const block = wrapper
+        .findAll(".stat-block")
+        .find((b) => b.get(".label").text().toLowerCase() === label.toLowerCase());
+    return block.get(".stat-value").text();
+};
 
 beforeEach(async () => {
     resetEnvironment();
@@ -52,25 +61,74 @@ afterEach(() => {
 });
 
 describe("ConfirmationPage: confirmed booking", () => {
-    it("shows the reference, status, event, tier, quantity and amount", async () => {
+    it("shows the green status label, then the hollow title, then the order", async () => {
         const wrapper = await open(GA);
-        const text = wrapper.text();
-        expect(text).toContain("Booking confirmed");
-        expect(wrapper.get("h1").text()).toBe("YOU'RE IN");
-        expect(text).toContain(`Order ${GA}`);
-        expect(text).toContain("WAKAS AT SIMULA");
-        expect(text).toContain("1 × General admission");
-        expect(text).toContain("₱2,500 paid by GCash · Ref 7731 0418");
-        expect(text).toContain(`Tickets sent to ${mockUsers[0].email}`);
+        const status = wrapper.get(".booking-status");
+        expect(status.text()).toBe("Booking confirmed");
+        expect(status.classes()).toContain("booking-status--confirmed");
+        const title = wrapper.get("h1");
+        expect(title.text()).toBe("YOU'RE IN");
+        expect(title.classes()).toEqual(expect.arrayContaining(["display", "hollow"]));
+        expect(wrapper.get(".confirmation-order").text()).toBe(`Order ${GA}`);
+        const html = wrapper.html();
+        expect(html.indexOf("booking-status")).toBeLessThan(html.indexOf("<h1"));
+        expect(html.indexOf("<h1")).toBeLessThan(html.indexOf("confirmation-order"));
     });
 
-    it("shows the date and gates in Manila time", async () => {
+    it("shows the four stat values under their labels", async () => {
+        const wrapper = await open(GA);
+        const labels = wrapper.findAll(".stat-block .label").map((l) => l.text());
+        expect(labels).toEqual(["Event", "Date", "Gates", "Tickets"]);
+        expect(statValue(wrapper, "Event")).toBe("SB19 · WAKAS AT SIMULA");
+        expect(statValue(wrapper, "Date")).toMatch(
+            /^(MON|TUE|WED|THU|FRI|SAT|SUN)\. [A-Z]{3}\. \d+$/,
+        );
+        expect(statValue(wrapper, "Gates")).toBe("15:00 PHT");
+        expect(statValue(wrapper, "Tickets")).toBe("1 × GA");
+    });
+
+    it("keeps the event date as a <time> with an ISO value", async () => {
         const wrapper = await open(GA);
         const facts = wrapper.get("[data-test=booking-facts]");
         expect(facts.get("time").attributes("datetime")).toMatch(/Z$/);
-        expect(facts.text()).toMatch(/(MON|TUE|WED|THU|FRI|SAT|SUN), [A-Z]{3} \d+/);
-        // Gates: doors at 15:00 Manila time for event 1.
-        expect(facts.text()).toContain("15:00 PHT");
+    });
+
+    it("says where the ticket was sent, with a CHANGE link to the profile", async () => {
+        const wrapper = await open(GA);
+        const line = wrapper.get("[data-test=confirmation-email]");
+        expect(line.text()).toContain(`Ticket sent to ${mockUsers[0].email}`);
+        const change = line.get("a");
+        expect(change.text()).toBe("Change");
+        expect(change.attributes("aria-label")).toBe("Change email address");
+        expect(change.attributes("href")).toBe("/account/profile");
+    });
+
+    it("has one red VIEW MY TICKETS button to the booking detail", async () => {
+        const wrapper = await open(GA);
+        expect(wrapper.findAll(".btn-primary")).toHaveLength(1);
+        const button = wrapper.get(".btn-primary");
+        expect(button.text()).toBe("View my tickets");
+        expect(button.attributes("href")).toBe(`/bookings/${GA}`);
+    });
+
+    it("has the three links in order", async () => {
+        const wrapper = await open(GA);
+        const labels = wrapper.get("[data-test=confirmation-links]").findAll(".text-link");
+        expect(labels.map((l) => l.text())).toEqual([
+            "Add to calendar",
+            "Download PDF",
+            "Getting there",
+        ]);
+    });
+
+    it("shows the two receipt lines", async () => {
+        const wrapper = await open(GA);
+        expect(wrapper.get("[data-test=booking-amount]").text()).toMatch(
+            /^₱2,500 paid by GCash · Ref\s+7731 0418$/i,
+        );
+        expect(wrapper.get("[data-test=booking-descriptor]").text()).toMatch(
+            /^Appears on your statement as LN\*SB19 WAKAS$/i,
+        );
     });
 
     it("shows the VIP inclusions and the brass label for a VIP booking", async () => {
@@ -84,7 +142,7 @@ describe("ConfirmationPage: confirmed booking", () => {
         ]) {
             expect(block.text()).toContain(item);
         }
-        expect(wrapper.text()).toContain("2 × VIP standing");
+        expect(statValue(wrapper, "Tickets")).toBe("2 × VIP");
         expect(wrapper.text()).toContain("₱25,000 paid by GCash");
     });
 
@@ -93,11 +151,21 @@ describe("ConfirmationPage: confirmed booking", () => {
         expect(wrapper.find("[data-test=vip-inclusions]").exists()).toBe(false);
     });
 
-    it("has only the My bookings link, one red button and nothing to sell", async () => {
+    it("does not navigate when DOWNLOAD PDF is clicked, and says it is coming soon", async () => {
+        const open_ = vi.fn();
+        vi.spyOn(notifyModule, "notify").mockReturnValue({ open: open_ });
         const wrapper = await open(GA);
-        expect(links(wrapper)).toEqual(["/my-bookings"]);
-        expect(wrapper.findAll(".btn-primary")).toHaveLength(1);
-        expect(wrapper.find(".btn-primary").text()).toBe("Go to My bookings");
+        const pdf = wrapper.findAll(".text-link").find((l) => l.text() === "Download PDF");
+        expect(pdf.element.tagName).toBe("BUTTON");
+        await pdf.trigger("click");
+        expect(open_).toHaveBeenCalledWith({
+            type: "info",
+            message: "PDF tickets are coming soon",
+        });
+    });
+
+    it("has nothing to sell", async () => {
+        const wrapper = await open(GA);
         expect(wrapper.findAll(".event-card, .pick-of-week")).toHaveLength(0);
     });
 });
@@ -112,6 +180,8 @@ describe("ConfirmationPage: pending booking", () => {
         expect(wrapper.text()).not.toContain("YOU'RE IN");
         expect(links(wrapper)).toEqual(["/my-bookings"]);
         expect(wrapper.findAll(".btn-primary")).toHaveLength(0);
+        expect(wrapper.find("[data-test=confirmation-links]").exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("View my tickets");
     });
 
     it("asks the server again every 3 seconds and shows Confirmed once it says so", async () => {
@@ -173,6 +243,8 @@ describe("ConfirmationPage: failed booking", () => {
         expect(wrapper.text().toLowerCase()).not.toContain("confirmed");
         expect(wrapper.text()).not.toContain("YOU'RE IN");
         expect(links(wrapper)).toEqual(["/events/3", "/my-bookings"]);
+        expect(wrapper.find("[data-test=confirmation-links]").exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("View my tickets");
         await advance(POLL_MS * 3);
         expect(bookingGets()).toHaveLength(1);
     });
@@ -233,5 +305,29 @@ describe("ConfirmationPage: a refresh", () => {
         vi.setSystemTime(new Date(START.getTime() + 7000));
         const third = await open(PENDING);
         expect(third.text()).toContain("Booking confirmed");
+    });
+});
+
+describe("ConfirmationPage: long text at 390 (EBS-41)", () => {
+    // jsdom has no layout, so this reads the styles: nothing may force one line, and the
+    // lines that use the wider Figma width must still be allowed to break.
+    const source = (file) => readFileSync(join(import.meta.dirname, "../src", file), "utf8");
+
+    it("never forces a single line on the stat values, email line or receipt lines", () => {
+        for (const file of [
+            "pages/ConfirmationPage.vue",
+            "components/confirmation/BookingFacts.vue",
+        ]) {
+            expect(source(file)).not.toMatch(/white-space:\s*nowrap/);
+        }
+    });
+
+    it("lets long values break", () => {
+        expect(source("components/confirmation/BookingFacts.vue")).toMatch(
+            /\.stat-value\)\s*\{\s*overflow-wrap: anywhere/,
+        );
+        expect(source("pages/ConfirmationPage.vue")).toMatch(
+            /\.confirmation-receipt \{[^}]*overflow-wrap: anywhere/,
+        );
     });
 });

@@ -1,0 +1,55 @@
+import { mount } from "@vue/test-utils";
+import { describe, expect, it } from "vitest";
+import BookingFacts from "../src/components/confirmation/BookingFacts.vue";
+import { createBooking } from "../src/mocks/bookings.js";
+import { mockUsers } from "../src/mocks/users.js";
+
+const booking = {
+    qty: 1,
+    tier: { id: "ga", name: "General admission" },
+    event: {
+        title: "WAKAS AT SIMULA",
+        acts: ["SB19", "Gloc-9"],
+        startsAt: "2026-04-18T19:00:00+08:00",
+        doorsAt: "2026-04-18T15:00:00+08:00",
+    },
+};
+
+const values = (props) =>
+    mount(BookingFacts, { props: { booking: { ...booking, ...props } } })
+        .findAll(".stat-value")
+        .map((v) => v.text());
+
+describe("BookingFacts", () => {
+    it("shows the Figma sample exactly", () => {
+        expect(values({})).toEqual([
+            "SB19 · WAKAS AT SIMULA",
+            "SAT. APR. 18",
+            "15:00 PHT",
+            "1 × GA",
+        ]);
+    });
+
+    it("falls back to the title without acts, and names other tiers in full", () => {
+        const event = { ...booking.event, acts: [] };
+        const tier = { id: "gold", name: "Gold" };
+        expect(values({ event, tier, qty: 3 })).toEqual([
+            "WAKAS AT SIMULA",
+            "SAT. APR. 18",
+            "15:00 PHT",
+            "3 × Gold",
+        ]);
+    });
+});
+
+describe("mock booking descriptor", () => {
+    it("is LN* plus the first act and the first word of the title", () => {
+        const made = createBooking({
+            hold: { event: { id: "1" }, tier: { id: "ga" }, qty: 1 },
+            userId: mockUsers[0].id,
+            status: "confirmed",
+        });
+        expect(made.payment.statementDescriptor).toBe("LN*SB19 WAKAS");
+        expect(made.event.acts[0]).toBe("SB19");
+    });
+});

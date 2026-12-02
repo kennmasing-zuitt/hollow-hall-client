@@ -15,6 +15,7 @@ import {
     tierAvailability,
     tierMeta,
     tierType,
+    tierShortLabel,
     tierTypeLabel,
     ticketCount,
     totalFor,
@@ -145,6 +146,14 @@ describe("tier order and type", () => {
         expect(tierType({})).toBe("ga");
         expect(tierTypeLabel({ type: "vip" })).toBe("VIP");
         expect(tierTypeLabel({ type: "ga" })).toBe("General admission");
+    });
+
+    it("gives a short tier name: GA, VIP, or the tier's own name", () => {
+        expect(tierShortLabel({ id: "ga", name: "General admission" })).toBe("GA");
+        expect(tierShortLabel({ name: "General admission" })).toBe("GA");
+        expect(tierShortLabel({ id: "vip", name: "VIP standing", vip: true })).toBe("VIP");
+        expect(tierShortLabel({ type: "vip", name: "Front pit" })).toBe("VIP");
+        expect(tierShortLabel({ id: "gold", name: "Gold" })).toBe("Gold");
     });
 });
 

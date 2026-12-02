@@ -9,7 +9,7 @@ import EventDetailPage from "../src/pages/EventDetailPage.vue";
 import { useAuthStore } from "../src/stores/auth.js";
 import EventPoster from "../src/components/event/EventPoster.vue";
 import { formatMonthDay, formatPrice, formatSubBarDate, formatTime } from "../src/utils/format.js";
-import { mountAt, resetEnvironment } from "./helpers.js";
+import { createTestApp, mountAt, resetEnvironment } from "./helpers.js";
 
 beforeEach(resetEnvironment);
 
@@ -622,5 +622,45 @@ describe("EventDetailPage lower sections (EBS-33)", () => {
         const css = source("pages/EventDetailPage.vue");
         expect(css).toMatch(/\.event-page \{\s*padding: 0;/);
         expect(css).toMatch(/\.event-here \{[^}]*margin-bottom: -1px/);
+    });
+});
+
+describe("EventDetailPage link to a section (EBS-41)", () => {
+    async function openWithHash(hash) {
+        const { pinia, router } = await createTestApp();
+        router.push(`/events/1${hash}`);
+        await router.isReady();
+        const scroll = vi.fn();
+        const original = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = function () {
+            scroll(this.id);
+        };
+        const wrapper = mount(EventDetailPage, {
+            global: { plugins: [pinia, router] },
+            attachTo: document.body,
+        });
+        mounted.push(wrapper);
+        // The section is not there yet: the page is still loading.
+        expect(document.getElementById("getting-here")).toBeNull();
+        expect(scroll).not.toHaveBeenCalled();
+        await flushPromises();
+        Element.prototype.scrollIntoView = original;
+        return scroll;
+    }
+
+    it("scrolls to #getting-here once the event has loaded", async () => {
+        const scroll = await openWithHash("#getting-here");
+        expect(document.getElementById("getting-here")).not.toBeNull();
+        expect(scroll).toHaveBeenCalledTimes(1);
+        expect(scroll).toHaveBeenCalledWith("getting-here");
+    });
+
+    it("does not scroll when there is no hash", async () => {
+        expect(await openWithHash("")).not.toHaveBeenCalled();
+    });
+
+    it("does not scroll for a hash that is not on the page", async () => {
+        const scroll = await openWithHash("#nowhere");
+        expect(scroll).not.toHaveBeenCalled();
     });
 });
