@@ -49,6 +49,7 @@ describe("POST /holds", () => {
         const { data } = await post({ eventId: "1", tierId: "vip", qty: 2 });
         expect(new Date(data.hold.expiresAt).getTime()).toBe(NOW.getTime() + 30 * MINUTE);
         expect(data.hold.tier.vip).toBe(true);
+        expect(data.hold.tier.type).toBe("vip");
         expect(data.hold.tier.inclusions).toContain("General admission included");
         expect(data.hold.tier.inclusions).toContain("Front pit standing");
     });
@@ -62,6 +63,8 @@ describe("POST /holds", () => {
             await signIn();
             const { data } = await post({ eventId: "1", tierId: "vip", qty: 1 });
             expect(data.hold.holdMinutes).toBe(30);
+            expect(data.hold.tier.type).toBe("vip");
+            expect(data.hold.tier.inclusions).toContain("General admission included");
             expect(new Date(data.hold.expiresAt).getTime()).toBe(NOW.getTime() + 30 * MINUTE);
         } finally {
             tier.vip = flag;
