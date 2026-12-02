@@ -168,6 +168,17 @@ export const mockEvents = [
                 price: null,
                 soldOut: false,
                 onRequest: true,
+                // TODO(EBS-17): maxParty, benefits, boxesLeft and boxesTotal are guesses until
+                // the backend exists.
+                maxParty: 8,
+                benefits: [
+                    "Private box for up to 8",
+                    "Host service and own bar",
+                    "Private restroom",
+                    "Parking for 2 cars",
+                ],
+                boxesLeft: 2,
+                boxesTotal: 6,
             },
         ],
     },

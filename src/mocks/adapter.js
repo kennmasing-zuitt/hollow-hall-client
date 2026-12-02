@@ -16,6 +16,7 @@ import {
 } from "./adminEvents.js";
 import { getAdminBooking, listAdminBookings } from "./adminBookings.js";
 import { getBooking, listBookings, resetBookings } from "./bookings.js";
+import { createEnquiry, resetEnquiries } from "./enquiries.js";
 import { mockEvents } from "./events.js";
 import { createHold, getHold, releaseHold, resetHolds } from "./holds.js";
 import { validateEmail, validateName, validatePassword } from "../utils/authForm.js";
@@ -44,6 +45,7 @@ export function resetMockServer() {
     resetHolds();
     resetBookings();
     resetAdminEvents();
+    resetEnquiries();
 }
 
 // Pretend the session cookie ran out. The next protected call answers 401.
@@ -210,6 +212,14 @@ const routes = [
         path: /^\/holds\/([^/]+)$/,
         auth: true,
         handle: ({ params }) => releaseHold(decodeURIComponent(params[0]), currentUser()),
+    },
+    // Skybox enquiries (EBS-17). No payment, no hold. Done in mocks/enquiries.js.
+    // TODO(EBS-17): path and shapes are guesses until the backend exists.
+    {
+        method: "post",
+        path: /^\/enquiries$/,
+        auth: true,
+        handle: ({ body }) => createEnquiry(body, currentUser()),
     },
     {
         method: "post",
