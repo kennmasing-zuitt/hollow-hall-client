@@ -588,6 +588,16 @@ input:focus-visible,
     color: var(--ah-ash);
 }
 
+/* Pick of the week tag: bone fill, ink text, a little smaller than the card chips (Figma 61-1820). */
+.chip-pick {
+    padding: 7px 10px;
+    background: var(--ah-bone);
+    color: var(--ah-ink);
+    font-size: 0.625rem;
+    font-weight: 500;
+    letter-spacing: 0.28em;
+}
+
 /* Footer */
 
 .ah-footer {

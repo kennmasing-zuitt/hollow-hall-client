@@ -22,6 +22,7 @@ function getParts(value) {
     }
     return {
         date: `${parts.weekday}, ${parts.month} ${parts.day}`.toUpperCase(),
+        short: `${parts.month} ${parts.day}`.toUpperCase(),
         time: `${parts.hour}:${parts.minute}`,
     };
 }
@@ -35,6 +36,16 @@ export function formatDate(value) {
 export function formatTime(value) {
     const parts = getParts(value);
     return parts ? `${parts.time} PHT` : "";
+}
+
+// "APR 18" (no weekday)
+export function formatShortDate(value) {
+    return getParts(value)?.short ?? "";
+}
+
+// "15:00" (no zone)
+export function formatClock(value) {
+    return getParts(value)?.time ?? "";
 }
 
 // "SAT, APR 18 · 15:00 PHT", or "SAT, APR 18" with { withTime: false }

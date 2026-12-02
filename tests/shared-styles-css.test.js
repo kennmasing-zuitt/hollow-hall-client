@@ -33,6 +33,12 @@ describe("shared styles", () => {
         );
     });
 
+    it("chip-pick is a bone tag with ink text", () => {
+        const r = rule(".chip-pick");
+        expect(r).toMatch(/background: var\(--ah-bone\)/);
+        expect(r).toMatch(/color: var\(--ah-ink\)/);
+    });
+
     it("check box is a 20px square with a 1px rule border", () => {
         const r = rule(".check__box");
         expect(r).toMatch(/width: 20px/);
