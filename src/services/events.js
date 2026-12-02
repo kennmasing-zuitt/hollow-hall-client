@@ -10,6 +10,7 @@ export async function fetchUpcomingEvents() {
 // One event with its tiers and details. A missing event rejects with a 404 response.
 // TODO(EBS-6): the detail fields (description, faq, goodToKnow, remaining, salesEndAt,
 // onRequest) are guesses until the backend exists.
+// TODO(EBS-16): so are the tier fields type ("ga" | "vip"), sortOrder and salesStartAt.
 export async function fetchEvent(id) {
     const { data } = await api.get(`/events/${encodeURIComponent(id)}`);
     return data;

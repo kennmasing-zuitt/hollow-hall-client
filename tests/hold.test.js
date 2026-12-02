@@ -16,6 +16,11 @@ describe("holdMinutesFor", () => {
         expect(holdMinutesFor({ id: "vip", vip: true })).toBe(30);
         expect(holdMinutesFor(null)).toBe(20);
     });
+
+    it("also reads the admin tier type", () => {
+        expect(holdMinutesFor({ type: "vip" })).toBe(30);
+        expect(holdMinutesFor({ type: "ga" })).toBe(20);
+    });
 });
 
 describe("formatCountdown", () => {

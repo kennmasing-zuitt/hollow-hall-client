@@ -97,18 +97,18 @@ describe("EventDetailPage content", () => {
 describe("EventDetailPage choosing tickets", () => {
     it("starts on the first tier on sale with 1 ticket and the right total", async () => {
         const { wrapper } = await mountEvent();
-        expect(wrapper.get("input[type=radio]:checked").element.value).toBe("ga");
-        expect(wrapper.get("[data-test=panel-total]").text()).toBe(formatPrice(2500));
+        expect(wrapper.get("input[type=radio]:checked").element.value).toBe("vip");
+        expect(wrapper.get("[data-test=panel-total]").text()).toBe(formatPrice(6500));
     });
 
     it("picking another tier and a quantity updates the total in the panel and the bar", async () => {
         const { wrapper } = await mountEvent();
-        await wrapper.findAll("input[type=radio]")[1].setValue(true);
+        await wrapper.get("input[value=ga]").setValue(true);
         const plus = wrapper.get("[aria-label='More tickets']");
         await plus.trigger("click");
         await plus.trigger("click");
         expect(wrapper.get("output").text()).toBe("3");
-        const total = formatPrice(6500 * 3);
+        const total = formatPrice(2500 * 3);
         expect(wrapper.get("[data-test=panel-total]").text()).toBe(total);
         expect(wrapper.get(".bookbar").text()).toContain(total);
         expect(wrapper.get(".bookbar").text()).toContain("Total");
@@ -116,7 +116,7 @@ describe("EventDetailPage choosing tickets", () => {
 
     it("does not let the quantity pass the tickets left", async () => {
         const { wrapper } = await mountEvent();
-        await wrapper.findAll("input[type=radio]")[1].setValue(true); // VIP, 12 left: max 6
+        await wrapper.get("input[value=vip]").setValue(true); // VIP, 12 left: max 6
         for (let i = 0; i < 8; i++)
             await wrapper.get("[aria-label='More tickets']").trigger("click");
         expect(wrapper.get("output").text()).toBe("6");
@@ -134,10 +134,35 @@ describe("EventDetailPage choosing tickets", () => {
         const { wrapper } = await mountEvent();
         const bar = wrapper.get(".bookbar");
         expect(bar.classes()).toContain("d-md-none");
-        expect(bar.text()).toContain(formatPrice(2500));
+        expect(bar.text()).toContain(formatPrice(6500));
         // Only one red button is shown at a time: the panel's own button hides below md.
         expect(wrapper.get(".booking-book").classes()).toContain("d-none");
         expect(wrapper.get(".booking-book").classes()).toContain("d-md-flex");
+    });
+});
+
+describe("EventDetailPage ticket tiers", () => {
+    it("lists event 1 tiers in the order the administrator set", async () => {
+        const { wrapper } = await mountEvent("1");
+        const names = wrapper.findAll(".tier .tier-name").map((n) => n.text());
+        expect(names).toEqual([
+            "VIP standing",
+            "General admission",
+            "Gold",
+            "VIP lounge",
+            "Skybox",
+        ]);
+    });
+
+    it("event 2 VIP is not on sale yet: shows the date and cannot be picked", async () => {
+        const { wrapper } = await mountEvent("2");
+        const rows = wrapper.findAll(".tier");
+        const ga = rows.find((r) => r.text().includes("General admission"));
+        const vip = rows.find((r) => r.text().includes("VIP"));
+        expect(ga.text()).toContain("Sales end");
+        expect(vip.text()).toContain("Sales open");
+        expect(vip.get("input").attributes("disabled")).toBeDefined();
+        expect(wrapper.get("input[type=radio]:checked").element.value).toBe("ga");
     });
 });
 
@@ -152,7 +177,7 @@ describe("EventDetailPage Book", () => {
         await pickTwo(wrapper);
         await wrapper.get(".booking-book").trigger("click");
         await flushPromises();
-        expect(router.currentRoute.value.fullPath).toBe("/events/1/checkout?tier=ga&qty=2");
+        expect(router.currentRoute.value.fullPath).toBe("/events/1/checkout?tier=vip&qty=2");
     });
 
     it("the bar's Book button does the same", async () => {
@@ -161,7 +186,7 @@ describe("EventDetailPage Book", () => {
         await pickTwo(wrapper);
         await wrapper.get(".bookbar button").trigger("click");
         await flushPromises();
-        expect(router.currentRoute.value.fullPath).toBe("/events/1/checkout?tier=ga&qty=2");
+        expect(router.currentRoute.value.fullPath).toBe("/events/1/checkout?tier=vip&qty=2");
     });
 
     it("a guest goes to Sign in first, with the checkout link to come back to", async () => {
@@ -171,7 +196,7 @@ describe("EventDetailPage Book", () => {
         await flushPromises();
         const route = router.currentRoute.value;
         expect(route.name).toBe("SignIn");
-        expect(route.query.redirect).toBe("/events/1/checkout?tier=ga&qty=2");
+        expect(route.query.redirect).toBe("/events/1/checkout?tier=vip&qty=2");
     });
 });
 

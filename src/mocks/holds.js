@@ -6,7 +6,7 @@
 // memory only: app code stores nothing. resetHolds() clears both.
 //
 // TODO(EBS-10): paths, field names and the hold shape are guesses until the backend exists.
-import { isSelectable, MAX_QTY, MIN_QTY } from "../utils/booking.js";
+import { isSelectable, MAX_QTY, MIN_QTY, tierType } from "../utils/booking.js";
 import { holdMinutesFor } from "../utils/hold.js";
 import { mockEvents } from "./events.js";
 
@@ -48,7 +48,7 @@ const newId = () =>
 // What a tier gives you. VIP: its benefits plus general admission.
 export function inclusionsOf(tier) {
     if (tier.inclusions) return tier.inclusions;
-    if (!tier.vip) return [];
+    if (tierType(tier) !== "vip") return [];
     return [
         ...(tier.benefits ?? []),
         ...(tier.includesAdmission === false ? [] : ["General admission included"]),
@@ -106,7 +106,8 @@ export function createHold(body, user) {
         tier: {
             id: tier.id,
             name: tier.name,
-            vip: Boolean(tier.vip),
+            type: tierType(tier),
+            vip: tierType(tier) === "vip",
             inclusions: inclusionsOf(tier),
         },
         lines: [

@@ -124,6 +124,19 @@ describe("admin events API: create, save, publish, cancel", () => {
         expect(saved.data.event.photo.id).toBe("band");
     });
 
+    it("PATCH saves sortOrder 1..n in the order of the tier list", async () => {
+        const { data } = await api.post("/admin/events");
+        const mk = (id) => ({ id, name: id, type: "ga", price: 100, quantity: 10 });
+        const saved = await api.patch(`/admin/events/${data.event.id}`, {
+            tiers: [mk("c"), mk("a"), mk("b")],
+        });
+        expect(saved.data.event.tiers.map((t) => [t.id, t.sortOrder])).toEqual([
+            ["c", 1],
+            ["a", 2],
+            ["b", 3],
+        ]);
+    });
+
     it("PATCH refuses a blank title", async () => {
         const res = await api.patch("/admin/events/a4", { title: " " }).catch((e) => e.response);
         expect(res.status).toBe(422);

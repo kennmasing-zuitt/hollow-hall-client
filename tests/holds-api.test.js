@@ -49,8 +49,26 @@ describe("POST /holds", () => {
         const { data } = await post({ eventId: "1", tierId: "vip", qty: 2 });
         expect(new Date(data.hold.expiresAt).getTime()).toBe(NOW.getTime() + 30 * MINUTE);
         expect(data.hold.tier.vip).toBe(true);
+        expect(data.hold.tier.type).toBe("vip");
         expect(data.hold.tier.inclusions).toContain("General admission included");
         expect(data.hold.tier.inclusions).toContain("Front pit standing");
+    });
+
+    it("holds a tier marked type vip (no vip flag) for 30 minutes", async () => {
+        const tier = mockEvents.find((e) => e.id === "1").tiers.find((t) => t.id === "vip");
+        const { vip: flag, ...rest } = tier;
+        Object.assign(tier, { vip: undefined });
+        try {
+            expect(rest.type).toBe("vip");
+            await signIn();
+            const { data } = await post({ eventId: "1", tierId: "vip", qty: 1 });
+            expect(data.hold.holdMinutes).toBe(30);
+            expect(data.hold.tier.type).toBe("vip");
+            expect(data.hold.tier.inclusions).toContain("General admission included");
+            expect(new Date(data.hold.expiresAt).getTime()).toBe(NOW.getTime() + 30 * MINUTE);
+        } finally {
+            tier.vip = flag;
+        }
     });
 
     it("answers 401 when signed out", async () => {

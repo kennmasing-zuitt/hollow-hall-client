@@ -4,8 +4,12 @@ import {
     defaultTierId,
     isSelectable,
     maxQtyFor,
+    orderedTiers,
+    salesWindow,
     selectableTiers,
     tierAvailability,
+    tierType,
+    tierTypeLabel,
     totalFor,
 } from "../src/utils/booking.js";
 
@@ -54,7 +58,7 @@ describe("tiers", () => {
     it("does not offer a tier whose sales have ended", () => {
         const tier = { id: "late", price: 100, salesEndAt: "2026-11-30T20:00:00+08:00" };
         expect(isSelectable(tier, now)).toBe(false);
-        expect(tierAvailability(tier, now)).toBe("Sales ended");
+        expect(tierAvailability(tier, now)).toBe("Sales ended MON, NOV 30");
     });
 
     it("does not offer a tier with no tickets left", () => {
@@ -85,5 +89,88 @@ describe("tiers", () => {
         expect(
             tierAvailability({ id: "a", price: 1, salesEndAt: "2026-12-05T20:00:00+08:00" }, now),
         ).toBe("Sales end SAT, DEC 5");
+    });
+});
+
+describe("tier order and type", () => {
+    it("orders tiers by the administrator's sortOrder without changing the input", () => {
+        const tiers = [
+            { id: "c", sortOrder: 3 },
+            { id: "a", sortOrder: 1 },
+            { id: "b", sortOrder: 2 },
+        ];
+        expect(orderedTiers(tiers).map((t) => t.id)).toEqual(["a", "b", "c"]);
+        expect(tiers.map((t) => t.id)).toEqual(["c", "a", "b"]);
+    });
+
+    it("keeps the array order when there is no sortOrder", () => {
+        const tiers = [{ id: "x" }, { id: "y" }, { id: "z" }];
+        expect(orderedTiers(tiers).map((t) => t.id)).toEqual(["x", "y", "z"]);
+        expect(orderedTiers(undefined)).toEqual([]);
+    });
+
+    it("puts tiers without a sortOrder after the ordered ones, in array order", () => {
+        const tiers = [
+            { id: "x" },
+            { id: "b", sortOrder: 2 },
+            { id: "y" },
+            { id: "a", sortOrder: 1 },
+        ];
+        expect(orderedTiers(tiers).map((t) => t.id)).toEqual(["a", "b", "x", "y"]);
+    });
+
+    it("picks the first tier on sale in the administrator's order", () => {
+        const ordered = {
+            tiers: [
+                { id: "ga", price: 1, sortOrder: 2 },
+                { id: "vip", price: 2, sortOrder: 1 },
+            ],
+        };
+        expect(defaultTierId(ordered, now)).toBe("vip");
+        expect(selectableTiers(ordered, now).map((t) => t.id)).toEqual(["vip", "ga"]);
+    });
+
+    it("reads the type from type or the older vip flag", () => {
+        expect(tierType({ type: "vip" })).toBe("vip");
+        expect(tierType({ vip: true })).toBe("vip");
+        expect(tierType({ type: "ga" })).toBe("ga");
+        expect(tierType({})).toBe("ga");
+        expect(tierTypeLabel({ type: "vip" })).toBe("VIP");
+        expect(tierTypeLabel({ type: "ga" })).toBe("General admission");
+    });
+});
+
+describe("sales window", () => {
+    const tier = {
+        id: "w",
+        price: 100,
+        remaining: 38,
+        salesStartAt: "2026-12-05T10:00:00+08:00",
+        salesEndAt: "2026-12-20T10:00:00+08:00",
+    };
+
+    it("is before, open or after the sales dates", () => {
+        expect(salesWindow(tier, new Date("2026-12-04T10:00:00+08:00"))).toBe("before");
+        expect(salesWindow(tier, new Date("2026-12-10T10:00:00+08:00"))).toBe("open");
+        expect(salesWindow(tier, new Date("2026-12-21T10:00:00+08:00"))).toBe("after");
+        expect(salesWindow({ id: "n", price: 1 }, now)).toBe("open");
+    });
+
+    it("cannot be picked before it starts or after it ends", () => {
+        expect(isSelectable(tier, new Date("2026-12-04T10:00:00+08:00"))).toBe(false);
+        expect(isSelectable(tier, new Date("2026-12-10T10:00:00+08:00"))).toBe(true);
+        expect(isSelectable(tier, new Date("2026-12-21T10:00:00+08:00"))).toBe(false);
+    });
+
+    it("says when sales open, when they ended and when they end", () => {
+        expect(tierAvailability(tier, new Date("2026-12-04T10:00:00+08:00"))).toBe(
+            "Sales open SAT, DEC 5",
+        );
+        expect(tierAvailability(tier, new Date("2026-12-21T10:00:00+08:00"))).toBe(
+            "Sales ended SUN, DEC 20",
+        );
+        expect(tierAvailability(tier, new Date("2026-12-10T10:00:00+08:00"))).toBe(
+            "38 left · Sales end SUN, DEC 20",
+        );
     });
 });

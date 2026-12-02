@@ -14,15 +14,43 @@ export function clampQty(value, max = MAX_QTY) {
 const salesEnded = (tier, now) =>
     Boolean(tier.salesEndAt) && new Date(tier.salesEndAt).getTime() < new Date(now).getTime();
 
+const salesNotStarted = (tier, now) =>
+    Boolean(tier.salesStartAt) && new Date(tier.salesStartAt).getTime() > new Date(now).getTime();
+
+// "vip" when the tier is a VIP tier (`type: "vip"` from the admin, or the older `vip` flag), else "ga".
+export const tierType = (tier) => (tier?.type === "vip" || tier?.vip ? "vip" : "ga");
+
+export const tierTypeLabel = (tier) => (tierType(tier) === "vip" ? "VIP" : "General admission");
+
+// Tiers in the order the administrator set (`sortOrder`, lowest first). Tiers without a
+// `sortOrder` come after, in their array order. Returns a new array.
+export function orderedTiers(tiers) {
+    const key = (tier) => (Number.isFinite(tier.sortOrder) ? tier.sortOrder : Infinity);
+    return (tiers ?? [])
+        .map((tier, index) => ({ tier, index }))
+        .sort((a, b) => {
+            const diff = key(a.tier) - key(b.tier);
+            return diff === 0 || Number.isNaN(diff) ? a.index - b.index : diff;
+        })
+        .map((item) => item.tier);
+}
+
+// "before" sales open, "open", or "after" sales end.
+export function salesWindow(tier, now = new Date()) {
+    if (salesNotStarted(tier, now)) return "before";
+    if (salesEnded(tier, now)) return "after";
+    return "open";
+}
+
 const noneLeft = (tier) => Number.isFinite(tier.remaining) && tier.remaining <= 0;
 
 // A tier a visitor can pick: on sale, not sold out, has tickets left, and not "on request".
 export function isSelectable(tier, now = new Date()) {
-    return !tier.soldOut && !tier.onRequest && !noneLeft(tier) && !salesEnded(tier, now);
+    return !tier.soldOut && !tier.onRequest && !noneLeft(tier) && salesWindow(tier, now) === "open";
 }
 
 export function selectableTiers(event, now = new Date()) {
-    return (event?.tiers ?? []).filter((tier) => isSelectable(tier, now));
+    return orderedTiers(event?.tiers).filter((tier) => isSelectable(tier, now));
 }
 
 // The tier chosen when the page opens: the first one on sale. "" when there is none.
@@ -44,11 +72,14 @@ export function totalFor(tier, qty) {
     return tier.price * clampQty(qty, maxQtyFor(tier));
 }
 
-// The availability line under a tier: "42 left", "Sales end SAT, DEC 5", "Sold out", "On request".
+// The availability line under a tier: "42 left · Sales end SAT, DEC 5", "Sales open SAT, DEC 5",
+// "Sales ended MAR 02", "Sold out", "On request".
 export function tierAvailability(tier, now = new Date()) {
     if (tier.onRequest) return "On request";
     if (tier.soldOut || noneLeft(tier)) return "Sold out";
-    if (salesEnded(tier, now)) return "Sales ended";
+    const window = salesWindow(tier, now);
+    if (window === "before") return `Sales open ${formatDate(tier.salesStartAt)}`;
+    if (window === "after") return `Sales ended ${formatDate(tier.salesEndAt)}`;
     const parts = [];
     if (Number.isFinite(tier.remaining)) parts.push(`${tier.remaining} left`);
     if (tier.salesEndAt) parts.push(`Sales end ${formatDate(tier.salesEndAt)}`);

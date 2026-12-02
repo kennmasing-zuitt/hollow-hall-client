@@ -15,11 +15,14 @@ export function daysFromNow(days, time) {
 
 const MAIN_STAGE = "Hollow Hall Main Stage";
 
+// TODO(EBS-16): `type`, `sortOrder` (the admin's order) and `salesStartAt` are guesses until the
+// backend exists.
 // TODO(EBS-10): `inclusions` (what a tier gives you, shown in checkout) is a guess until the
 // backend exists. The VIP tier uses its `benefits` plus "General admission included".
 const ga = (price, extra = {}) => ({
     id: "ga",
     name: "General admission",
+    type: "ga",
     price,
     soldOut: false,
     inclusions: ["Entry to the event", "E-ticket by email"],
@@ -32,6 +35,7 @@ const VIP_BENEFITS = ["Own VIP entrance", "VIP bar and restrooms", "Standing roo
 const vip = (price, extra = {}) => ({
     id: "vip",
     name: "VIP",
+    type: "vip",
     price,
     soldOut: false,
     vip: true,
@@ -126,9 +130,10 @@ export const mockEvents = [
             "Re-entry after 19:00",
         ],
         tiers: [
-            ga(2500, { remaining: 240 }),
+            ga(2500, { remaining: 240, sortOrder: 2 }),
             vip(6500, {
                 name: "VIP standing",
+                sortOrder: 1,
                 remaining: 12,
                 description:
                     "Standing room at the front pit, with your own gate and the VIP bar. Soundcheck included.",
@@ -143,6 +148,7 @@ export const mockEvents = [
             vip(9500, {
                 id: "vip-lounge",
                 name: "VIP lounge",
+                sortOrder: 4,
                 soldOut: true,
                 description:
                     "A seat in the raised lounge with a host and a view of all four stages.",
@@ -153,10 +159,12 @@ export const mockEvents = [
                     "Soundcheck at 14:00 (no photos)",
                 ],
             }),
-            { id: "gold", name: "Gold", price: 4200, soldOut: true },
+            { id: "gold", name: "Gold", type: "ga", sortOrder: 3, price: 4200, soldOut: true },
             {
                 id: "skybox",
                 name: "Skybox",
+                type: "vip",
+                sortOrder: 5,
                 price: null,
                 soldOut: false,
                 onRequest: true,
@@ -186,7 +194,8 @@ export const mockEvents = [
         faq: STANDARD_FAQ,
         tiers: [
             ga(2000, { remaining: 400, salesEndAt: daysFromNow(2, "23:00") }),
-            vip(5500, { remaining: 30 }),
+            // Sales open tomorrow: shown with its date, cannot be picked yet.
+            vip(5500, { remaining: 30, salesStartAt: daysFromNow(1, "10:00") }),
         ],
     },
     {
@@ -202,7 +211,21 @@ export const mockEvents = [
         status: "scheduled",
         soldOut: false,
         pick: false,
-        tiers: [ga(1800), vip(4800)],
+        tiers: [
+            ga(1800, { sortOrder: 1 }),
+            vip(4800, { sortOrder: 2 }),
+            // An early-bird tier whose sales are over: shows the end date, cannot be picked.
+            {
+                id: "early-bird",
+                name: "Early bird",
+                type: "ga",
+                sortOrder: 3,
+                price: 2200,
+                soldOut: false,
+                remaining: 100,
+                salesEndAt: daysFromNow(-5, "23:00"),
+            },
+        ],
     },
     {
         id: "4",
