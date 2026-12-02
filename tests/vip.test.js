@@ -6,8 +6,11 @@ import {
     gaTier,
     hasVip,
     isVipTier,
+    perkCaption,
+    perkSteps,
     resolveVipTierId,
     storyTime,
+    stripLine,
     vipTiers,
 } from "../src/utils/vip.js";
 
@@ -74,6 +77,38 @@ describe("VIP helpers", () => {
     it("storyTime adds PHT to clock times only", () => {
         expect(storyTime("14:00")).toBe("14:00 PHT");
         expect(storyTime("After the show")).toBe("After the show");
+    });
+});
+
+describe("VIP tickets page helpers", () => {
+    it("stripLine is mixed case with the lead act, date and gate time", () => {
+        const event = mockEvents.find((e) => e.id === "1");
+        expect(stripLine(event)).toMatch(
+            /^SB19 · Wakas at Simula · [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2} · Gate 1 from 15:00 PHT$/,
+        );
+        expect(stripLine(null)).toBe("");
+    });
+
+    it("stripLine keeps a mixed-case title and leaves out a missing gate time", () => {
+        const line = stripLine({
+            title: "SB19 · Wakas at Simula",
+            acts: ["SB19"],
+            startsAt: "2026-04-18T18:00:00+08:00",
+        });
+        expect(line).toBe("SB19 · Wakas at Simula · Sat, Apr 18");
+    });
+
+    it("perkSteps keeps the first four timed steps; perkCaption prefers the short caption", () => {
+        const event = mockEvents.find((e) => e.id === "1");
+        const steps = perkSteps(event);
+        expect(steps).toHaveLength(4);
+        expect(steps.map(perkCaption)).toEqual([
+            "Soundcheck 14:00",
+            "Gate 1",
+            "VIP bar",
+            "Front pit",
+        ]);
+        expect(perkCaption({ title: "Long title" })).toBe("Long title");
     });
 });
 

@@ -1,5 +1,6 @@
 // Pure helpers for the VIP pages (EBS-7).
 import { isSelectable, tierAvailability } from "./booking.js";
+import { formatDateMixed, formatTime } from "./format.js";
 
 export const GA_TIER_ID = "ga";
 
@@ -48,3 +49,35 @@ export function compareRows(event, now = new Date()) {
 
 // "14:00" gets the PHT suffix; free text such as "After the show" stays as written.
 export const storyTime = (time) => (/^\d{2}:\d{2}$/.test(String(time)) ? `${time} PHT` : time);
+
+const SMALL_WORDS = new Set(["a", "an", "and", "at", "in", "of", "on", "or", "the", "to"]);
+
+// "WAKAS AT SIMULA" -> "Wakas at Simula". Titles that already have lower case stay as written.
+function mixedCase(text) {
+    if (/[a-z]/.test(text)) return text;
+    return text
+        .toLowerCase()
+        .split(" ")
+        .map((word, i) =>
+            i > 0 && SMALL_WORDS.has(word) ? word : word.charAt(0).toUpperCase() + word.slice(1),
+        )
+        .join(" ");
+}
+
+// Line 2 of the VIP tickets strip: "SB19 · Wakas at Simula · Sat, Apr 18 · Gate 1 from 15:00 PHT".
+export function stripLine(event) {
+    if (!event) return "";
+    const title = mixedCase(String(event.title ?? ""));
+    const lead = event.acts?.[0];
+    const name = lead && !title.includes(lead) ? `${lead} · ${title}` : title;
+    const parts = [name, formatDateMixed(event.startsAt)];
+    if (event.doorsAt) parts.push(`Gate 1 from ${formatTime(event.doorsAt)}`);
+    return parts.filter(Boolean).join(" · ");
+}
+
+// The first four wristband steps that have a clock time (the page leaves out "After the last song").
+export const perkSteps = (event) =>
+    (event?.vipStory ?? []).filter((step) => /^\d{2}:\d{2}$/.test(String(step.time))).slice(0, 4);
+
+// One-line caption under a thumbnail: the short caption when the step has one.
+export const perkCaption = (step) => step?.caption ?? step?.title ?? "";

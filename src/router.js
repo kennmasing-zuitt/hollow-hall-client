@@ -56,7 +56,7 @@ export const routes = [
         path: "/events/:id/vip/tickets",
         name: "VipTickets",
         component: VipTicketsPage,
-        meta: { title: "VIP tickets" },
+        meta: { title: "VIP tickets", noFooter: true },
     },
     {
         path: "/account",

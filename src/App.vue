@@ -7,6 +7,8 @@
     // The organiser pages (meta.layout "admin") bring their own header and navigation.
     const route = useRoute();
     const isAdmin = computed(() => route.meta.layout === "admin");
+    // A few checkout-flow pages (meta.noFooter) end without the footer.
+    const showFooter = computed(() => !isAdmin.value && !route.meta.noFooter);
 </script>
 
 <template>
@@ -15,5 +17,5 @@
     <main id="main" class="page" :class="{ 'page-admin': isAdmin }" tabindex="-1">
         <RouterView />
     </main>
-    <AppFooter v-if="!isAdmin" />
+    <AppFooter v-if="showFooter" />
 </template>

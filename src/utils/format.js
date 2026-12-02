@@ -22,6 +22,7 @@ function getParts(value) {
     }
     return {
         date: `${parts.weekday}, ${parts.month} ${parts.day}`.toUpperCase(),
+        mixed: `${parts.weekday}, ${parts.month} ${parts.day}`,
         short: `${parts.month} ${parts.day}`.toUpperCase(),
         monthDay: `${parts.month} ${parts.day.padStart(2, "0")}`.toUpperCase(),
         dotted: `${parts.weekday}. ${parts.month}. ${parts.day}`.toUpperCase(),
@@ -32,6 +33,11 @@ function getParts(value) {
 // "SAT, APR 18"
 export function formatDate(value) {
     return getParts(value)?.date ?? "";
+}
+
+// "Sat, Apr 18" (mixed case, for lines that are not set in capitals)
+export function formatDateMixed(value) {
+    return getParts(value)?.mixed ?? "";
 }
 
 // "SAT. APR. 18" (the event page sub-bar)
