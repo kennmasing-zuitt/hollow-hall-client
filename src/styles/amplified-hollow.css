@@ -873,16 +873,20 @@ input:focus-visible,
    Full bleed: the section cancels the page side padding so the photo reaches the right edge (Figma 69-2354). */
 
 .signin {
+    /* The left cell never drops below 568px (440px form plus a 64px margin each side), so the
+       photo is 560px wide on large screens and narrows (down to 380px) only on narrow desktops. */
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 560px;
+    grid-template-columns: minmax(568px, 1fr) minmax(380px, 560px);
     align-items: start;
     min-height: 820px;
     margin-inline: calc(-1 * var(--ah-margin));
 }
 
+/* Left padding is 220px at 1440 and shrinks to the page margin when the cell is tight.
+   The percentage is of the cell width; 504px is the 440px form plus the 64px right padding. */
 .signin-main {
     min-width: 0;
-    padding: 96px var(--ah-margin) 96px clamp(var(--ah-margin), 15.27vw, 220px);
+    padding: 96px var(--ah-margin) 96px clamp(var(--ah-margin), calc(100% - 504px), 220px);
 }
 
 .signin-head,
@@ -897,7 +901,14 @@ input:focus-visible,
 }
 
 .signin-photo {
-    width: 560px;
+    width: 100%;
+}
+
+/* Narrow desktop: the photo column is narrower than 560px, so let the photo fill the row height. */
+@media (min-width: 992px) and (max-width: 1127.98px) {
+    .signin .signin-photo {
+        align-self: stretch;
+    }
 }
 
 .signin-photo-text {
@@ -1300,7 +1311,7 @@ input:focus-visible,
         margin: 0 var(--ah-margin) 64px;
     }
 
-    .signin-photo {
+    .signin .signin-photo {
         width: min(560px, 100%);
     }
 }
