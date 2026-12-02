@@ -1,13 +1,15 @@
 <script setup>
     import { isNavigationFailure, NavigationFailureType, RouterLink, useRouter } from "vue-router";
     import { useAuthStore } from "../../stores/auth.js";
+    import { ACCOUNT_LINKS } from "../../utils/profile.js";
     import TextLink from "../TextLink.vue";
 
-    // Name, member since, and the account links.
-    // "sidebar" sits beside the form on wide screens; "list" is the Account page itself.
-    // TODO(EBS-9): Sign-in and security, Payment methods and Notifications are not built.
-    defineProps({
-        name: { type: String, required: true },
+    // The account links.
+    // "sidebar" sits beside the form on wide screens: name, four links, My bookings, Sign out.
+    // "list" is the Account page itself: five rows with arrows, then Sign out.
+    // TODO(EBS-38): Sign-in and security, Payment methods and Notifications are placeholders.
+    const props = defineProps({
+        name: { type: String, default: "" },
         memberSince: { type: String, default: "" },
         variant: {
             type: String,
@@ -19,6 +21,11 @@
     const router = useRouter();
     const auth = useAuthStore();
 
+    const links =
+        props.variant === "list"
+            ? [...ACCOUNT_LINKS, { label: "My bookings", to: "/my-bookings" }]
+            : ACCOUNT_LINKS;
+
     // Go home first so a page can ask to confirm; sign out only if we left.
     async function signOut() {
         const failure = await router.push("/");
@@ -29,15 +36,22 @@
 
 <template>
     <nav class="account-nav" :class="`account-nav-${variant}`" aria-label="Account">
-        <p class="account-nav-name">{{ name }}</p>
-        <p v-if="memberSince" class="label account-nav-since">Member since {{ memberSince }}</p>
+        <template v-if="variant === 'sidebar'">
+            <p class="account-nav-name">{{ name }}</p>
+            <p v-if="memberSince" class="label account-nav-since">Member since {{ memberSince }}</p>
+        </template>
         <ul class="account-nav-links">
-            <li>
-                <RouterLink class="account-nav-link" to="/account/profile">Profile</RouterLink>
+            <li v-for="link in links" :key="link.to">
+                <RouterLink class="account-nav-link" :to="link.to">
+                    <span>{{ link.label }}</span>
+                    <span v-if="variant === 'list'" class="account-nav-arrow" aria-hidden="true">
+                        →
+                    </span>
+                </RouterLink>
             </li>
         </ul>
         <div class="account-nav-extra">
-            <TextLink to="/my-bookings">My bookings</TextLink>
+            <TextLink v-if="variant === 'sidebar'" to="/my-bookings">My bookings</TextLink>
             <button type="button" class="label account-nav-action" @click="signOut">
                 Sign out
             </button>

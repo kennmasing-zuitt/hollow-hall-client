@@ -25,6 +25,8 @@ export const PROFILE_FIELDS = [
     {
         key: "mobile",
         label: "Mobile number (for SMS reminders)",
+        // Narrow screens show this shorter label (Figma 390).
+        mobileShort: "Mobile number",
         type: "tel",
         autocomplete: "tel",
         placeholder: "+63 917 555 0142",
@@ -36,6 +38,14 @@ export const PROFILE_FIELDS = [
         autocomplete: "address-level2",
         maxLength: 60,
     },
+];
+
+// The account menu: the sidebar shows these four, the Account page adds My bookings.
+export const ACCOUNT_LINKS = [
+    { label: "Profile", to: "/account/profile" },
+    { label: "Sign-in and security", to: "/account/security" },
+    { label: "Payment methods", to: "/account/payment-methods" },
+    { label: "Notifications", to: "/account/notifications" },
 ];
 
 const TIME_ZONE = "Asia/Manila";

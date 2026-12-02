@@ -2,6 +2,8 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it } from "vitest";
 import { RouterView } from "vue-router";
 import App from "../src/App.vue";
+import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
+import { useAuthStore } from "../src/stores/auth.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
 beforeEach(resetEnvironment);
@@ -14,6 +16,23 @@ describe("header placeholder routes", () => {
         ["/cart", "Cart /"],
     ])("%s shows the coming soon page", async (path, title) => {
         const { pinia, router } = await createTestApp();
+        router.push(path);
+        await router.isReady();
+        const wrapper = mount(RouterView, { global: { plugins: [pinia, router] } });
+        await flushPromises();
+        expect(wrapper.get("h1").text()).toBe(title);
+        expect(wrapper.text()).toContain("Coming soon");
+    });
+});
+
+describe("account placeholder routes", () => {
+    it.each([
+        ["/account/security", "Sign-in and security /"],
+        ["/account/payment-methods", "Payment methods /"],
+        ["/account/notifications", "Notifications /"],
+    ])("%s shows the coming soon page for a signed-in user", async (path, title) => {
+        const { pinia, router } = await createTestApp({ guard: true });
+        await useAuthStore().signIn({ email: mockUsers[0].email, password: MOCK_PASSWORD });
         router.push(path);
         await router.isReady();
         const wrapper = mount(RouterView, { global: { plugins: [pinia, router] } });

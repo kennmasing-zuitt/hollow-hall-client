@@ -2,7 +2,7 @@
     import { computed } from "vue";
 
     // One labelled field with its error text directly underneath.
-    // The input goes in the default slot and receives { id, invalid, describedby }.
+    // A `label` slot may replace the plain label text. The input goes in the default slot and receives { id, invalid, describedby }.
     const props = defineProps({
         id: { type: String, required: true },
         label: { type: String, required: true },
@@ -22,7 +22,9 @@
 
 <template>
     <div class="field">
-        <label class="label" :for="id">{{ label }}</label>
+        <label class="label" :for="id"
+            ><slot name="label">{{ label }}</slot></label
+        >
         <slot :id="id" :invalid="Boolean(error)" :describedby="describedby" />
         <p v-if="hint" :id="hintId" class="field-hint mono">{{ hint }}</p>
         <p v-if="error" :id="errorId" class="field-error mono">{{ error }}</p>

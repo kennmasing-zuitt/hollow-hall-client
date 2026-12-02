@@ -6,7 +6,8 @@
     import { useProfileData } from "../utils/useProfileData.js";
     import { formatMemberSince, fullNameOf } from "../utils/profile.js";
 
-    // The account hub: who you are, and where to go. Also the mobile menu.
+    // The account hub: who you are, and where to go. Also the mobile menu and, with no
+    // desktop frame, the desktop /account page (EBS-38).
     const { profile, loading, failed, load } = useProfileData();
 </script>
 
@@ -21,14 +22,17 @@
             @retry="load"
         />
         <div v-else class="account-hub">
-            <div class="label">Account /</div>
-            <h1 class="display page-title account-title">Account</h1>
-            <AccountAvatar class="account-hub-avatar" :profile="profile" />
-            <AccountNav
-                variant="list"
-                :name="fullNameOf(profile)"
-                :member-since="formatMemberSince(profile.memberSince)"
-            />
+            <h1 class="visually-hidden">Account</h1>
+            <div class="account-hub-head">
+                <AccountAvatar :profile="profile" :size="56" />
+                <div>
+                    <p class="account-hub-name">{{ fullNameOf(profile) }}</p>
+                    <p class="label account-hub-since">
+                        Member since {{ formatMemberSince(profile.memberSince) }}
+                    </p>
+                </div>
+            </div>
+            <AccountNav variant="list" />
         </div>
     </section>
 </template>
