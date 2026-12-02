@@ -1,5 +1,8 @@
 import { createRouter, createWebHistory } from "vue-router";
 import AccountPage from "./pages/AccountPage.vue";
+import AdminEventEditPage from "./pages/AdminEventEditPage.vue";
+import AdminEventNewPage from "./pages/AdminEventNewPage.vue";
+import AdminEventsPage from "./pages/AdminEventsPage.vue";
 import BookingDetailPage from "./pages/BookingDetailPage.vue";
 import CheckoutPage from "./pages/CheckoutPage.vue";
 import ConfirmationPage from "./pages/ConfirmationPage.vue";
@@ -17,10 +20,10 @@ import VipPage from "./pages/VipPage.vue";
 import VipTicketsPage from "./pages/VipTicketsPage.vue";
 import { installAuthGuard } from "./routerGuard.js";
 
-// Pages that later tickets replace. Each one shows a "Coming soon" state for now.
-// `meta` marks who may open it: requiresAuth (signed in) or requiresAdmin (admin role).
-// Routes without those flags are public.
-const placeholders = [{ path: "/admin", name: "Admin", title: "Admin", requiresAdmin: true }];
+// Route `meta` marks who may open a page: requiresAuth (signed in) or requiresAdmin (admin
+// role). Routes without those flags are public. `layout: "admin"` hides the public header
+// and footer (the organiser pages have their own).
+const adminMeta = (title) => ({ title, requiresAdmin: true, layout: "admin" });
 
 // Developer-only page to check the photo looks. Not in the nav and not in the production build.
 const devRoutes = import.meta.env.DEV
@@ -74,12 +77,28 @@ export const routes = [
         component: BookingDetailPage,
         meta: { title: "Booking", requiresAuth: true },
     },
-    ...placeholders.map(({ path, name, title, ...access }) => ({
-        path,
-        name,
-        component: PlaceholderPage,
-        meta: { title, ...access },
-    })),
+    // Organiser pages (EBS-14). Only administrators may open them.
+    { path: "/admin", name: "Admin", redirect: { name: "AdminEvents" } },
+    {
+        path: "/admin/events",
+        name: "AdminEvents",
+        component: AdminEventsPage,
+        meta: adminMeta("Events"),
+    },
+    {
+        // Makes an empty draft, then goes to step 1 of its editor.
+        path: "/admin/events/new",
+        name: "AdminEventNew",
+        component: AdminEventNewPage,
+        meta: adminMeta("New event"),
+    },
+    {
+        // step: details | tickets | publish
+        path: "/admin/events/:id/:step(details|tickets|publish)",
+        name: "AdminEventEdit",
+        component: AdminEventEditPage,
+        meta: adminMeta("Edit event"),
+    },
     { path: "/sign-in", name: "SignIn", component: SignInPage, meta: { title: "Sign in" } },
     { path: "/no-access", name: "NoAccess", component: NoAccessPage, meta: { title: "No access" } },
     {

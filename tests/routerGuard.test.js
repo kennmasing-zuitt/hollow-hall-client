@@ -68,25 +68,44 @@ describe("router guard", () => {
         expect(route.query).toEqual({ tier: "ga", qty: "2" });
     });
 
-    it("a guest going to /admin is sent to sign-in", async () => {
-        const { router } = await createTestApp({ guard: true });
-        const route = await go(router, "/admin");
-        expect(route.name).toBe("SignIn");
-        expect(route.query.redirect).toBe("/admin");
-    });
+    // /admin forwards to the events list, so the guard sees that address.
+    for (const path of ["/admin", "/admin/events", "/admin/events/a1/details"]) {
+        const opened = path === "/admin" ? "/admin/events" : path;
 
-    it("a customer going to /admin sees No access", async () => {
-        const { router } = await createTestApp({ guard: true });
-        await useAuthStore().signIn(customer);
-        const route = await go(router, "/admin");
-        expect(route.name).toBe("NoAccess");
-    });
+        it(`a guest going to ${path} is sent to sign-in`, async () => {
+            const { router } = await createTestApp({ guard: true });
+            const route = await go(router, path);
+            expect(route.name).toBe("SignIn");
+            expect(route.query.redirect).toBe(opened);
+        });
 
-    it("an admin can open /admin", async () => {
+        it(`a customer going to ${path} sees No access`, async () => {
+            const { router } = await createTestApp({ guard: true });
+            await useAuthStore().signIn(customer);
+            const route = await go(router, path);
+            expect(route.name).toBe("NoAccess");
+        });
+
+        it(`an admin can open ${path}`, async () => {
+            const { router } = await createTestApp({ guard: true });
+            await useAuthStore().signIn(admin);
+            const route = await go(router, path);
+            expect(route.fullPath).toBe(opened);
+        });
+    }
+
+    it("an admin opening /admin lands on the events list", async () => {
         const { router } = await createTestApp({ guard: true });
         await useAuthStore().signIn(admin);
         const route = await go(router, "/admin");
-        expect(route.name).toBe("Admin");
+        expect(route.name).toBe("AdminEvents");
+    });
+
+    it("a customer cannot open the new event page", async () => {
+        const { router } = await createTestApp({ guard: true });
+        await useAuthStore().signIn(customer);
+        const route = await go(router, "/admin/events/new");
+        expect(route.name).toBe("NoAccess");
     });
 
     it("a customer can open checkout", async () => {

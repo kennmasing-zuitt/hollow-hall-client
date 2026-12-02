@@ -8,9 +8,15 @@
         totalPages: { type: Number, required: true },
         // The current search and filters; the links keep them.
         state: { type: Object, required: true },
+        // The organiser pages reuse this with their own address and query.
+        path: { type: String, default: "/events" },
+        makeQuery: { type: Function, default: toListingQuery },
     });
 
-    const linkTo = (page) => ({ path: "/events", query: toListingQuery({ ...props.state, page }) });
+    const linkTo = (page) => ({
+        path: props.path,
+        query: props.makeQuery({ ...props.state, page }),
+    });
 
     // 1 … 4 5 6 … 12: first, last, and the pages next to the current one.
     const items = computed(() => {

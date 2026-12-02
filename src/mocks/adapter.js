@@ -5,6 +5,15 @@
 // TODO(EBS-3): endpoint paths, the CSRF header name and response shapes are
 // guesses until the backend exists. Update here and in api.js together.
 import { AxiosError } from "axios";
+import {
+    cancelAdminEvent,
+    createAdminEvent,
+    getAdminEvent,
+    listAdminEvents,
+    publishAdminEvent,
+    resetAdminEvents,
+    updateAdminEvent,
+} from "./adminEvents.js";
 import { getBooking, listBookings, resetBookings } from "./bookings.js";
 import { mockEvents } from "./events.js";
 import { createHold, getHold, releaseHold, resetHolds } from "./holds.js";
@@ -33,6 +42,7 @@ export function resetMockServer() {
     server.users = mockUsers.map((user) => ({ ...user }));
     resetHolds();
     resetBookings();
+    resetAdminEvents();
 }
 
 // Pretend the session cookie ran out. The next protected call answers 401.
@@ -80,7 +90,8 @@ function splitName(name) {
     return { firstName: words.join(" "), lastName };
 }
 
-// Each route returns [status, data]. `auth: true` means a session is required.
+// Each route returns [status, data]. `auth: true` means a session is required;
+// `admin: true` also needs the admin role (403 for anyone else).
 const routes = [
     {
         method: "get",
@@ -224,6 +235,50 @@ const routes = [
         auth: true,
         handle: () => listBookings(currentUser()),
     },
+    // The organiser's events (EBS-14). Admin only. The work is done in mocks/adminEvents.js.
+    // TODO(EBS-14): paths and shapes are guesses until the backend exists.
+    {
+        method: "get",
+        path: /^\/admin\/events$/,
+        auth: true,
+        admin: true,
+        handle: ({ query }) => listAdminEvents(query),
+    },
+    {
+        method: "post",
+        path: /^\/admin\/events$/,
+        auth: true,
+        admin: true,
+        handle: () => createAdminEvent(),
+    },
+    {
+        method: "get",
+        path: /^\/admin\/events\/([^/]+)$/,
+        auth: true,
+        admin: true,
+        handle: ({ params }) => getAdminEvent(decodeURIComponent(params[0])),
+    },
+    {
+        method: "patch",
+        path: /^\/admin\/events\/([^/]+)$/,
+        auth: true,
+        admin: true,
+        handle: ({ params, body }) => updateAdminEvent(decodeURIComponent(params[0]), body),
+    },
+    {
+        method: "post",
+        path: /^\/admin\/events\/([^/]+)\/publish$/,
+        auth: true,
+        admin: true,
+        handle: ({ params }) => publishAdminEvent(decodeURIComponent(params[0])),
+    },
+    {
+        method: "post",
+        path: /^\/admin\/events\/([^/]+)\/cancel$/,
+        auth: true,
+        admin: true,
+        handle: ({ params }) => cancelAdminEvent(decodeURIComponent(params[0])),
+    },
     // Upcoming events, earliest first. Paged /events (12 per page) is the Events list ticket.
     { method: "get", path: /^\/events$/, handle: () => [200, upcomingEvents().map(withPhoto)] },
     // Search, filters and paging for the Events list (12 per page). Must stay before /events/:id.
@@ -290,6 +345,9 @@ export async function mockAdapter(config) {
 
         if (route.auth && !currentUser()) {
             return answer(config, 401, { message: "Sign in required." });
+        }
+        if (route.admin && currentUser().role !== "admin") {
+            return answer(config, 403, { message: "Administrators only." });
         }
         if (MUTATING.has(method)) {
             const sent = config.headers?.get?.("X-CSRF-Token");
