@@ -16,7 +16,13 @@ import {
 } from "./adminEvents.js";
 import { getAdminBooking, listAdminBookings } from "./adminBookings.js";
 import { getBooking, listBookings, resetBookings } from "./bookings.js";
-import { createEnquiry, resetEnquiries } from "./enquiries.js";
+import {
+    createEnquiry,
+    getAdminEnquiry,
+    listAdminEnquiries,
+    replyToEnquiry,
+    resetEnquiries,
+} from "./enquiries.js";
 import { mockEvents } from "./events.js";
 import { createHold, getHold, releaseHold, resetHolds } from "./holds.js";
 import { validateEmail, validateName, validatePassword } from "../utils/authForm.js";
@@ -305,6 +311,30 @@ const routes = [
         auth: true,
         admin: true,
         handle: ({ params }) => getAdminBooking(decodeURIComponent(params[0])),
+    },
+    // The Skybox enquiry inbox for the organiser (EBS-18). Admin only. Done in mocks/enquiries.js.
+    // TODO(EBS-18): paths and shapes are guesses until the backend exists.
+    {
+        method: "get",
+        path: /^\/admin\/enquiries$/,
+        auth: true,
+        admin: true,
+        handle: ({ query }) => listAdminEnquiries(query),
+    },
+    {
+        method: "get",
+        path: /^\/admin\/enquiries\/([^/]+)$/,
+        auth: true,
+        admin: true,
+        handle: ({ params }) => getAdminEnquiry(decodeURIComponent(params[0])),
+    },
+    {
+        method: "post",
+        path: /^\/admin\/enquiries\/([^/]+)\/replies$/,
+        auth: true,
+        admin: true,
+        handle: ({ params, body }) =>
+            replyToEnquiry(decodeURIComponent(params[0]), body, currentUser()),
     },
     // Upcoming events, earliest first. Paged /events (12 per page) is the Events list ticket.
     { method: "get", path: /^\/events$/, handle: () => [200, upcomingEvents().map(withPhoto)] },

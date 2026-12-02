@@ -21,7 +21,11 @@
         }
         if (event.key !== "Tab" || !panel.value) return;
         // Tab and Shift+Tab loop inside the panel.
-        const items = [...panel.value.querySelectorAll("button:not([disabled]), a[href]")];
+        const items = [
+            ...panel.value.querySelectorAll(
+                "button:not([disabled]), a[href], textarea:not([disabled]), input:not([disabled])",
+            ),
+        ];
         if (!items.length) return;
         const at = items.indexOf(document.activeElement);
         const next =
