@@ -1,0 +1,63 @@
+<script setup>
+    import { computed } from "vue";
+    import { perkCaption, perkSteps } from "../../utils/vip.js";
+    import EventPhoto from "../media/EventPhoto.vue";
+
+    // "What your wristband opens /": four thumbnails, each with a one-line caption (Figma 97-2846).
+    const props = defineProps({
+        event: { type: Object, default: null },
+    });
+
+    const steps = computed(() => perkSteps(props.event));
+</script>
+
+<template>
+    <section v-if="steps.length" class="vip-opens">
+        <h2 class="label vip-opens-heading">What your wristband opens /</h2>
+        <ul class="vip-opens-strip">
+            <li v-for="step in steps" :key="step.title">
+                <EventPhoto
+                    place="thumb"
+                    ratio="87 / 50"
+                    :src="step.photo?.src ?? ''"
+                    :alt="step.photo?.alt ?? ''"
+                />
+                <span class="label vip-opens-caption">{{ perkCaption(step) }}</span>
+            </li>
+        </ul>
+    </section>
+</template>
+
+<style scoped>
+    .vip-opens {
+        margin-top: 33px;
+    }
+    .vip-opens-heading {
+        margin: 0 0 32px;
+    }
+    .vip-opens-strip {
+        display: grid;
+        grid-template-columns: repeat(4, 174px);
+        gap: 16px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+    .vip-opens-caption {
+        display: block;
+        margin-top: 8px;
+        white-space: nowrap;
+    }
+    @media (max-width: 767.98px) {
+        .vip-opens {
+            margin-top: 32px;
+        }
+        .vip-opens-strip {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            row-gap: 20px;
+        }
+        .vip-opens-caption {
+            letter-spacing: 0.15em;
+        }
+    }
+</style>

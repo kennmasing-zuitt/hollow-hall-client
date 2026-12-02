@@ -1,22 +1,14 @@
 <script setup>
     import { computed, ref } from "vue";
     import { useRoute, useRouter } from "vue-router";
-    import MobileBookBar from "../components/event/MobileBookBar.vue";
     import QtyStepper from "../components/event/QtyStepper.vue";
-    import EventPhoto from "../components/media/EventPhoto.vue";
     import PriceText from "../components/Price.vue";
     import VipGate from "../components/vip/VipGate.vue";
+    import VipPerkThumbs from "../components/vip/VipPerkThumbs.vue";
     import VipSummary from "../components/vip/VipSummary.vue";
-    import {
-        clampQty,
-        isSelectable,
-        maxQtyFor,
-        tierAvailability,
-        totalFor,
-    } from "../utils/booking.js";
-    import { formatDate, formatTime } from "../utils/format.js";
+    import { clampQty, isSelectable, maxQtyFor, tierAvailability } from "../utils/booking.js";
     import { useVipEvent } from "../utils/useVipEvent.js";
-    import { resolveVipTierId, storyTime, vipTiers } from "../utils/vip.js";
+    import { resolveVipTierId, stripLine, vipTiers } from "../utils/vip.js";
 
     const route = useRoute();
     const router = useRouter();
@@ -35,8 +27,8 @@
     const tier = computed(() => onSale.value.find((t) => t.id === tierId.value) ?? null);
     const number = computed(() => tiers.value.findIndex((t) => t.id === tierId.value) + 1);
     const max = computed(() => maxQtyFor(tier.value));
-    const total = computed(() => totalFor(tier.value, qty.value));
-    const gates = computed(() => (event.value?.doorsAt ? formatTime(event.value.doorsAt) : ""));
+    // The strip counts ticket types (one tier is chosen), not the quantity. Figma shows "01".
+    const typeCount = computed(() => (tier.value ? 1 : 0));
 
     function chooseTier(id) {
         tierId.value = id;
@@ -58,13 +50,16 @@
     <section class="vip-tickets">
         <VipGate :status="status" :not-found="notFound" :event="event" @retry="load">
             <div class="vip-tickets-strip">
-                <div class="label vip-label">
-                    VIP lane · {{ String(qty).padStart(2, "0") }}
-                    {{ qty === 1 ? "ticket" : "tickets" }}
+                <div class="vip-tickets-strip-main">
+                    <div class="label vip-label">
+                        VIP lane · {{ String(typeCount).padStart(2, "0") }} tickets
+                    </div>
+                    <div class="mono vip-tickets-event">{{ stripLine(event) }}</div>
                 </div>
-                <div class="mono vip-tickets-event">
-                    {{ event.title }} · {{ formatDate(event.startsAt) }}
-                    <template v-if="gates"> · Gates {{ gates }}</template>
+                <!-- TODO(EBS-34): the hold length is static copy until the holds API gives it. -->
+                <div class="label vip-tickets-held">
+                    <span class="vip-label vip-label-dot" aria-hidden="true"></span>
+                    Your spot is held for 30 min
                 </div>
             </div>
 
@@ -76,8 +71,8 @@
                 </RouterLink>
             </div>
 
-            <div v-else class="row g-5 vip-tickets-body">
-                <div class="col-12 col-lg-7">
+            <div v-else class="vip-tickets-body">
+                <div class="vip-tickets-main">
                     <h1 class="display vip-tickets-title">How many in your group?</h1>
 
                     <div class="vip-tickets-tier vip-line" data-test="vip-tier-row">
@@ -88,7 +83,7 @@
                                 {{ tierAvailability(tier) }} · Max {{ max }}
                             </div>
                         </div>
-                        <QtyStepper v-model="qty" :max="max" />
+                        <QtyStepper v-model="qty" size="vip" :max="max" />
                     </div>
 
                     <fieldset v-if="onSale.length > 1" class="vip-switch">
@@ -106,37 +101,16 @@
                         </label>
                     </fieldset>
 
-                    <section v-if="event.vipStory?.length" class="vip-opens">
-                        <h2 class="label vip-opens-heading">What your wristband opens /</h2>
-                        <ul class="vip-opens-strip">
-                            <li v-for="step in event.vipStory" :key="step.title">
-                                <EventPhoto
-                                    place="thumb"
-                                    ratio="7 / 4"
-                                    :src="step.photo?.src ?? ''"
-                                    :alt="step.photo?.alt ?? ''"
-                                />
-                                <span class="label vip-opens-caption">
-                                    {{ step.title }}
-                                    <span class="mono">{{ storyTime(step.time) }}</span>
-                                </span>
-                            </li>
-                        </ul>
-                    </section>
+                    <VipPerkThumbs :event="event" />
+
+                    <p class="vip-opens-note">
+                        Under 12 must be with an adult who also holds VIP. Names go on the
+                        wristbands at the next step.
+                    </p>
                 </div>
 
-                <div class="col-12 col-lg-5">
-                    <VipSummary :tier="tier" :qty="qty" @continue="proceed" />
-                </div>
+                <VipSummary :tier="tier" :qty="qty" @continue="proceed" />
             </div>
-
-            <MobileBookBar
-                v-if="tier"
-                label="Total"
-                :amount="total"
-                button-text="Continue"
-                @book="proceed"
-            />
         </VipGate>
     </section>
 </template>
@@ -145,30 +119,59 @@
     .vip-tickets {
         padding: 0 0 128px;
     }
+    /* Full width: breaks out of the page margin; the rule runs edge to edge (Figma 97-2846). */
     .vip-tickets-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px 32px;
+        box-sizing: border-box;
+        min-height: 120px;
+        margin: 0 calc(-1 * var(--ah-margin));
+        padding: 32px var(--ah-margin);
+        border-bottom: 1px solid var(--ah-rule);
+    }
+    .vip-tickets-strip-main {
         display: flex;
         flex-direction: column;
         gap: 8px;
-        padding: 32px 0;
-        border-bottom: 1px solid var(--ah-rule);
     }
     .vip-tickets-event {
         color: var(--ah-ash);
-        text-transform: uppercase;
+    }
+    .vip-tickets-held {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    /* The brass dot is the label colour as a fill, so brass stays in the .vip-label rule. */
+    .vip-label-dot {
+        flex: none;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
     }
     .vip-tickets-body,
     .vip-tickets-sold {
-        margin-top: 48px;
+        margin-top: 68px;
+    }
+    .vip-tickets-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 438px;
+        column-gap: 97px;
+        align-items: start;
+        padding-right: 33px;
     }
     .vip-tickets-title {
-        margin: 0 0 32px;
+        margin: 0 0 27px;
         color: var(--ah-white);
-        font-size: clamp(2.5rem, 5vw, 4rem);
+        /* Figma: the text is 468 px wide, which is 48 px Big Shoulders. */
+        font-size: 3rem;
         line-height: 1;
     }
     .vip-tickets-tier {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 16px 24px;
@@ -176,10 +179,16 @@
         border: 1px solid var(--ah-rule);
         background: var(--ah-stage);
     }
+    .vip-tickets-tier > :first-child {
+        min-width: 0;
+    }
+    .vip-tickets-tier :deep(.stepper) {
+        flex: none;
+    }
     .vip-tickets-name {
         color: var(--ah-white);
         font-size: 1.75rem;
-        line-height: 1.2;
+        line-height: 1.1;
     }
     .vip-tickets-meta {
         margin-top: 4px;
@@ -200,33 +209,46 @@
         gap: 12px;
         color: var(--ah-bone);
     }
-    .vip-opens {
-        margin-top: 48px;
+    .vip-opens-note {
+        margin: 33px 0 0;
+        color: var(--ah-ash);
+        font: 400 0.9375rem/1.4 var(--ah-font-sans);
     }
-    .vip-opens-heading {
-        margin: 0 0 16px;
-    }
-    .vip-opens-strip {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-        gap: 16px;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-    }
-    .vip-opens-caption {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        margin-top: 8px;
+    @media (max-width: 991.98px) {
+        .vip-tickets-body {
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: 32px;
+            padding-right: 0;
+        }
     }
     @media (max-width: 767.98px) {
         .vip-tickets {
             padding: 0 0 64px;
         }
+        .vip-tickets-strip {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 25px var(--ah-margin);
+        }
         .vip-tickets-body,
         .vip-tickets-sold {
-            margin-top: 32px;
+            margin-top: 36px;
+        }
+        .vip-tickets-title {
+            margin-bottom: 31px;
+            font-size: 2.5rem;
+        }
+        .vip-tickets-tier {
+            padding: 24px 24px 24px 25px;
+            gap: 6px;
+        }
+        .vip-tickets-name {
+            font-size: 1.625rem;
+        }
+        .vip-tickets-meta {
+            font-size: 0.75rem;
+            letter-spacing: 0.04em;
         }
     }
 </style>
