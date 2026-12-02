@@ -103,7 +103,7 @@
             <div class="account-main">
                 <RouterLink class="label account-back" to="/account">← Account</RouterLink>
                 <div class="label">Account / Profile</div>
-                <h1 class="display account-title">Profile</h1>
+                <h1 class="display page-title account-title">Profile</h1>
                 <p class="account-copy">This name goes on your tickets.</p>
                 <AccountAvatar class="account-profile-avatar" :profile="saved" />
                 <ProfileForm

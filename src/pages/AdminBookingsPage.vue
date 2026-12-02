@@ -255,7 +255,7 @@
             />
             <div v-else>
                 <div class="label bookings-crumb">Organiser / Bookings</div>
-                <h1 class="display hollow bookings-title">Bookings</h1>
+                <h1 class="display page-title page-title--admin bookings-title">Bookings</h1>
 
                 <AdminBookingFilters
                     v-model:search="searchText"
@@ -343,8 +343,6 @@
     }
     .bookings-title {
         margin: 0 0 32px;
-        font-size: clamp(2.5rem, 8vw, 4rem);
-        line-height: 0.95;
     }
     .bookings-count {
         margin: 32px 0 16px;

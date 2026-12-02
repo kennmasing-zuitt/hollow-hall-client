@@ -40,7 +40,7 @@ describe("EventsPage results", () => {
         expect(links[0]).toBe(`/events/${pick.id}`);
         expect(wrapper.get(".pick .pick-title").text()).toBe(pick.title);
         expect(wrapper.get(".pick").find(".photo--faded").exists()).toBe(true);
-        expect(wrapper.get("h1").text()).toBe(`${upcoming().length} events`);
+        expect(wrapper.get("h1").text()).toBe(`${upcoming().length} EVENTS IN METRO MANILA`);
     });
 
     it("shows the other cards in soft monochrome, and only one faded photo", async () => {
@@ -132,7 +132,7 @@ describe("EventsPage search and filters", () => {
         await flushPromises();
         expect(router.currentRoute.value.query.venue).toBe(venue);
         const expected = searchMock(mockEvents, { venue }, new Date());
-        expect(wrapper.get("h1").text()).toBe(`${expected.length} events`);
+        expect(wrapper.get("h1").text()).toBe(`${expected.length} EVENTS IN METRO MANILA`);
         expect(wrapper.findAll(".event-card").map((a) => a.text())).toSatisfy((texts) =>
             texts.every((t) => t.includes(venue)),
         );
@@ -259,7 +259,7 @@ describe("EventsPage empty and error states", () => {
     it("shows the empty state, and Clear filters resets the URL and the box", async () => {
         const { wrapper, router } = await mountEvents("/events?q=zzzz-no-such-act");
         expect(wrapper.get(".state-empty").text()).toContain("No events match");
-        expect(wrapper.get("h1").text()).toBe("0 events");
+        expect(wrapper.get("h1").text()).toBe("0 EVENTS IN METRO MANILA");
         expect(wrapper.get("h1").attributes("aria-live")).toBe("polite");
         await wrapper.get(".state-empty .btn-primary").trigger("click");
         await flushPromises();

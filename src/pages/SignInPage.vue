@@ -199,7 +199,7 @@
     <section class="signin">
         <div class="signin-head">
             <div class="label">{{ heading.label }}</div>
-            <h1 class="display signin-title">{{ heading.title }}</h1>
+            <h1 class="display page-title signin-title">{{ heading.title }}</h1>
             <p class="signin-copy">{{ heading.copy }}</p>
         </div>
 
