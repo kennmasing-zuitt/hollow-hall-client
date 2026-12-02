@@ -1,0 +1,174 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { api } from "../src/api.js";
+import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
+import { resetEnvironment } from "./helpers.js";
+
+const signIn = (user) => api.post("/auth/sign-in", { email: user.email, password: MOCK_PASSWORD });
+const [customer, admin] = mockUsers;
+
+// The status of a failed call.
+const statusOf = (promise) =>
+    promise.then(
+        () => 200,
+        (error) => error.response.status,
+    );
+
+beforeEach(resetEnvironment);
+
+describe("admin events API: access", () => {
+    it("answers 401 to a guest", async () => {
+        expect(await statusOf(api.get("/admin/events"))).toBe(401);
+        expect(await statusOf(api.post("/admin/events"))).toBe(401);
+    });
+
+    it("answers 403 to a customer on every route", async () => {
+        await signIn(customer);
+        for (const call of [
+            () => api.get("/admin/events"),
+            () => api.post("/admin/events"),
+            () => api.get("/admin/events/a1"),
+            () => api.patch("/admin/events/a1", { title: "Hacked" }),
+            () => api.post("/admin/events/a4/publish"),
+            () => api.post("/admin/events/a1/cancel"),
+        ]) {
+            expect(await statusOf(call())).toBe(403);
+        }
+    });
+
+    it("lets an administrator in", async () => {
+        await signIn(admin);
+        expect((await api.get("/admin/events")).status).toBe(200);
+    });
+});
+
+describe("admin events API: list", () => {
+    beforeEach(() => signIn(admin));
+
+    it("returns the five seeded events with the numbers the server works out", async () => {
+        const { data } = await api.get("/admin/events");
+        expect(data.total).toBe(5);
+        expect(data.counts).toEqual({ all: 5, on_sale: 3, draft: 1, past: 0, cancelled: 1 });
+        const sb19 = data.items.find((e) => e.id === "a1");
+        expect(sb19).toMatchObject({ sold: 18420, capacity: 25000, status: "on_sale" });
+        expect(sb19.gross).toBe(17000 * 2500 + 1420 * 7000);
+    });
+
+    it("filters by status and by search text", async () => {
+        const drafts = await api.get("/admin/events", { params: { status: "draft" } });
+        expect(drafts.data.items.map((e) => e.title)).toEqual(["Hollow Sessions 05"]);
+        const found = await api.get("/admin/events", { params: { q: "bini" } });
+        expect(found.data.items.map((e) => e.id)).toEqual(["a2"]);
+        // Counts follow the search text, not the status.
+        expect(found.data.counts.all).toBe(1);
+    });
+
+    it("pages 12 at a time", async () => {
+        for (let i = 0; i < 9; i += 1) await api.post("/admin/events");
+        const first = await api.get("/admin/events");
+        expect(first.data.items).toHaveLength(12);
+        expect(first.data.totalPages).toBe(2);
+        const second = await api.get("/admin/events", { params: { page: 2 } });
+        expect(second.data.items).toHaveLength(2);
+        expect(second.data.page).toBe(2);
+    });
+
+    it("answers 404 for an unknown event", async () => {
+        expect(await statusOf(api.get("/admin/events/nope"))).toBe(404);
+    });
+});
+
+describe("admin events API: create, save, publish, cancel", () => {
+    beforeEach(() => signIn(admin));
+
+    it("creates an empty draft", async () => {
+        const { data, status } = await api.post("/admin/events");
+        expect(status).toBe(201);
+        expect(data.event).toMatchObject({ status: "draft", title: "", tiers: [], capacity: 0 });
+        const read = await api.get(`/admin/events/${data.event.id}`);
+        expect(read.data.event.id).toBe(data.event.id);
+    });
+
+    it("PATCH saves details and tiers and keeps the status", async () => {
+        const { data } = await api.post("/admin/events");
+        const id = data.event.id;
+        const tier = {
+            id: "t1",
+            name: "GA",
+            type: "ga",
+            price: 500,
+            quantity: 40,
+            sold: 999,
+            salesStartAt: "2026-05-01T10:00:00+08:00",
+            salesEndAt: "2026-05-30T10:00:00+08:00",
+            benefits: ["Entry", " "],
+        };
+        const saved = await api.patch(`/admin/events/${id}`, {
+            title: "  New Show ",
+            acts: ["A", "B"],
+            startsAt: "2026-06-01T20:00:00+08:00",
+            gatesAt: "2026-06-01T19:00:00+08:00",
+            venue: "The Basement",
+            ageLimit: "All ages",
+            photoId: "band",
+            tiers: [tier],
+        });
+        expect(saved.data.event).toMatchObject({
+            title: "New Show",
+            acts: ["A", "B"],
+            status: "draft",
+            capacity: 40,
+            sold: 0, // the client cannot set tickets sold
+            venue: "The Basement",
+        });
+        expect(saved.data.event.tiers[0].benefits).toEqual(["Entry"]);
+        expect(saved.data.event.photo.id).toBe("band");
+    });
+
+    it("PATCH refuses a blank title", async () => {
+        const res = await api.patch("/admin/events/a4", { title: " " }).catch((e) => e.response);
+        expect(res.status).toBe(422);
+        expect(res.data.errors.title).toBeTruthy();
+    });
+
+    it("does not remove a tier that has sales", async () => {
+        expect(await statusOf(api.patch("/admin/events/a1", { tiers: [] }))).toBe(409);
+    });
+
+    it("publish is blocked, with the problems, when the event is not ready", async () => {
+        const { data } = await api.post("/admin/events");
+        const res = await api
+            .post(`/admin/events/${data.event.id}/publish`)
+            .catch((e) => e.response);
+        expect(res.status).toBe(422);
+        expect(res.data.problems.length).toBeGreaterThan(0);
+        expect(res.data.problems).toContain("Cover photo chosen");
+        const read = await api.get(`/admin/events/${data.event.id}`);
+        expect(read.data.event.status).toBe("draft");
+    });
+
+    it("publish puts a ready draft on sale", async () => {
+        const { data } = await api.post("/admin/events/a4/publish");
+        expect(data.event.status).toBe("on_sale");
+        const list = await api.get("/admin/events", { params: { status: "on_sale" } });
+        expect(list.data.total).toBe(4);
+    });
+
+    it("cancel sets the status and refunds the bookings", async () => {
+        const { data } = await api.post("/admin/events/a1/cancel");
+        expect(data.event.status).toBe("cancelled");
+        expect(data.event.refunded).toBe(true);
+        expect(data.refundedCount).toBe(9800);
+        expect(await statusOf(api.post("/admin/events/a1/cancel"))).toBe(409);
+        // A cancelled event cannot be changed or published.
+        expect(await statusOf(api.patch("/admin/events/a1", { title: "x" }))).toBe(409);
+        expect(await statusOf(api.post("/admin/events/a1/publish"))).toBe(409);
+    });
+
+    it("reset brings back the seeded events", async () => {
+        await api.post("/admin/events/a1/cancel");
+        resetEnvironment();
+        await signIn(admin);
+        const { data } = await api.get("/admin/events/a1");
+        expect(data.event.status).toBe("on_sale");
+    });
+});
