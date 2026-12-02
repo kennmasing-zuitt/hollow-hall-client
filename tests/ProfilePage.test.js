@@ -54,12 +54,12 @@ describe("ProfilePage", () => {
         mounted.push(wrapper);
         expect(wrapper.text()).toContain("Loading your profile");
         await flushPromises();
-        expect(field(wrapper, "firstName").element.value).toBe("Ana");
-        expect(field(wrapper, "lastName").element.value).toBe("Reyes");
+        expect(field(wrapper, "firstName").element.value).toBe("Kenneth");
+        expect(field(wrapper, "lastName").element.value).toBe("Masing");
         expect(field(wrapper, "mobile").element.value).toBe("+63 917 555 0142");
         expect(field(wrapper, "city").element.value).toBe("Makati City");
         expect(field(wrapper, "email").attributes("readonly")).toBeDefined();
-        expect(field(wrapper, "email").element.value).toBe("ana.reyes@example.com");
+        expect(field(wrapper, "email").element.value).toBe("kenneth.masing@example.com");
         expect(wrapper.text()).toContain("Member since NOV 2026");
     });
 
@@ -96,7 +96,7 @@ describe("ProfilePage", () => {
         expect(status(wrapper).text()).toBe("Saved");
         expect(saveButton(wrapper).attributes("disabled")).toBeDefined();
         expect(field(wrapper, "city").element.value).toBe("Taguig");
-        expect(wrapper.get("a.ah-nav-user").text()).toBe("Anna Reyes");
+        expect(wrapper.get('a[href="/account"]').text()).toBe("Anna");
 
         // Saved stays until the next edit.
         await type(wrapper, "city", "Pasig");
@@ -151,7 +151,7 @@ describe("ProfilePage", () => {
         await useAuthStore().signIn(customer);
         await wrapper.get("button.btn-outline").trigger("click");
         await flushPromises();
-        expect(field(wrapper, "firstName").element.value).toBe("Ana");
+        expect(field(wrapper, "firstName").element.value).toBe("Kenneth");
     });
 
     it("asks before leaving with unsaved changes, and stays when the answer is no", async () => {
@@ -180,11 +180,12 @@ describe("ProfilePage", () => {
         wrapper.unmount();
     });
 
-    it("header Sign out keeps the user signed in when they decline", async () => {
+    it("Sign out in the account menu keeps the user signed in when they decline", async () => {
         vi.spyOn(window, "confirm").mockReturnValue(false);
         const { wrapper } = await openProfile();
         await type(wrapper, "city", "Taguig");
-        await wrapper.get("button.ah-nav-button").trigger("click");
+        const signOut = wrapper.findAll("button").find((b) => b.text() === "Sign out");
+        await signOut.trigger("click");
         await flushPromises();
         expect(useAuthStore().isSignedIn).toBe(true);
         expect(wrapper.find("form").exists()).toBe(true);

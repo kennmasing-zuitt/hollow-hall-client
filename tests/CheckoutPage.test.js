@@ -104,8 +104,8 @@ describe("CheckoutPage review", () => {
     it("shows the purchaser and no inputs for guest names", async () => {
         const { wrapper } = await open("/events/1/checkout?tier=ga&qty=4");
         const text = wrapper.get(".purchaser").text();
-        expect(text).toContain("Ana Reyes");
-        expect(text).toContain("ana.reyes@example.com");
+        expect(text).toContain("Kenneth Masing");
+        expect(text).toContain("kenneth.masing@example.com");
         expect(text).toContain("+63 917 555 0142");
         expect(text).toContain("We do not need the name of each guest");
         expect(wrapper.find("input").exists()).toBe(false);

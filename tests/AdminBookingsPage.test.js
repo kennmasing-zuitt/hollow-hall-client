@@ -231,7 +231,7 @@ describe("Admin booking details on a wide screen", () => {
 
     it("opens from a direct link, focuses Close, and closes from the scrim", async () => {
         const { wrapper, router } = await open("/admin/bookings/HB-260418-0731");
-        expect(wrapper.find("[role=dialog]").text()).toContain("Ana Reyes");
+        expect(wrapper.find("[role=dialog]").text()).toContain("Kenneth Masing");
         expect(document.activeElement.textContent).toContain("Close");
 
         await wrapper.find("[data-test=drawer-scrim]").trigger("click");

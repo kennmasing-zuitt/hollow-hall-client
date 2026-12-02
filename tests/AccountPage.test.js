@@ -23,7 +23,7 @@ describe("AccountPage", () => {
     it("shows the name, member since and the links", async () => {
         const { wrapper } = await openAccount();
         const text = wrapper.text();
-        expect(text).toContain("Ana Reyes");
+        expect(text).toContain("Kenneth Masing");
         expect(text).toContain("Member since NOV 2026");
         expect(wrapper.get('a[href="/account/profile"]').text()).toBe("Profile");
         expect(wrapper.get('a[href="/my-bookings"]').text()).toContain("My bookings");

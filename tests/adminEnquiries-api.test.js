@@ -177,7 +177,7 @@ describe("enquiries from buyers reach the inbox", () => {
         expect(data.total).toBe(15);
         expect(data.counts.new).toBeGreaterThan(0);
         const found = data.items.find((item) => item.ref === sent.data.enquiry.ref);
-        expect(found).toMatchObject({ status: "new", name: "Ana Reyes", partySize: 4 });
+        expect(found).toMatchObject({ status: "new", name: "Kenneth Masing", partySize: 4 });
         // It is the newest, so it comes first.
         expect(data.items[0].ref).toBe(sent.data.enquiry.ref);
     });

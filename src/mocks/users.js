@@ -5,10 +5,10 @@ export const MOCK_PASSWORD = "demo1234";
 export const mockUsers = [
     {
         id: "u_001",
-        name: "Ana Reyes",
-        firstName: "Ana",
-        lastName: "Reyes",
-        email: "ana.reyes@example.com",
+        name: "Kenneth Masing",
+        firstName: "Kenneth",
+        lastName: "Masing",
+        email: "kenneth.masing@example.com",
         mobile: "+63 917 555 0142",
         city: "Makati City",
         createdAt: "2026-11-04T10:00:00+08:00",
