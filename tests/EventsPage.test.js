@@ -26,7 +26,9 @@ async function mountEvents(path = "/events") {
 
 const hrefs = (wrapper) =>
     wrapper.findAll(".event-card, .pick").map((link) => link.attributes("href"));
-const upcoming = () => searchMock(mockEvents, {}, new Date());
+// The seeded pick is BINI (public event "2"), chosen in the admin mock (EBS-19).
+const withPick = (event) => ({ ...event, pick: event.id === "2" });
+const upcoming = () => searchMock(mockEvents.map(withPick), {}, new Date());
 
 describe("EventsPage results", () => {
     it("shows the featured pick first, then 11 more cards on page 1 (12 in total)", async () => {

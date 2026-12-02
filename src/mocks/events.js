@@ -194,8 +194,7 @@ export const mockEvents = [
         photoId: "bini",
         status: "scheduled",
         soldOut: false,
-        // TODO(EBS-4): this flag is a stand-in until EBS-19 decides how the team picks the Pick of the week.
-        pick: true,
+        pick: false,
         description:
             "BINI take over the Main Stage for one night: the full Biniverse setlist, a live band and a closing run of the fan-voted favourites.",
         guestsNote: "",

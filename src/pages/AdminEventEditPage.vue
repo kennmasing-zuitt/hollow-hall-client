@@ -9,6 +9,7 @@
     import EventDetailsForm from "../components/admin/EventDetailsForm.vue";
     import EventStepNav from "../components/admin/EventStepNav.vue";
     import EventTiersStep from "../components/admin/EventTiersStep.vue";
+    import PickOfWeekToggle from "../components/admin/PickOfWeekToggle.vue";
     import PublishChecklist from "../components/admin/PublishChecklist.vue";
     import EmptyState from "../components/state/EmptyState.vue";
     import ErrorState from "../components/state/ErrorState.vue";
@@ -16,6 +17,7 @@
     import {
         cancelEvent,
         fetchAdminEvent,
+        fetchAdminPick,
         publishEvent,
         saveEvent,
     } from "../services/adminEvents.js";
@@ -43,6 +45,8 @@
     const state = ref("loading"); // loading | ready | error | missing
     const event = ref(null); // the event as the server has it
     const draft = ref(null); // what the form shows
+    const currentPick = ref(null); // { id, title } of the event that has the highlight, or null
+    const pickKnown = ref(true); // false when the current pick could not be loaded
     const baseline = ref(""); // the saved draft as text, to tell if anything changed
 
     const detailErrors = ref({});
@@ -60,15 +64,31 @@
         baseline.value = JSON.stringify(draft.value);
     }
 
+    // The pick is extra information: when it cannot be loaded the page still works.
+    async function loadPick() {
+        try {
+            currentPick.value = await fetchAdminPick();
+            pickKnown.value = true;
+        } catch {
+            pickKnown.value = false;
+        }
+    }
+
     // Only the latest load may change the page.
     let loadId = 0;
     async function load() {
         const mine = ++loadId;
         state.value = "loading";
         try {
-            const next = await fetchAdminEvent(eventId.value);
+            const [found, pick] = await Promise.allSettled([
+                fetchAdminEvent(eventId.value),
+                fetchAdminPick(),
+            ]);
             if (mine !== loadId) return;
-            adopt(next);
+            if (found.status === "rejected") throw found.reason;
+            adopt(found.value);
+            currentPick.value = pick.status === "fulfilled" ? pick.value : null;
+            pickKnown.value = pick.status === "fulfilled";
             state.value = "ready";
         } catch (error) {
             if (mine !== loadId) return;
@@ -141,8 +161,13 @@
         try {
             adopt(await saveEvent(eventId.value, toPayload(draft.value)));
             if (!quiet) notify().success("Draft saved");
+            loadPick();
             return true;
         } catch (error) {
+            if (error?.response?.status === 409 && error.response.data?.message) {
+                notify().error(error.response.data.message);
+                return false;
+            }
             const fields = mapServerErrors(error);
             if (Object.keys(fields).length) detailErrors.value = fields;
             notify().error("We could not save. Check your connection and try again.");
@@ -282,6 +307,14 @@
                     />
                     <template v-else>
                         <PublishChecklist :items="readyItems" :status="event.status" />
+                        <PickOfWeekToggle
+                            v-model="draft.pick"
+                            :status="event.status"
+                            :photo="event.photo"
+                            :current-pick="currentPick"
+                            :pick-known="pickKnown"
+                            :event-id="eventId"
+                        />
                         <div v-if="publishProblems.length" class="edit-problems" role="alert">
                             <p class="label-lg">The server found problems</p>
                             <ul>

@@ -37,3 +37,10 @@ export async function cancelEvent(id) {
     const { data } = await api.post(`/admin/events/${encodeURIComponent(id)}/cancel`);
     return data;
 }
+
+// The event that has the Pick of the week now: { id, title }, or null when nobody has it.
+// TODO(EBS-19): path and shape are guesses until the backend exists.
+export async function fetchAdminPick() {
+    const { data } = await api.get("/admin/events/pick");
+    return data.event ?? null;
+}
