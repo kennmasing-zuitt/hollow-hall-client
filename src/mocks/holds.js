@@ -69,6 +69,17 @@ function present(hold) {
 
 const find = (id, user) => load().find((h) => h.id === id && h.userId === user.id) ?? null;
 
+// For the payment mock (EBS-20). A "paid" hold never reads as expired: only an active one does.
+export const findHold = find;
+
+// "active", "expired", "released" or "paid", as the client sees it now.
+export const holdStatus = (hold) => present(hold).status;
+
+export function markHoldPaid(hold) {
+    hold.status = "paid";
+    save();
+}
+
 // POST /holds { eventId, tierId, qty }
 export function createHold(body, user) {
     const event = mockEvents.find((e) => e.id === String(body?.eventId ?? ""));

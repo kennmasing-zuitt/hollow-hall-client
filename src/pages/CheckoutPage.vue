@@ -139,7 +139,6 @@
 
     function continueToPayment() {
         if (state.value !== "ready") return;
-        // TODO(EBS-20): the payment step. This is a placeholder page for now.
         router.push({
             name: "CheckoutPayment",
             params: { id: eventId.value },

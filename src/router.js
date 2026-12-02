@@ -15,7 +15,7 @@ import EventsPage from "./pages/EventsPage.vue";
 import HomePage from "./pages/HomePage.vue";
 import MyBookingsPage from "./pages/MyBookingsPage.vue";
 import NoAccessPage from "./pages/NoAccessPage.vue";
-import PlaceholderPage from "./pages/PlaceholderPage.vue";
+import PaymentPage from "./pages/PaymentPage.vue";
 import ProfilePage from "./pages/ProfilePage.vue";
 import SignInPage from "./pages/SignInPage.vue";
 import VipIndexPage from "./pages/VipIndexPage.vue";
@@ -139,15 +139,14 @@ export const routes = [
         meta: { title: "Checkout", requiresAuth: true },
     },
     {
-        // TODO(EBS-20): the payment step. Continue to payment lands here until it is built.
         path: "/events/:id/checkout/payment",
         name: "CheckoutPayment",
-        component: PlaceholderPage,
+        component: PaymentPage,
         meta: { title: "Payment", requiresAuth: true },
     },
     {
         // The page after payment. It reads the booking from the server by ref.
-        // TODO(EBS-20): the payment step redirects here with the new ref.
+        // The payment step redirects here with the new ref.
         path: "/bookings/:ref/confirmation",
         name: "BookingConfirmation",
         component: ConfirmationPage,
