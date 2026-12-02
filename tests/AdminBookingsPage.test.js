@@ -83,7 +83,7 @@ describe("Admin bookings list", () => {
         );
         expect(row.find("[data-test=row-status]").text()).toBe("Confirmed");
         expect(wrapper.find("[data-test=bookings-count]").text()).toBe(
-            "27 bookings · newest first",
+            "31 bookings · newest first",
         );
     });
 
@@ -141,10 +141,10 @@ describe("Admin bookings list", () => {
         await settle();
         expect(currentQuery(router)).toEqual({ date: "7d" });
         expect(rows(wrapper).length).toBeGreaterThan(0);
-        // Some of the 27 bookings are older than a week.
+        // Some of the 31 bookings are older than a week.
         const total = Number(wrapper.find("[data-test=bookings-count]").text().split(" ")[0]);
         expect(total).toBeGreaterThan(0);
-        expect(total).toBeLessThan(27);
+        expect(total).toBeLessThan(31);
     });
 
     it("offers every event that has bookings in the Event filter", async () => {

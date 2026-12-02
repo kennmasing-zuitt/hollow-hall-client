@@ -5,6 +5,7 @@ import AdminEventNewPage from "./pages/AdminEventNewPage.vue";
 import AdminBookingsPage from "./pages/AdminBookingsPage.vue";
 import AdminEnquiriesPage from "./pages/AdminEnquiriesPage.vue";
 import AdminEventsPage from "./pages/AdminEventsPage.vue";
+import AdminRefundsPage from "./pages/AdminRefundsPage.vue";
 import BookingDetailPage from "./pages/BookingDetailPage.vue";
 import CheckoutPage from "./pages/CheckoutPage.vue";
 import ConfirmationPage from "./pages/ConfirmationPage.vue";
@@ -128,6 +129,13 @@ export const routes = [
         name: "AdminEnquiryDetail",
         component: AdminEnquiriesPage,
         meta: adminMeta("Enquiry"),
+    },
+    // Refunds: filter by status and retry a failed one (EBS-23).
+    {
+        path: "/admin/refunds",
+        name: "AdminRefunds",
+        component: AdminRefundsPage,
+        meta: adminMeta("Refunds"),
     },
     { path: "/sign-in", name: "SignIn", component: SignInPage, meta: { title: "Sign in" } },
     { path: "/no-access", name: "NoAccess", component: NoAccessPage, meta: { title: "No access" } },

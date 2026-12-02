@@ -29,6 +29,7 @@ import {
 import { mockEvents } from "./events.js";
 import { createHold, getHold, releaseHold, resetHolds } from "./holds.js";
 import { createPayment, getPayment, getPaymentOptions, resetPayments } from "./payments.js";
+import { listAdminRefunds, retryAdminRefund } from "./refunds.js";
 import { validateEmail, validateName, validatePassword } from "../utils/authForm.js";
 import { paginate, searchEvents } from "../utils/eventSearch.js";
 import { fullNameOf, normalizeProfile, validateProfile } from "../utils/profile.js";
@@ -373,6 +374,22 @@ const routes = [
         auth: true,
         admin: true,
         handle: ({ params }) => getAdminBooking(decodeURIComponent(params[0])),
+    },
+    // Refunds for the organiser (EBS-23). Admin only. Done in mocks/refunds.js. A retry reads no body.
+    // TODO(EBS-23): paths and shapes are guesses until the backend exists.
+    {
+        method: "get",
+        path: /^\/admin\/refunds$/,
+        auth: true,
+        admin: true,
+        handle: ({ query }) => listAdminRefunds(query),
+    },
+    {
+        method: "post",
+        path: /^\/admin\/refunds\/([^/]+)\/retry$/,
+        auth: true,
+        admin: true,
+        handle: ({ params }) => retryAdminRefund(decodeURIComponent(params[0])),
     },
     // The Skybox enquiry inbox for the organiser (EBS-18). Admin only. Done in mocks/enquiries.js.
     // TODO(EBS-18): paths and shapes are guesses until the backend exists.
