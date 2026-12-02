@@ -69,7 +69,13 @@ describe("router guard", () => {
     });
 
     // /admin forwards to the events list, so the guard sees that address.
-    for (const path of ["/admin", "/admin/events", "/admin/events/a1/details"]) {
+    for (const path of [
+        "/admin",
+        "/admin/events",
+        "/admin/events/a1/details",
+        "/admin/bookings",
+        "/admin/bookings/HB-260418-0731",
+    ]) {
         const opened = path === "/admin" ? "/admin/events" : path;
 
         it(`a guest going to ${path} is sent to sign-in`, async () => {

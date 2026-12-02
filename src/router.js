@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import AccountPage from "./pages/AccountPage.vue";
 import AdminEventEditPage from "./pages/AdminEventEditPage.vue";
 import AdminEventNewPage from "./pages/AdminEventNewPage.vue";
+import AdminBookingsPage from "./pages/AdminBookingsPage.vue";
 import AdminEventsPage from "./pages/AdminEventsPage.vue";
 import BookingDetailPage from "./pages/BookingDetailPage.vue";
 import CheckoutPage from "./pages/CheckoutPage.vue";
@@ -98,6 +99,20 @@ export const routes = [
         name: "AdminEventEdit",
         component: AdminEventEditPage,
         meta: adminMeta("Edit event"),
+    },
+    // Bookings of every buyer (EBS-15). Both routes use one page: the list, and with a ref the
+    // details (a drawer on wide screens, full screen on narrow ones). The query is kept.
+    {
+        path: "/admin/bookings",
+        name: "AdminBookings",
+        component: AdminBookingsPage,
+        meta: adminMeta("Bookings"),
+    },
+    {
+        path: "/admin/bookings/:ref",
+        name: "AdminBookingDetail",
+        component: AdminBookingsPage,
+        meta: adminMeta("Booking"),
     },
     { path: "/sign-in", name: "SignIn", component: SignInPage, meta: { title: "Sign in" } },
     { path: "/no-access", name: "NoAccess", component: NoAccessPage, meta: { title: "No access" } },
