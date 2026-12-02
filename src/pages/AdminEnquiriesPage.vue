@@ -106,8 +106,6 @@
     const noMatchTitle = computed(
         () => `No ${enquiryStatusLabel(state.value.status).toLowerCase()} enquiries`,
     );
-    // The nav shows the New count once the inbox knows it.
-    const newCount = computed(() => (loaded.value ? result.value.counts.new : null));
 
     // ---- One enquiry -------------------------------------------------------------------
 
@@ -191,7 +189,7 @@
 </script>
 
 <template>
-    <AdminLayout :new-enquiries="newCount">
+    <AdminLayout>
         <!-- Narrow screens: the details replace the list. -->
         <div v-if="openRef && isNarrow" data-test="enquiry-screen">
             <RouterLink class="label enquiries-back" :to="listRoute">← Enquiries</RouterLink>

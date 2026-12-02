@@ -4,6 +4,7 @@
     import { RouterLink, useRoute, useRouter } from "vue-router";
     import AdminEventRow from "../components/admin/AdminEventRow.vue";
     import AdminLayout from "../components/admin/AdminLayout.vue";
+    import AdminListToggle from "../components/admin/AdminListToggle.vue";
     import AdminStatusFilter from "../components/admin/AdminStatusFilter.vue";
     import ListPagination from "../components/events/ListPagination.vue";
     import EmptyState from "../components/state/EmptyState.vue";
@@ -108,12 +109,12 @@
     );
     const footnote = computed(() => {
         const n = result.value.counts.all ?? 0;
-        return `${n} ${n === 1 ? "event" : "events"} · Gross includes fees · Refunds shown separately`;
+        return `${n} ${n === 1 ? "event" : "events"} · Gross includes fees · Refunds shown separately in reports`;
     });
 </script>
 
 <template>
-    <AdminLayout>
+    <AdminLayout :create="isEmpty ? 'none' : 'primary'">
         <LoadingState v-if="status === 'loading' && !loaded" label="Loading events" />
         <ErrorState
             v-else-if="status === 'error'"
@@ -134,15 +135,18 @@
         </EmptyState>
         <div v-else>
             <div class="label events-crumb">Organiser / Events</div>
-            <div class="events-head">
-                <h1 class="display page-title page-title--admin events-title">Events</h1>
-                <RouterLink class="btn btn-primary events-create" :to="{ name: 'AdminEventNew' }">
-                    + Create event
-                </RouterLink>
-            </div>
+            <h1 class="display page-title page-title--admin events-title">Events</h1>
+            <!-- On a phone the top bar has no room for Create event, so it sits under the title. -->
+            <RouterLink
+                class="btn btn-primary events-create-mobile"
+                :to="{ name: 'AdminEventNew' }"
+            >
+                + Create event
+            </RouterLink>
 
             <div class="events-tools">
                 <div class="events-search">
+                    <i class="bi bi-search events-search-icon" aria-hidden="true" />
                     <label class="visually-hidden" for="admin-search">Search events</label>
                     <input
                         id="admin-search"
@@ -158,16 +162,16 @@
                     :counts="result.counts"
                     @update:model-value="setStatus"
                 />
+                <AdminListToggle class="events-toggle" />
             </div>
 
             <div v-if="result.items.length" :class="{ 'is-busy': status === 'loading' }">
                 <div class="events-columns label" aria-hidden="true">
-                    <span />
-                    <span>Event</span>
+                    <span class="events-col-event">Event</span>
                     <span>Date</span>
                     <span>Status</span>
                     <span>Sold</span>
-                    <span>Gross</span>
+                    <span class="events-col-gross">Gross</span>
                     <span />
                 </div>
                 <ul class="events-list" aria-label="Events">
@@ -186,7 +190,7 @@
                     Clear search and filters
                 </button>
             </EmptyState>
-            <p class="mono events-note">{{ footnote }}</p>
+            <p class="label events-note" data-test="events-note">{{ footnote }}</p>
         </div>
     </AdminLayout>
 </template>
@@ -195,33 +199,57 @@
     .events-crumb {
         margin-bottom: 8px;
     }
-    .events-head {
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 24px;
+    .events-title {
         margin-bottom: 32px;
     }
-    .events-title {
+    .events-create-mobile {
+        display: none;
     }
     .events-tools {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        gap: 16px;
-        margin-bottom: 24px;
+        gap: 10px;
+        margin-bottom: 32px;
     }
     .events-search {
+        position: relative;
         flex: 0 1 320px;
         min-width: 220px;
+        margin-right: 0;
+    }
+    .events-search .form-control {
+        height: 46px;
+        padding-left: 36px;
+        font: 400 0.875rem/1.4 var(--ah-font-sans);
+        letter-spacing: 0;
+    }
+    .events-search-icon {
+        position: absolute;
+        top: 50%;
+        left: 16px;
+        color: var(--ah-ash);
+        font-size: 0.75rem;
+        transform: translateY(-50%);
+        pointer-events: none;
+    }
+    .events-toggle {
+        margin-left: auto;
     }
     .events-columns {
         display: grid;
-        grid-template-columns: 48px minmax(0, 2.4fr) 1.4fr 1fr 1.4fr 0.8fr 48px;
-        gap: 16px;
-        padding: 12px 0;
+        grid-template-columns: 72px minmax(0, 1fr) 244px 136px 140px 122px 88px;
+        align-items: center;
+        height: 40px;
+        padding: 0 16px;
+        border-top: 1px solid var(--ah-rule);
         border-bottom: 1px solid var(--ah-rule);
+    }
+    .events-col-event {
+        grid-column: 1 / 3;
+    }
+    .events-col-gross {
+        text-align: right;
     }
     .events-list {
         margin: 0;
@@ -232,17 +260,29 @@
     }
     .events-note {
         margin: 32px 0 0;
-        color: var(--ah-ash);
     }
     @media (max-width: 767.98px) {
-        .events-create {
-            width: 100%;
+        .events-title {
+            margin-bottom: 24px;
+        }
+        .events-create-mobile {
+            display: flex;
             justify-content: center;
+            width: 100%;
+            margin-bottom: 24px;
+        }
+        .events-tools {
+            margin-bottom: 8px;
         }
         .events-search {
             flex: 1 0 100%;
+            margin-bottom: 6px;
         }
-        .events-columns {
+        .events-toggle {
+            display: none;
+        }
+        .events-columns,
+        .events-note {
             display: none;
         }
     }

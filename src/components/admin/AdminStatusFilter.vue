@@ -31,14 +31,15 @@
 <style scoped>
     .status-filter {
         display: flex;
-        gap: 8px;
+        gap: 10px;
         overflow-x: auto;
         scrollbar-width: none;
     }
     .status-chip {
         flex: none;
-        height: 44px;
-        padding: 0 16px;
+        height: 36px;
+        padding: 0 14px;
+        letter-spacing: 0.3em;
         border: 1px solid var(--ah-rule);
         background: transparent;
         color: var(--ah-bone);
@@ -52,5 +53,10 @@
         border-color: var(--ah-bone);
         background: var(--ah-bone);
         color: var(--ah-ink);
+    }
+    @media (max-width: 767.98px) {
+        .status-chip {
+            height: 32px;
+        }
     }
 </style>

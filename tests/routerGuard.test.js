@@ -77,6 +77,8 @@ describe("router guard", () => {
         "/admin/bookings/HB-260418-0731",
         "/admin/enquiries",
         "/admin/enquiries/ENQ-261202-0079",
+        "/admin/reports",
+        "/admin/settings",
     ]) {
         const opened = path === "/admin" ? "/admin/events" : path;
 

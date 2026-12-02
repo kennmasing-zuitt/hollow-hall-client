@@ -83,11 +83,76 @@ describe("Admin events list", () => {
         expect(link.attributes("href")).toBe("/admin/events/a2/details");
     });
 
-    it("has one Create event link to the new event page", async () => {
+    it("has the Create event button in the top bar, red, and none in the page body", async () => {
         const { wrapper } = await open();
-        const links = wrapper.findAll("a").filter((a) => a.text() === "+ Create event");
-        expect(links).toHaveLength(1);
-        expect(links[0].attributes("href")).toBe("/admin/events/new");
+        const bar = wrapper.get("[data-test=admin-bar]");
+        const barLinks = bar.findAll("a").filter((a) => a.text() === "+ Create event");
+        expect(barLinks).toHaveLength(1);
+        expect(barLinks[0].attributes("href")).toBe("/admin/events/new");
+        expect(barLinks[0].classes()).toContain("btn-primary");
+        // The only other one is the phone-width bar under the title (hidden by CSS on desktop).
+        const body = wrapper.findAll("a").filter((a) => a.text() === "+ Create event");
+        expect(body.filter((a) => !bar.element.contains(a.element))).toHaveLength(1);
+        expect(body.find((a) => !bar.element.contains(a.element)).classes()).toContain(
+            "events-create-mobile",
+        );
+    });
+
+    it("lists on-sale events first, then drafts, with cancelled last", async () => {
+        const { wrapper } = await open();
+        const names = rows(wrapper).map((row) => row.get(".row-title").text());
+        expect(names).toEqual([
+            "SB19 · Wakas at Simula",
+            "BINI",
+            "Comedy Manila: Big Room",
+            "Hollow Sessions 05",
+            "Manila Music Fest",
+        ]);
+    });
+
+    it("shows the date on one line, the venue, and an EDIT → action", async () => {
+        const { wrapper } = await open();
+        const comedy = rowFor(wrapper, "Comedy Manila");
+        expect(comedy.get("[data-test=row-date]").text()).not.toContain("\n");
+        expect(comedy.text()).toContain("Hollow Hall · Main Hall");
+        const edit = comedy.findAll("a").find((a) => a.text().startsWith("Edit →"));
+        expect(edit.attributes("href")).toBe("/admin/events/a3/details");
+    });
+
+    it("puts the pick chip next to the name, not in the status cell", async () => {
+        const { wrapper } = await open();
+        const bini = rowFor(wrapper, "BINI");
+        const pick = bini.get("[data-test=row-pick]");
+        expect(bini.get("[data-test=row-main]").element.contains(pick.element)).toBe(true);
+        expect(bini.get("[data-test=row-status]").element.contains(pick.element)).toBe(false);
+        expect(bini.get("[data-test=row-status]").text()).toBe("On sale");
+        expect(pick.classes()).toContain("chip-pick");
+    });
+
+    it("shows landscape thumbnails, not squares", async () => {
+        const { wrapper } = await open();
+        const photo = rows(wrapper)[0].get("figure");
+        expect(photo.attributes("style")).toContain("aspect-ratio: 36 / 25");
+    });
+
+    it("has a search with a magnifier and a LIST / CALENDAR toggle", async () => {
+        const { wrapper } = await open();
+        expect(wrapper.find(".events-search .bi-search").exists()).toBe(true);
+        const toggle = wrapper.get("[data-test=list-toggle]");
+        const [list, calendar] = toggle.findAll("button");
+        expect(list.text()).toBe("List");
+        expect(list.attributes("aria-pressed")).toBe("true");
+        expect(calendar.text()).toContain("Calendar");
+        expect(calendar.attributes("aria-disabled")).toBe("true");
+    });
+
+    it("ends with the footer note (set in capitals by CSS, so the copy is mixed case)", async () => {
+        const { wrapper } = await open();
+        const note = wrapper.get("[data-test=events-note]");
+        expect(note.text()).toBe(
+            "5 events · Gross includes fees · Refunds shown separately in reports",
+        );
+        expect(note.classes()).toContain("label");
     });
 
     it("shows the filter chips with counts and filters by status", async () => {
@@ -153,8 +218,10 @@ describe("Admin events list", () => {
         const { wrapper } = await open();
         expect(wrapper.find("h1").text()).toBe("Create your first event");
         const buttons = wrapper.findAll("a").filter((a) => a.text() === "+ Create event");
+        // The empty state keeps its own button; the top bar has none (Figma).
         expect(buttons).toHaveLength(1);
         expect(buttons[0].attributes("href")).toBe("/admin/events/new");
+        expect(wrapper.get("[data-test=admin-bar]").text()).not.toContain("Create event");
     });
 
     it("shows an error state and retries", async () => {

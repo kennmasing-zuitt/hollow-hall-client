@@ -179,11 +179,11 @@ describe("Admin enquiries list", () => {
         expect(rows(wrapper)).toHaveLength(12);
     });
 
-    it("has an Enquiries link with the New count in the organiser navigation", async () => {
+    it("has no Enquiries item in the organiser navigation (Figma nav)", async () => {
         const { wrapper } = await open();
-        const link = wrapper.findAll("nav a").find((a) => a.text().startsWith("Enquiries"));
-        expect(link.attributes("href")).toBe("/admin/enquiries");
-        expect(link.find("[data-test=new-count]").text()).toContain(String(newCount(wrapper)));
+        const items = wrapper.findAll("nav[aria-label=Organiser] a").map((a) => a.text());
+        expect(items).toEqual(["Events", "Bookings", "Reports", "Settings"]);
+        expect(wrapper.find("[data-test=new-count]").exists()).toBe(false);
     });
 });
 
@@ -251,7 +251,6 @@ describe("Admin enquiry details on a wide screen", () => {
         // The row and the counts changed without a reload.
         expect(rowFor(wrapper, ref).find("[data-test=row-status]").text()).toBe("Replied");
         expect(newCount(wrapper)).toBe(before - 1);
-        expect(wrapper.find("[data-test=new-count]").text()).toContain(String(before - 1));
     });
 
     it("shows an error for an empty reply and sends nothing", async () => {
