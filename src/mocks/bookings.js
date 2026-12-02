@@ -13,6 +13,8 @@ import { mockUsers } from "./users.js";
 
 const STORAGE_KEY = "hh-mock-bookings";
 const PENDING_CONFIRM_MS = 6000;
+const REFUND_MS = 5000; // a pending refund settles on a read after this long
+const CANCEL_CUTOFF_MS = 24 * 3600000; // whole-booking cancel closes 24 h before the start
 
 let bookings = null; // loaded on first use
 
@@ -54,6 +56,12 @@ const SEEDS = [
     ["HB-251023-0377", "past-2", "vip", 1, "confirmed", "7377 1023", 0],
     ["HB-260418-0520", "4", "ga", 1, "cancelled", "7520 0418", 0],
     ["HB-260418-0999", "6", "ga", 1, "confirmed", "7999 0418", 1],
+    // Cancel and refund seeds for the first user (EBS-22). Event 2 starts in 3 days, so the
+    // first one can still be cancelled; event 1 (the first seeds above) starts today, so it cannot.
+    // The second and third are cancelled with a refund that failed and one still pending.
+    ["HB-260418-0610", "2", "ga", 2, "confirmed", "7610 0418", 0, 0.01],
+    ["HB-260418-0611", "4", "ga", 1, "cancelled", "7611 0418", 0, 0.02],
+    ["HB-260418-0612", "5", "ga", 1, "cancelled", "7612 0418", 0, 0.03],
     // Guest buyers for the organiser Bookings page (EBS-15). Booked from today to 45 days ago.
     [
         "HB-261202-1204",
@@ -217,6 +225,10 @@ const SEEDS = [
     ],
 ];
 
+// How a cancelled seed's refund reads. Any cancelled seed not listed here is refunded.
+// A pending seed starts its clock on the first read, like a pending booking does.
+const SEED_REFUNDS = { "HB-260418-0611": "failed", "HB-260418-0612": "pending" };
+
 function paymentRef() {
     const digits = String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
     return `${digits.slice(0, 4)} ${digits.slice(4)}`;
@@ -234,9 +246,13 @@ function build({
     confirmAt,
     createdAt,
     payRef = paymentRef(),
+    refundStatus = null, // seeds only: how a cancelled booking's refund reads
+    failRefund = false,
 }) {
     const user = mockUsers.find((u) => u.id === userId);
     const confirmed = status === "confirmed";
+    const cancelled = status === "cancelled";
+    const total = tier.price * qty;
     return {
         ref,
         userId,
@@ -255,7 +271,7 @@ function build({
             inclusions: inclusionsOf(tier),
         },
         qty,
-        total: tier.price * qty,
+        total,
         payment: {
             method: "GCash",
             ref: payRef,
@@ -265,6 +281,13 @@ function build({
         email: email ?? user?.email ?? "",
         createdAt,
         confirmAt,
+        // Cancel and refund (EBS-22). `refundAt` and `failRefund` are server-only.
+        cancelledAt: cancelled ? createdAt : null,
+        refund: cancelled
+            ? { status: refundStatus ?? "refunded", amount: total, updatedAt: createdAt }
+            : null,
+        refundAt: null,
+        failRefund,
     };
 }
 
@@ -282,6 +305,7 @@ function seed() {
             qty,
             status,
             payRef,
+            refundStatus: SEED_REFUNDS[ref],
             // A pending seed starts its clock on the first read (see present()).
             confirmAt: null,
             createdAt: new Date(
@@ -329,6 +353,24 @@ export function reloadBookingsFromStorage() {
     bookings = null;
 }
 
+// A pending refund settles on a read after REFUND_MS: refunded, or failed when the booking was
+// marked to fail. Only the refund changes: the booking stays "cancelled" either way.
+function settleRefund(booking, startClock) {
+    if (booking.refund?.status !== "pending") return;
+    if (booking.refundAt === null || booking.refundAt === undefined) {
+        if (!startClock) return;
+        booking.refundAt = Date.now() + REFUND_MS;
+        save();
+    } else if (Date.now() >= booking.refundAt) {
+        booking.refund = {
+            ...booking.refund,
+            status: booking.failRefund ? "failed" : "refunded",
+            updatedAt: new Date().toISOString(),
+        };
+        save();
+    }
+}
+
 // The booking as the client sees it: no owner and no server timer. A pending booking is
 // confirmed here once its time has passed: this is the mock "server verifies the payment".
 // `startClock: false` (the organiser list) never starts the timer of a pending booking: it
@@ -346,9 +388,17 @@ function present(booking, startClock = true) {
             save();
         }
     }
+    settleRefund(booking, startClock);
     const rest = { ...booking };
     delete rest.userId;
     delete rest.confirmAt;
+    delete rest.refundAt;
+    delete rest.failRefund;
+    // Worked out here, on every read, so the browser never has to guess (EBS-22).
+    const cancelUntilMs = Date.parse(booking.event.startsAt) - CANCEL_CUTOFF_MS;
+    rest.cancelUntil = new Date(cancelUntilMs).toISOString();
+    rest.cancellable = booking.status === "confirmed" && Date.now() < cancelUntilMs;
+    rest.serverNow = new Date().toISOString();
     // The QR payload is made from the reference only: no token, name, email or payment data.
     // Computed on every read, so bookings kept in sessionStorage get it too.
     // TODO(EBS-13): the field name and the format are guesses until the backend issues the code.
@@ -375,6 +425,44 @@ export function getBooking(ref, user) {
         : [404, { message: "Booking not found." }];
 }
 
+// POST /bookings/:ref/cancel: cancels the whole booking (any body is ignored) and starts the
+// refund of everything paid. 404 when it is not this user's, 409 when it cannot be cancelled.
+// TODO(EBS-22): path, field names and refund states are guesses until the backend exists.
+export function cancelBooking(ref, user) {
+    const booking = load().find((b) => b.ref === ref && b.userId === user.id);
+    if (!booking) return [404, { message: "Booking not found." }];
+    present(booking); // applies a confirmation that is already due
+    if (booking.status !== "confirmed") {
+        return [409, { code: "not_cancellable", message: "This booking cannot be cancelled." }];
+    }
+    const now = Date.now();
+    if (now >= Date.parse(booking.event.startsAt) - CANCEL_CUTOFF_MS) {
+        return [
+            409,
+            {
+                code: "cancel_closed",
+                message: "Cancel is not available. The event starts in 24 hours or less.",
+            },
+        ];
+    }
+    const at = new Date(now).toISOString();
+    booking.status = "cancelled";
+    booking.cancelledAt = at;
+    booking.refund = { status: "pending", amount: booking.total, updatedAt: at };
+    booking.refundAt = now + REFUND_MS;
+    save();
+    return [200, { booking: present(booking) }];
+}
+
+// Not an endpoint. Test hook: the refund of this booking will fail when it settles.
+export function failNextRefund(ref) {
+    const booking = load().find((b) => b.ref === ref);
+    if (booking) {
+        booking.failRefund = true;
+        save();
+    }
+}
+
 // Not an endpoint. Makes a booking from a hold: the mock payment server (mocks/payments.js)
 // calls it when a payment succeeds, and tests use it to seed bookings. `confirmInMs` is how
 // long a pending booking waits before it reads as confirmed.
@@ -383,6 +471,7 @@ export function createBooking({
     userId,
     status = "pending",
     confirmInMs = PENDING_CONFIRM_MS,
+    failRefund = false,
 }) {
     const event = mockEvents.find((e) => e.id === hold.event.id);
     const tier = event.tiers.find((t) => t.id === hold.tier.id);
@@ -397,6 +486,7 @@ export function createBooking({
         status,
         confirmAt: status === "pending" ? now + confirmInMs : null,
         createdAt: new Date(now).toISOString(),
+        failRefund,
     });
     load().push(booking);
     save();
