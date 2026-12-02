@@ -77,8 +77,8 @@ describe("CheckoutPage review", () => {
     it("shows the event, one tier, the quantity, what is included and the total", async () => {
         const { wrapper } = await open("/events/1/checkout?tier=ga&qty=2");
         expect(wrapper.get("h1").text()).toBe("Review your tickets");
-        expect(wrapper.text()).toContain("SB19");
-        expect(wrapper.text()).toContain("Hollow Hall Main Stage");
+        expect(wrapper.text()).toContain("WAKAS AT SIMULA");
+        expect(wrapper.text()).toContain("SMDC Festival Grounds");
         expect(wrapper.text()).toContain("PHT");
         const tier = wrapper.get("[data-test=checkout-tier]").text();
         expect(tier).toContain("General admission");

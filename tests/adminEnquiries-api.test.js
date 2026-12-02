@@ -62,7 +62,7 @@ describe("GET /admin/enquiries", () => {
             partySize: 6,
             status: "new",
             tierName: "Skybox",
-            event: { id: "1", title: "SB19" },
+            event: { id: "1", title: "WAKAS AT SIMULA" },
         });
         expect(item.event.startsAt).toBeTruthy();
         expect(item.createdAt).toBeTruthy();

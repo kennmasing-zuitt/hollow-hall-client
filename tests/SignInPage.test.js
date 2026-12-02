@@ -81,7 +81,7 @@ describe("SignInPage", () => {
         expect(summary).toContain("2 × VIP");
         expect(summary).toContain("₱13,000"); // 2 × ₱6,500
         expect(summary).toContain("All-in price. Fees included.");
-        expect(summary).toContain("SB19");
+        expect(summary).toContain("WAKAS AT SIMULA");
         expect(wrapper.findAll(".btn-primary")).toHaveLength(1);
         expect(wrapper.find(".signin-photo").exists()).toBe(false);
     });

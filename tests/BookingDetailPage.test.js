@@ -59,13 +59,13 @@ describe("BookingDetailPage: confirmed booking", () => {
         const text = wrapper.text();
         expect(text).toContain(GA);
         expect(text).toContain("Booking confirmed");
-        expect(wrapper.get("h1").text()).toContain("SB19");
-        expect(text).toContain("SB19");
+        expect(wrapper.get("h1").text()).toContain("WAKAS AT SIMULA");
+        expect(text).toContain("WAKAS AT SIMULA");
         expect(text).toContain("1 × General admission");
         expect(text).toContain("₱2,500");
         expect(text).toContain("GCash");
-        expect(text).toContain("Hollow Hall Main Stage");
-        expect(text).toContain("Gates 18:30 PHT");
+        expect(text).toContain("SMDC Festival Grounds");
+        expect(text).toContain("Gates 15:00 PHT");
         expect(text).toContain("Show at the gate · " + GA);
     });
 
