@@ -5,7 +5,7 @@
 // TODO(EBS-3): endpoint paths, the CSRF header name and response shapes are
 // guesses until the backend exists. Update here and in api.js together.
 import { AxiosError } from "axios";
-import { getBooking, resetBookings } from "./bookings.js";
+import { getBooking, listBookings, resetBookings } from "./bookings.js";
 import { mockEvents } from "./events.js";
 import { createHold, getHold, releaseHold, resetHolds } from "./holds.js";
 import { validateEmail, validateName, validatePassword } from "../utils/authForm.js";
@@ -216,8 +216,14 @@ const routes = [
         auth: true,
         handle: ({ params }) => getBooking(decodeURIComponent(params[0]), currentUser()),
     },
-    // Stand-in for "my bookings": any call that needs a session.
-    { method: "get", path: /^\/bookings$/, auth: true, handle: () => [200, []] },
+    // The signed-in user's bookings, for My bookings (EBS-12). Only their own are returned.
+    // TODO(EBS-12): path and shape are guesses until the backend exists.
+    {
+        method: "get",
+        path: /^\/bookings$/,
+        auth: true,
+        handle: () => listBookings(currentUser()),
+    },
     // Upcoming events, earliest first. Paged /events (12 per page) is the Events list ticket.
     { method: "get", path: /^\/events$/, handle: () => [200, upcomingEvents().map(withPhoto)] },
     // Search, filters and paging for the Events list (12 per page). Must stay before /events/:id.
