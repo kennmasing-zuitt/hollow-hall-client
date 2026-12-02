@@ -147,3 +147,46 @@ describe("GET /bookings", () => {
         expect(refs(await list())).toEqual(["HB-260418-0999"]);
     });
 });
+
+describe("booking QR code payload", () => {
+    const list = () => api.get("/bookings", { validateStatus: () => true });
+    const REFS = [
+        "HB-260418-0731",
+        "HB-260418-0802",
+        "HB-260418-0915",
+        "HB-260418-0644",
+        "HB-260418-0520",
+        "HB-251120-0210",
+    ];
+
+    it("is HHB1:<ref> and nothing else, for every seeded booking", async () => {
+        await signIn();
+        for (const ref of REFS) {
+            const { data } = await get(ref);
+            expect(data.booking.qrCode).toBe(`HHB1:${ref}`);
+        }
+    });
+
+    it("is also on the list and on a booking read back from storage", async () => {
+        await signIn();
+        const { data } = await list();
+        for (const booking of data.bookings) expect(booking.qrCode).toBe(`HHB1:${booking.ref}`);
+
+        const booking = createBooking({ hold, userId: mockUsers[0].id, status: "confirmed" });
+        reloadBookingsFromStorage();
+        expect((await get(booking.ref)).data.booking.qrCode).toBe(`HHB1:${booking.ref}`);
+    });
+
+    it("holds no name, email, user id or payment reference", async () => {
+        await signIn();
+        const { booking } = (await get("HB-260418-0731")).data;
+        for (const secret of [
+            mockUsers[0].name,
+            mockUsers[0].email,
+            mockUsers[0].id,
+            booking.payment.ref,
+        ]) {
+            expect(booking.qrCode).not.toContain(secret);
+        }
+    });
+});

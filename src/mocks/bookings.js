@@ -172,6 +172,10 @@ function present(booking) {
     const rest = { ...booking };
     delete rest.userId;
     delete rest.confirmAt;
+    // The QR payload is made from the reference only: no token, name, email or payment data.
+    // Computed on every read, so bookings kept in sessionStorage get it too.
+    // TODO(EBS-13): the field name and the format are guesses until the backend issues the code.
+    rest.qrCode = `HHB1:${booking.ref}`;
     return rest;
 }
 
