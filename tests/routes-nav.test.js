@@ -43,11 +43,11 @@ describe("account placeholder routes", () => {
 });
 
 describe("footer", () => {
-    it("is left out of the VIP tickets page and checkout step 01 only", async () => {
+    it("is left out of the VIP tickets page and the first two checkout steps only", async () => {
         const { pinia, router } = await createTestApp();
         expect(router.resolve("/events/1/vip/tickets").meta.noFooter).toBe(true);
         expect(router.resolve("/events/1/checkout").meta.noFooter).toBe(true);
-        expect(router.resolve("/events/1/checkout/payment").meta.noFooter).toBeUndefined();
+        expect(router.resolve("/events/1/checkout/payment").meta.noFooter).toBe(true);
         expect(router.resolve("/events").meta.noFooter).toBeUndefined();
         router.push("/events/1/vip/tickets");
         await router.isReady();
@@ -57,6 +57,9 @@ describe("footer", () => {
         await router.push("/events");
         await flushPromises();
         expect(wrapper.find("footer").exists()).toBe(true);
+        await router.push("/events/1/checkout/payment");
+        await flushPromises();
+        expect(wrapper.find("footer").exists()).toBe(false);
         wrapper.unmount();
     });
 });

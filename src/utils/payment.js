@@ -13,9 +13,12 @@ export const METHOD_LABELS = {
 // Short names for buttons and the failure banner.
 const SHORT_LABELS = { gcash: "GCash", maya: "Maya", card: "card" };
 
+// The row names on a phone (Figma 43-1036): the card row is just "Card".
+export const METHOD_SHORT_NAMES = { gcash: "GCash", maya: "Maya", card: "Card" };
+
 export const METHOD_HINTS = {
-    gcash: { long: "Opens the GCash app", short: "GCash app" },
-    maya: { long: "Opens the Maya app", short: "Maya app" },
+    gcash: { long: "Opens the GCash app", short: "App" },
+    maya: { long: "Opens the Maya app", short: "App" },
     card: { long: "Visa · Mastercard · JCB", short: "Visa · MC · JCB" },
 };
 

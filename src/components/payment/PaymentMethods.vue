@@ -1,7 +1,7 @@
 <script setup>
     import { computed } from "vue";
     import { useMediaQuery } from "../../utils/useMediaQuery.js";
-    import { METHOD_HINTS, METHOD_LABELS } from "../../utils/payment.js";
+    import { METHOD_HINTS, METHOD_LABELS, METHOD_SHORT_NAMES } from "../../utils/payment.js";
 
     // The ways to pay, as one radio group. The server says which are available.
     const props = defineProps({
@@ -16,6 +16,7 @@
         const hint = METHOD_HINTS[method];
         return hint ? (narrow.value ? hint.short : hint.long) : "";
     };
+    const nameOf = (method) => (narrow.value ? METHOD_SHORT_NAMES[method] : METHOD_LABELS[method]);
     const options = computed(() =>
         props.methods.map((method) => ({ method, id: `pay-${method}` })),
     );
@@ -39,7 +40,7 @@
                 @change="emit('update:modelValue', option.method)"
             />
             <span class="pay-dot" aria-hidden="true"></span>
-            <span class="pay-name">{{ METHOD_LABELS[option.method] }}</span>
+            <span class="pay-name">{{ nameOf(option.method) }}</span>
             <span class="pay-hint mono">{{ hintOf(option.method) }}</span>
         </label>
     </fieldset>
@@ -55,7 +56,7 @@
     .pay-legend {
         float: none;
         width: auto;
-        margin-bottom: 24px;
+        margin-bottom: 32px;
         padding: 0;
     }
     .pay-method {
@@ -63,15 +64,18 @@
         display: flex;
         align-items: center;
         gap: 16px;
-        min-height: 68px;
-        margin-bottom: 12px;
-        padding: 0 24px;
+        height: 68px;
+        padding: 0 20px;
         border: 1px solid var(--ah-rule);
-        background: var(--ah-stage);
+        background: var(--ah-ink);
         cursor: pointer;
+    }
+    .pay-method + .pay-method {
+        margin-top: 12px;
     }
     .pay-method.is-selected {
         border-color: var(--ah-primary);
+        background: var(--ah-stage);
     }
     .pay-radio {
         position: absolute;

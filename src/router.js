@@ -198,7 +198,7 @@ export const routes = [
         path: "/events/:id/checkout/payment",
         name: "CheckoutPayment",
         component: PaymentPage,
-        meta: { title: "Payment", requiresAuth: true },
+        meta: { title: "Payment", requiresAuth: true, noFooter: true },
     },
     {
         // The page after payment. It reads the booking from the server by ref.

@@ -1,28 +1,27 @@
 <script setup>
     import ReviewSummary from "../checkout/ReviewSummary.vue";
-    import TestModeNote from "./TestModeNote.vue";
 
-    // The order summary with the pay button. The lines and the total come from the server.
-    // On a phone the button is a full-width bar pinned to the bottom of the screen.
+    // The order summary with the pay button (Figma 46-1280, 43-1036). The lines and the
+    // total come from the server. The button stays inside the panel on every screen size.
     defineProps({
         lines: { type: Array, required: true },
         total: { type: Number, required: true },
         providerLabel: { type: String, default: "" },
-        testMode: { type: Boolean, default: true },
     });
 </script>
 
 <template>
-    <div class="pay-summary">
+    <div class="pay-summary" data-test="summary-panel">
         <ReviewSummary :lines="lines" :total="total" />
         <div class="pay-action"><slot /></div>
-        <p class="label pay-secure">Secure checkout · {{ providerLabel }}</p>
-        <TestModeNote v-if="testMode" class="pay-test" />
+        <p class="mono pay-secure" data-test="pay-secure">Secure checkout · {{ providerLabel }}</p>
     </div>
 </template>
 
 <style scoped>
+    /* Same measures as CheckoutSummary (step 01): 440px wide, 32px padding, button 374 x 56. */
     .pay-summary {
+        box-sizing: border-box;
         padding: 32px;
         border: 1px solid var(--ah-rule);
         background: var(--ah-stage);
@@ -32,33 +31,35 @@
         border: 0;
         background: none;
     }
+    .pay-summary :deep(.ts-lines) {
+        gap: 14px;
+        margin-top: 17px;
+        padding-bottom: 17px;
+    }
+    .pay-summary :deep(.ts-total) {
+        margin-top: 15px;
+    }
     .pay-action {
-        margin-top: 24px;
+        margin-top: 17px;
     }
     .pay-action :deep(.btn) {
         justify-content: center;
         width: 100%;
+        height: 56px;
     }
     .pay-secure {
-        margin: 24px 0 0;
-    }
-    .pay-test {
-        margin-top: 12px;
+        margin: 17px 0 0;
+        color: var(--ah-ash);
+        text-transform: uppercase;
     }
     @media (max-width: 767.98px) {
         .pay-summary {
             padding: 24px;
         }
-        .pay-action {
-            position: fixed;
-            right: 0;
-            bottom: 0;
-            left: 0;
-            z-index: 1030;
-            margin: 0;
-            padding: 12px 24px;
-            border-top: 1px solid var(--ah-rule);
-            background: var(--ah-ink);
+        /* The 292px button keeps "PAY ₱2,500 WITH GCASH" on one line (Figma 43-1036). */
+        .pay-action :deep(.btn) {
+            padding-inline: 12px;
+            letter-spacing: 0.18em;
         }
     }
 </style>

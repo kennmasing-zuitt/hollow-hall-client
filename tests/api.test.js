@@ -119,7 +119,7 @@ describe("mock register and lookup", () => {
         );
 
     it("POST /auth/lookup says whether an account exists", async () => {
-        const known = await api.post("/auth/lookup", { email: " Kenneth.Masing@example.com " });
+        const known = await api.post("/auth/lookup", { email: " Kenneth@Example.com " });
         expect(known.data).toEqual({ exists: true });
         const unknown = await api.post("/auth/lookup", { email: fresh.email });
         expect(unknown.data).toEqual({ exists: false });
