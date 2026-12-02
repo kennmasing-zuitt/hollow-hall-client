@@ -203,6 +203,13 @@
         }
     }
     @media (min-width: 992px) {
+        /* Fluid until the exact Figma geometry (680 + 96 + 440 + 2 x 64 margin) fits. */
+        .enquiry-grid {
+            grid-template-columns: minmax(0, 1fr) minmax(300px, 440px);
+            column-gap: 48px;
+        }
+    }
+    @media (min-width: 1344px) {
         .enquiry-grid {
             grid-template-columns: 680px 440px;
             column-gap: 96px;

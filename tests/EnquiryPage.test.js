@@ -58,7 +58,7 @@ describe("EnquiryPage form", () => {
         const { wrapper } = await open();
         expect(wrapper.get("h1").text()).toBe("Enquire about a Skybox");
         expect(wrapper.get("[data-test=enquiry-user]").text()).toContain(mockUsers[0].email);
-        expect(wrapper.get("[role=group][aria-label='Party size']").exists()).toBe(true);
+        expect(wrapper.get("[role=group][aria-label='Group size']").exists()).toBe(true);
         expect(wrapper.get("output").text()).toBe("6");
         expect(wrapper.text()).toContain("Up to 8 per box");
         expect(wrapper.text()).toContain("Group size");

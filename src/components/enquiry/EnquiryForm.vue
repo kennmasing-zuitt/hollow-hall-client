@@ -81,6 +81,7 @@
                     name="mobile"
                     autocomplete="tel"
                     placeholder="+63 917 555 0142"
+                    aria-required="true"
                     :readonly="busy"
                     :aria-invalid="invalid ? 'true' : undefined"
                     :aria-describedby="describedby"
@@ -99,7 +100,7 @@
                 :max="maxParty"
                 :ceiling="maxParty"
                 size="vip"
-                label="Party size"
+                label="Group size"
                 noun="guests"
                 :disabled="busy"
             />
