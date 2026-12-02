@@ -13,7 +13,7 @@
 // exists. Admin events link to public mock events through `publicId`; new drafts have none, so
 // they cannot reach the public listing until the two stores merge (the EBS-14 gap above).
 import { matchesQuery, paginate } from "../utils/eventSearch.js";
-import { isReady, readyCheck, VISIBILITY_OPTIONS } from "../utils/adminEvents.js";
+import { GOOD_TO_KNOW, isReady, readyCheck, VISIBILITY_OPTIONS } from "../utils/adminEvents.js";
 import { daysFromNow } from "./events.js";
 import { getPhoto } from "./photos.js";
 
@@ -33,7 +33,61 @@ const tier = (id, name, type, price, quantity, sold, showDay, benefits = []) => 
     benefits,
     // TODO(EBS-21): the waitlist has no buyer side yet; this only saves the admin's choice.
     waitlist: false,
+    // TODO(EBS-45): `ageRule`, `releaseLabel`, `boxes` and `enquiries` are guesses until the backend
+    // exists. `benefits` is shown as PERKS in the editor.
+    ageRule: "",
+    releaseLabel: "",
+    boxes: null,
+    enquiries: 0,
 });
+
+// The a1 tiers as the Figma editor frame shows them (sales dates are relative to today).
+const figmaTiers = () => [
+    {
+        ...tier("ga", "General admission", "ga", 2500, 20000, 14212, 19, [
+            "Festival grounds",
+            "All stages",
+            "Food village",
+        ]),
+        salesStartAt: daysFromNow(-10, "10:00"),
+        salesEndAt: daysFromNow(19, "23:59"),
+    },
+    {
+        ...tier("vip", "VIP standing", "vip", 12500, 1500, 1462, 19, [
+            "Front pit",
+            "Gate 1 lane",
+            "VIP bar",
+            "Soundcheck",
+            "Merch pack",
+        ]),
+        salesStartAt: daysFromNow(-10, "10:00"),
+        salesEndAt: daysFromNow(19, "23:59"),
+        ageRule: "7 and up · Under 12 with adult",
+        releaseLabel: "Tier 1",
+        // The editor frame shows the waitlist switch on for this tier.
+        waitlist: true,
+    },
+    {
+        ...tier("gold", "Gold", "vip", 7800, 3494, 3494, 19, ["Reserved seating", "Express entry"]),
+        salesStartAt: daysFromNow(-40, "10:00"),
+        salesEndAt: daysFromNow(-11, "23:59"),
+    },
+    {
+        ...tier("skybox", "Skybox", "enquire", null, null, 0, 19, [
+            "Private box",
+            "Table service",
+            "Own lounge",
+            "Host",
+            "Parking pass",
+        ]),
+        salesStartAt: null,
+        salesEndAt: null,
+        boxes: 6,
+        // 4 boxes are booked and 3 enquiries wait for a reply (mock numbers).
+        booked: 4,
+        enquiries: 3,
+    },
+];
 
 // Five events like the Figma list: three on sale, one draft, one cancelled.
 function seed() {
@@ -50,21 +104,28 @@ function seed() {
             id: "a1",
             publicId: "1",
             title: "SB19 · Wakas at Simula",
-            acts: ["SB19"],
+            headliner: "SB19",
+            presentedBy: "Live Nation PH × 1Z Entertainment",
+            description: "SB19 close the Simula at Wakas era where it began…",
+            acts: ["Pablo", "Josh", "Stell", "Ken", "Justin"],
             startsAt: daysFromNow(20, "18:00"),
-            gatesAt: daysFromNow(20, "16:00"),
-            venue: "SMDC Festival Grounds",
+            gatesAt: daysFromNow(20, "15:00"),
+            venue: "SMDC Festival Grounds, Aseana City, Parañaque",
             ageLimit: "7 and up",
+            weather: "Open-air",
+            goodToKnow: { idRequired: false, filmed: true, parking: true, pwd: true },
             photoId: "sb19-crimzone",
+            photoCredit: "Aprienne JC · CC BY 2.0",
+            goLive: "now",
+            salesStartAt: daysFromNow(-10, "10:00"),
             status: "on_sale",
             bookingCount: 9800,
-            tiers: [
-                tier("ga", "General admission", "ga", 2500, 20000, 17000, 20),
-                tier("vip", "VIP standing", "vip", 7000, 5000, 1420, 20, [
-                    "Own VIP entrance",
-                    "VIP bar and restrooms",
-                ]),
-            ],
+            // TODO(EBS-45): the Figma tier numbers do not add up to the Events list (18,420 / 25,000),
+            // so the mock carries the list totals itself and present() prefers them.
+            totals: { capacity: 25000, sold: 18420, gross: 17000 * 2500 + 1420 * 7000 },
+            // The editor frame shows "Autosaved 14:32 PHT".
+            updatedAt: daysFromNow(0, "14:32"),
+            tiers: figmaTiers(),
         }),
         base({
             id: "a2",
@@ -180,9 +241,9 @@ function present(event) {
         status: statusOf(event),
         // Only a published event that is not past keeps the highlight.
         pick: Boolean(event.pick) && statusOf(event) === "on_sale",
-        capacity: sum(event.tiers, (t) => t.quantity ?? 0),
-        sold: sum(event.tiers, (t) => t.sold),
-        gross: sum(event.tiers, (t) => (t.price ?? 0) * t.sold),
+        capacity: event.totals?.capacity ?? sum(event.tiers, (t) => t.quantity ?? 0),
+        sold: event.totals?.sold ?? sum(event.tiers, (t) => t.sold),
+        gross: event.totals?.gross ?? sum(event.tiers, (t) => (t.price ?? 0) * t.sold),
         refunded: event.status === "cancelled",
         photo: event.photoId ? getPhoto(event.photoId) : null,
     };
@@ -252,12 +313,20 @@ export function createAdminEvent() {
     const event = {
         id: `a${next}`,
         title: "",
+        headliner: "",
+        presentedBy: "",
+        description: "",
         acts: [],
         startsAt: "",
         gatesAt: "",
         venue: "",
         ageLimit: "",
+        weather: "",
+        goodToKnow: { idRequired: false, filmed: true, parking: true, pwd: true },
         photoId: "",
+        photoCredit: "",
+        goLive: "now",
+        salesStartAt: null,
         status: "draft",
         publicId: null,
         pick: false,
@@ -276,13 +345,16 @@ export function createAdminEvent() {
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 const finite = (value) => (Number.isFinite(value) ? value : null);
 
+const cleanGoodToKnow = (input) =>
+    Object.fromEntries(GOOD_TO_KNOW.map(({ key }) => [key, input[key] === true]));
+
 function cleanTier(input, before) {
     return {
         id: text(input.id) || `tier_${Math.random().toString(36).slice(2, 10)}`,
         name: text(input.name),
-        type: input.type === "vip" ? "vip" : "ga",
-        price: finite(input.price),
-        quantity: finite(input.quantity),
+        type: ["vip", "enquire"].includes(input.type) ? input.type : "ga",
+        price: input.type === "enquire" ? null : finite(input.price),
+        quantity: input.type === "enquire" ? null : finite(input.quantity),
         // Tickets sold are the server's number: the client cannot change them.
         sold: before?.sold ?? 0,
         salesStartAt: input.salesStartAt || null,
@@ -290,6 +362,12 @@ function cleanTier(input, before) {
         benefits: Array.isArray(input.benefits) ? input.benefits.map(text).filter(Boolean) : [],
         // TODO(EBS-21): the waitlist has no buyer side yet; this only saves the admin's choice.
         waitlist: input.waitlist === true,
+        ageRule: text(input.ageRule),
+        releaseLabel: text(input.releaseLabel),
+        boxes: finite(input.boxes),
+        // Bookings and enquiries are the server's numbers, like `sold`.
+        booked: before?.booked ?? 0,
+        enquiries: before?.enquiries ?? 0,
     };
 }
 
@@ -352,7 +430,17 @@ export function updateAdminEvent(id, body) {
         ...("gatesAt" in input ? { gatesAt: input.gatesAt || "" } : {}),
         ...("venue" in input ? { venue: text(input.venue) } : {}),
         ...("ageLimit" in input ? { ageLimit: text(input.ageLimit) } : {}),
+        ...("headliner" in input ? { headliner: text(input.headliner) } : {}),
+        ...("presentedBy" in input ? { presentedBy: text(input.presentedBy) } : {}),
+        ...("description" in input ? { description: text(input.description) } : {}),
+        ...("weather" in input ? { weather: text(input.weather) } : {}),
+        ...(input.goodToKnow && typeof input.goodToKnow === "object"
+            ? { goodToKnow: cleanGoodToKnow(input.goodToKnow) }
+            : {}),
         ...("photoId" in input ? { photoId: text(input.photoId) } : {}),
+        ...("photoCredit" in input ? { photoCredit: text(input.photoCredit) } : {}),
+        ...("goLive" in input ? { goLive: input.goLive || "now" } : {}),
+        ...("salesStartAt" in input ? { salesStartAt: input.salesStartAt || null } : {}),
         visibility,
         tiers,
         updatedAt: new Date().toISOString(),

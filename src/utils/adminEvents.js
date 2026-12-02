@@ -3,10 +3,11 @@
 // All times are Manila time (PHT, UTC+8, no daylight saving) and stored as +08:00 ISO strings.
 import { formatPrice } from "./format.js";
 
+// `short` is the word on the small-screen tick strip.
 export const STEPS = [
-    { key: "details", number: "01", label: "Details" },
-    { key: "tickets", number: "02", label: "Tickets and VIP tiers" },
-    { key: "publish", number: "03", label: "Publish" },
+    { key: "details", number: "01", label: "Details", short: "Details" },
+    { key: "tickets", number: "02", label: "Tickets and VIP tiers", short: "Tickets" },
+    { key: "publish", number: "03", label: "Publish", short: "Publish" },
 ];
 
 export const STATUS_FILTERS = [
@@ -32,9 +33,39 @@ export const AGE_LIMITS = [
     "18 and up",
     "21 and up",
 ];
+export const WEATHER_OPTIONS = ["Open-air", "Covered", "Indoor"];
+
 export const TIER_TYPES = [
     { value: "ga", label: "General admission" },
     { value: "vip", label: "VIP" },
+    { value: "enquire", label: "Skybox (on request)" },
+];
+
+// The four "Good to know" switches and where they start (Figma: ID off, the rest on).
+export const GOOD_TO_KNOW = [
+    { key: "idRequired", label: "Valid ID required at entry" },
+    { key: "filmed", label: "Event is filmed or photographed" },
+    { key: "parking", label: "Parking on site" },
+    { key: "pwd", label: "PWD lane" },
+];
+export const GOOD_TO_KNOW_DEFAULTS = { idRequired: false, filmed: true, parking: true, pwd: true };
+
+// Copy for the editor steps, in one place so the components and the tests agree.
+export const EDITOR_COPY = {
+    lineupHelp: "Shown as text on the event page, never as an image.",
+    tiersIntro:
+        "Perks you add here fill the Compare table on the VIP page. Prices are all-in (fees included).",
+    bundlesNote:
+        "Bundles (Buddy Pack, Supporter, VIP Pair) are set up in the next version of this screen.",
+    uploadReplace: "Your upload · Replace",
+    uploadEmpty: "Upload a photo",
+    looksIntro: "The site makes three looks from your one photo.",
+    creditLabel: "Photo credit (shown on the poster)",
+};
+export const COVER_LOOKS = [
+    { place: "poster", caption: "Poster · Red" },
+    { place: "card", caption: "Cards · Mono" },
+    { place: "pick", caption: "Pick · Muted" },
 ];
 
 // Pick of the week (EBS-19): only a published event that is not past can have the highlight.
@@ -44,24 +75,32 @@ export const canBePicked = (status) => status === "on_sale";
 export const PICK_COPY = {
     label: "Pick of the week",
     switchLabel: "Highlight this event",
-    help: "Shows in faded colour as Pick of the week on Home and first in listings. One event at a time. Chosen by the team, not paid.",
+    // The sentence in the Figma frame; `replaces` adds "this replaces BINI" when another event has it.
+    help: (replaces = "") =>
+        `Shows in muted colour as "Pick of the week" on Home and first in listings. One event at a time${
+            replaces ? `; this replaces ${replaces}` : ""
+        }. Picked by the team, not paid.`,
+    // The shorter line under 768px.
+    helpShort: (replaces = "") =>
+        `Faded colour on Home and first in listings. One at a time${
+            replaces ? `; replaces ${replaces}` : ""
+        }. Team pick, not paid.`,
     isPick: "This event is the Pick of the week.",
     draft: "Publish the event first.",
     closed: "Past and cancelled events cannot have the highlight.",
     unknownReplace: "When you save, the current pick loses the highlight.",
-    preview: "Preview · faded colour",
+    preview: "Preview · muted colour",
     replace: (title) => `When you save, ${title || "the current pick"} loses the highlight.`,
 };
 
 // Who can find the event (EBS-21). Unlisted: not in listings, search or Home; the link works.
 export const VISIBILITY_OPTIONS = [
-    { value: "public", label: "Public" },
-    { value: "unlisted", label: "Unlisted (link only)" },
+    { value: "public", label: "Public", short: "Public" },
+    { value: "unlisted", label: "Unlisted (link only)", short: "Unlisted" },
 ];
 
 export const VISIBILITY_COPY = {
     label: "Visibility",
-    help: "Unlisted events do not show in listings, search or Home. Anyone with the link can book.",
     linkLabel: "Link",
     noPick: "Unlisted events cannot be the Pick of the week.",
     unlisted: "Unlisted",
@@ -121,6 +160,91 @@ export function fromDateTimeInput(value) {
     return value ? `${value}:00+08:00` : null;
 }
 
+// ---- Date and time as text (the editor shows them as plain mono text, no native pickers) ----
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const pad2 = (value) => String(value).padStart(2, "0");
+
+// The calendar date if it exists ("2026-02-31" does not), else "".
+function realDate(year, month, day) {
+    const date = new Date(Date.UTC(year, month - 1, day));
+    const ok =
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day;
+    return ok ? date : null;
+}
+
+// "2026-04-18" -> "Sat, Apr 18, 2026"; "" when it is not a date.
+export function formatDateText(date) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? "");
+    const found = match && realDate(Number(match[1]), Number(match[2]), Number(match[3]));
+    if (!found) return "";
+    return `${WEEKDAYS[found.getUTCDay()]}, ${MONTHS[found.getUTCMonth()]} ${found.getUTCDate()}, ${found.getUTCFullYear()}`;
+}
+
+const monthNumber = (word) =>
+    MONTHS.findIndex((m) => m.toLowerCase() === word.slice(0, 3).toLowerCase()) + 1;
+
+// "Sat, Apr 18, 2026" (weekday optional) or "2026-04-18" -> "2026-04-18"; "" when it is not a date.
+export function parseDateText(text) {
+    const value = String(text ?? "").trim();
+    const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (iso) {
+        return realDate(Number(iso[1]), Number(iso[2]), Number(iso[3])) ? value : "";
+    }
+    const match = /^(?:[A-Za-z]{3,9},?\s+)?([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/.exec(value);
+    const month = match ? monthNumber(match[1]) : 0;
+    if (!match || !month) return "";
+    const year = Number(match[3]);
+    const day = Number(match[2]);
+    return realDate(year, month, day) ? `${year}-${pad2(month)}-${pad2(day)}` : "";
+}
+
+// "9:00" or "09:00" -> "09:00" (24-hour); "" when it is not a time.
+export function normalizeTime(text) {
+    const match = /^(\d{1,2}):(\d{2})$/.exec(String(text ?? "").trim());
+    if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return "";
+    return `${pad2(match[1])}:${match[2]}`;
+}
+
+// An error text for a time that is typed but not 24-hour; "" when it is fine or empty.
+export function validateTime(text) {
+    if (!String(text ?? "").trim()) return "";
+    return normalizeTime(text) ? "" : "Use 24-hour time, like 18:00.";
+}
+
+// "Mar 3 · 10:00" (no year) or "Mar 3, 10:00 PHT", for the sales start and end fields.
+export function formatDateTimeText(iso, { year = false, suffix = "", separator = " · " } = {}) {
+    const local = phtLocal(iso);
+    if (!local) return "";
+    const [date, time] = local.split("T");
+    const [y, m, d] = date.split("-").map(Number);
+    return `${MONTHS[m - 1]} ${d}${year ? `, ${y}` : ""}${separator}${time}${suffix}`;
+}
+
+// The reverse. Accepts "Mar 3 · 10:00", "Mar 3, 10:00 PHT", "Mar 3, 2026 · 10:00" and a leading
+// weekday. A missing year is the year of `fallbackIso`, else of today (Manila). null when invalid.
+export function parseDateTimeText(text, fallbackIso = "") {
+    const value = String(text ?? "")
+        .trim()
+        .replace(/\s*PHT$/i, "");
+    const match =
+        /^(?:[A-Za-z]{3,9},?\s+)?([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?\s*(?:[·,@-]|\s)\s*(\d{1,2}:\d{2})$/.exec(
+            value,
+        );
+    const month = match ? monthNumber(match[1]) : 0;
+    const time = match ? normalizeTime(match[4]) : "";
+    if (!match || !month || !time) return null;
+    const year =
+        Number(match[3]) ||
+        Number((phtLocal(fallbackIso) || phtLocal(new Date().toISOString())).slice(0, 4));
+    const day = Number(match[2]);
+    if (!realDate(year, month, day)) return null;
+    return `${year}-${pad2(month)}-${pad2(day)}T${time}:00+08:00`;
+}
+
 // ---- Forms -----------------------------------------------------------------------------
 
 let tierCounter = 0;
@@ -140,22 +264,39 @@ export function newTier() {
         salesEndAt: null,
         benefits: [],
         waitlist: false,
+        ageRule: "",
+        releaseLabel: "",
+        boxes: null,
+        enquiries: 0,
     };
 }
 
-// The details fields as the form shows them (date and times are separate inputs).
+// The details fields as the form shows them (date and times are plain text).
 export function detailsOf(event) {
     return {
         title: event.title ?? "",
+        headliner: event.headliner ?? "",
+        presentedBy: event.presentedBy ?? "",
+        description: event.description ?? "",
         acts: [...(event.acts ?? [])],
-        date: toDateInput(event.startsAt),
+        date: formatDateText(toDateInput(event.startsAt)),
         gatesTime: toTimeInput(event.gatesAt),
         showTime: toTimeInput(event.startsAt),
         venue: event.venue ?? "",
         ageLimit: event.ageLimit ?? "",
+        weather: event.weather ?? "",
+        goodToKnow: { ...GOOD_TO_KNOW_DEFAULTS, ...event.goodToKnow },
         photoId: event.photoId ?? "",
+        photoCredit: event.photoCredit ?? "",
     };
 }
+
+// The earliest sales start over the tiers, for events that have no event-level one yet.
+const earliestStart = (tiers) =>
+    (tiers ?? [])
+        .map((tier) => tier.salesStartAt)
+        .filter((at) => !Number.isNaN(Date.parse(at ?? "")))
+        .sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
 
 // The whole edit form: details plus tiers. A copy, so editing never touches the saved event.
 export function toDraft(event) {
@@ -163,6 +304,9 @@ export function toDraft(event) {
         ...detailsOf(event),
         pick: Boolean(event.pick),
         visibility: event.visibility === "unlisted" ? "unlisted" : "public",
+        // "now" or an ISO time
+        goLive: event.goLive ?? "now",
+        salesStartAt: event.salesStartAt ?? earliestStart(event.tiers),
         tiers: (event.tiers ?? []).map((tier) => ({
             ...tier,
             benefits: [...tier.benefits],
@@ -171,18 +315,27 @@ export function toDraft(event) {
     };
 }
 
-// The draft as the API takes it (PATCH /admin/events/:id).
+// The draft as the API takes it (PATCH /admin/events/:id). The date and times stay ISO (+08:00).
 export function toPayload(draft) {
+    const date = parseDateText(draft.date);
     return {
         title: draft.title.trim(),
+        headliner: (draft.headliner ?? "").trim(),
+        presentedBy: (draft.presentedBy ?? "").trim(),
+        description: (draft.description ?? "").trim(),
         acts: draft.acts,
-        startsAt: fromPht(draft.date, draft.showTime),
-        gatesAt: fromPht(draft.date, draft.gatesTime),
+        startsAt: fromPht(date, normalizeTime(draft.showTime)),
+        gatesAt: fromPht(date, normalizeTime(draft.gatesTime)),
         venue: draft.venue.trim(),
         ageLimit: draft.ageLimit,
+        weather: draft.weather ?? "",
+        goodToKnow: { ...GOOD_TO_KNOW_DEFAULTS, ...draft.goodToKnow },
         photoId: draft.photoId,
+        photoCredit: (draft.photoCredit ?? "").trim(),
         pick: Boolean(draft.pick),
         visibility: draft.visibility,
+        goLive: draft.goLive ?? "now",
+        salesStartAt: draft.salesStartAt ?? null,
         tiers: draft.tiers,
     };
 }
@@ -196,9 +349,16 @@ export function validateDetails(details) {
     else if (details.title.trim().length > 120)
         errors.title = "Keep the title under 120 characters.";
     if (blank(details.date)) errors.date = "Choose the event date.";
+    else if (!parseDateText(details.date)) errors.date = "Use a date like Sat, Apr 18, 2026.";
     if (blank(details.gatesTime)) errors.gatesTime = "Enter the time gates open.";
+    else if (validateTime(details.gatesTime)) errors.gatesTime = validateTime(details.gatesTime);
     if (blank(details.showTime)) errors.showTime = "Enter the time the show starts.";
-    if (!errors.gatesTime && !errors.showTime && details.gatesTime > details.showTime) {
+    else if (validateTime(details.showTime)) errors.showTime = validateTime(details.showTime);
+    if (
+        !errors.gatesTime &&
+        !errors.showTime &&
+        normalizeTime(details.gatesTime) > normalizeTime(details.showTime)
+    ) {
         errors.gatesTime = "Gates must open before the show starts.";
     }
     if (blank(details.venue)) errors.venue = "Enter the venue.";
@@ -207,33 +367,46 @@ export function validateDetails(details) {
 }
 
 // Errors by field name; {} when the tier is complete. `sold` is what the server counted.
+// A Skybox ("enquire") tier has no price or quantity: buyers send an enquiry instead.
 export function validateTier(tier) {
     const errors = {};
+    const enquire = tier.type === "enquire";
     if (blank(tier.name)) errors.name = "Enter a tier name.";
     else if (tier.name.trim().length > 60) errors.name = "Keep the name under 60 characters.";
-    if (!["ga", "vip"].includes(tier.type)) errors.type = "Choose General admission or VIP.";
-    if (!Number.isFinite(tier.price) || tier.price <= 0) {
-        errors.price = "Enter a price above ₱0.";
+    if (!TIER_TYPES.some((type) => type.value === tier.type)) {
+        errors.type = "Choose General admission, VIP or Skybox.";
     }
-    if (!Number.isInteger(tier.quantity) || tier.quantity < 1) {
-        errors.quantity = "Enter a whole number of tickets, 1 or more.";
-    } else if (tier.quantity < (tier.sold ?? 0)) {
-        errors.quantity = `${tier.sold} tickets are already sold. Enter at least that many.`;
+    if (!enquire) {
+        if (!Number.isFinite(tier.price) || tier.price <= 0) {
+            errors.price = "Enter a price above ₱0.";
+        }
+        if (!Number.isInteger(tier.quantity) || tier.quantity < 1) {
+            errors.quantity = "Enter a whole number of tickets, 1 or more.";
+        } else if (tier.quantity < (tier.sold ?? 0)) {
+            errors.quantity = `${tier.sold} tickets are already sold. Enter at least that many.`;
+        }
     }
     const start = Date.parse(tier.salesStartAt ?? "");
     const end = Date.parse(tier.salesEndAt ?? "");
-    if (Number.isNaN(start)) errors.salesStartAt = "Choose when sales start.";
-    if (Number.isNaN(end)) errors.salesEndAt = "Choose when sales end.";
-    else if (!Number.isNaN(start) && end <= start) {
+    if (!enquire) {
+        if (Number.isNaN(start)) errors.salesStartAt = "Choose when sales start.";
+        if (Number.isNaN(end)) errors.salesEndAt = "Choose when sales end.";
+    }
+    if (!Number.isNaN(start) && !Number.isNaN(end) && end <= start) {
         errors.salesEndAt = "Sales must end after they start.";
     }
     return errors;
 }
 
+// A tier with every ticket sold (a Skybox is not counted in tickets).
+export const isSoldOut = (tier) =>
+    tier.type !== "enquire" && tier.quantity > 0 && (tier.sold ?? 0) >= tier.quantity;
+
 // ---- Publish check ---------------------------------------------------------------------
 
 // What must be true before an event goes on sale. Takes the event as the API shapes it.
-// Returns [{ key, label, ok }]. The server repeats this check.
+// Returns [{ key, label, ok, neutral? }]. The server repeats this check. A `neutral` line is
+// information only (the optional seat map): it never blocks Publish.
 export function readyCheck(event) {
     const tiers = event.tiers ?? [];
     const showAt = Date.parse(event.startsAt ?? "");
@@ -241,21 +414,33 @@ export function readyCheck(event) {
     const windowOk =
         tiers.length > 0 &&
         !Number.isNaN(showAt) &&
-        tiers.every((tier) => Date.parse(tier.salesEndAt ?? "") <= showAt);
+        tiers.every(
+            (tier) => tier.type === "enquire" || Date.parse(tier.salesEndAt ?? "") <= showAt,
+        );
     return [
-        { key: "cover", label: "Cover photo chosen", ok: Boolean(event.photoId) },
+        { key: "cover", label: "Cover photo and credit", ok: Boolean(event.photoId) },
         {
             key: "details",
-            label: "Title, date, times, venue and age limit",
+            label: "Date, gates and venue",
             ok: !hasErrors(validateDetails(detailsOf(event))),
         },
-        { key: "tiers", label: "At least 1 ticket tier", ok: tiers.length > 0 },
         {
-            key: "tiers-valid",
-            label: "Every tier has a name, price, quantity and sales window",
-            ok: tiersValid,
+            key: "tiers",
+            label:
+                tiers.length > 0
+                    ? `${tiers.length} ${tiers.length === 1 ? "tier" : "tiers"}, prices all-in`
+                    : "At least 1 ticket tier",
+            ok: tiersValid && windowOk,
         },
-        { key: "window", label: "Ticket sales end before the show", ok: windowOk },
+        // TODO(EBS-45): the cancellation policy is fixed (paid tickets go through the organiser).
+        {
+            key: "cancellation",
+            label: "Cancellation policy: paid tickets via organiser",
+            // the shorter words on the 390 frame
+            short: "Cancellation policy",
+            ok: true,
+        },
+        { key: "seatmap", label: "Seat map (optional, not used)", ok: true, neutral: true },
     ];
 }
 
