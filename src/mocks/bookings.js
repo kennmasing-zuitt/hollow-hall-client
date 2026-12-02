@@ -283,9 +283,11 @@ function build({
         confirmAt,
         // Cancel and refund (EBS-22). `refundAt` and `failRefund` are server-only.
         cancelledAt: cancelled ? createdAt : null,
-        refund: cancelled
-            ? { status: refundStatus ?? "refunded", amount: total, updatedAt: createdAt }
-            : null,
+        // A free booking has nothing to refund, so it has no refund at all.
+        refund:
+            cancelled && total > 0
+                ? { status: refundStatus ?? "refunded", amount: total, updatedAt: createdAt }
+                : null,
         refundAt: null,
         failRefund,
     };
@@ -448,8 +450,10 @@ export function cancelBooking(ref, user) {
     const at = new Date(now).toISOString();
     booking.status = "cancelled";
     booking.cancelledAt = at;
-    booking.refund = { status: "pending", amount: booking.total, updatedAt: at };
-    booking.refundAt = now + REFUND_MS;
+    // Nothing was paid for a free booking, so there is nothing to refund.
+    booking.refund =
+        booking.total > 0 ? { status: "pending", amount: booking.total, updatedAt: at } : null;
+    booking.refundAt = booking.refund ? now + REFUND_MS : null;
     save();
     return [200, { booking: present(booking) }];
 }

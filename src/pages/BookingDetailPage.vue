@@ -1,5 +1,5 @@
 <script setup>
-    import { computed } from "vue";
+    import { computed, nextTick, ref } from "vue";
     import { RouterLink, useRoute } from "vue-router";
     import BookingManage from "../components/bookings/BookingManage.vue";
     import BookingOrder from "../components/bookings/BookingOrder.vue";
@@ -17,10 +17,23 @@
         String(route.params.ref),
     );
 
+    // After a cancel the button is gone, so focus moves to the band for keyboard users.
+    const band = ref(null);
+    async function onCancelled(updated) {
+        replace(updated);
+        await nextTick();
+        band.value?.focus();
+    }
+
     // The line in the cancelled band: where the refund is now.
     const refundLine = computed(() => {
         const refund = booking.value?.refund;
-        if (!refund) return "";
+        if (!refund) {
+            if (booking.value?.status !== "cancelled") return "";
+            const qty = booking.value.qty;
+            const tickets = qty === 1 ? "free ticket was" : "free tickets were";
+            return `Your ${qty === 1 ? "" : `${qty} `}${tickets} released. Nothing was charged.`;
+        }
         const amount = formatPrice(refund.amount);
         if (refund.status === "pending") return `Your refund of ${amount} is being processed.`;
         if (refund.status === "refunded")
@@ -54,8 +67,10 @@
 
         <div
             v-if="state === 'ready' && booking.status === 'cancelled'"
+            ref="band"
             class="booking-detail-band"
             role="status"
+            tabindex="-1"
             data-test="booking-cancelled-band"
         >
             <p class="label booking-detail-band-label">Booking cancelled</p>
@@ -74,7 +89,7 @@
             </div>
             <div class="col-12 col-lg-6 offset-lg-1">
                 <BookingOrder :booking="booking" />
-                <BookingManage :booking="booking" @cancelled="replace" @refresh="checkAgain" />
+                <BookingManage :booking="booking" @cancelled="onCancelled" @refresh="checkAgain" />
             </div>
         </div>
     </section>
@@ -109,6 +124,9 @@
         padding: 16px 24px;
         border-left: 2px solid var(--ah-ash);
         background: var(--ah-stage);
+    }
+    .booking-detail-band:focus {
+        outline: none;
     }
     .booking-detail-band-label {
         margin: 0 0 4px;

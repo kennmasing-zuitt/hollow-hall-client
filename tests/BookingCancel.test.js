@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
-import { failNextRefund } from "../src/mocks/bookings.js";
+import { createBooking, failNextRefund } from "../src/mocks/bookings.js";
 import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import BookingDetailPage from "../src/pages/BookingDetailPage.vue";
@@ -199,6 +199,9 @@ describe("BookingCancel: after cancelling", () => {
 
         expect(dialog(wrapper).exists()).toBe(false);
         expect(button(wrapper).exists()).toBe(false);
+        expect(document.activeElement).toBe(
+            wrapper.get("[data-test=booking-cancelled-band]").element,
+        );
         expect(wrapper.get("[data-test=booking-cancelled-band]").text()).toContain(
             "Booking cancelled",
         );
@@ -215,6 +218,31 @@ describe("BookingCancel: after cancelling", () => {
         expect(wrapper.get("[data-test=booking-refund]").text()).toContain("Refunded");
         expect(wrapper.get("[data-test=booking-cancelled-band]").text()).toContain("was refunded");
         expect(wrapper.text()).not.toContain("Refund pending");
+    });
+
+    it("shows no refund for a free booking and says nothing was charged", async () => {
+        // Event 8 has one free tier and starts in 12 days, so it can be cancelled.
+        const free = createBooking({
+            hold: { event: { id: "8" }, tier: { id: "ga" }, qty: 3 },
+            userId: mockUsers[0].id,
+            status: "confirmed",
+        });
+        const wrapper = await open(free.ref);
+        await confirmCancel(wrapper);
+
+        expect(wrapper.get("[data-test=booking-cancelled-band]").text()).toContain(
+            "Your 3 free tickets were released. Nothing was charged.",
+        );
+        expect(wrapper.find("[data-test=booking-refund]").exists()).toBe(false);
+        expect(wrapper.find("[data-test=refund-status]").exists()).toBe(false);
+        // The only ₱0 left is the existing "Paid" row of the order.
+        expect(wrapper.text().replace("Paid₱0", "")).not.toContain("₱0");
+        expect(wrapper.text()).not.toContain("Refund");
+
+        // Still no refund once the page has polled for a while.
+        await advance(2 * POLL_MS);
+        expect(wrapper.find("[data-test=refund-status]").exists()).toBe(false);
+        expect(wrapper.text().replace("Paid₱0", "")).not.toContain("₱0");
     });
 
     it("offers Book again only while the event is still to come, and See other events", async () => {
