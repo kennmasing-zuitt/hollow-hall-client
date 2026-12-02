@@ -10,6 +10,8 @@ import {
     perkCaption,
     perkSteps,
     resolveVipTierId,
+    rowMeta,
+    skyboxTier,
     storyTime,
     stripLine,
     tierLine,
@@ -59,21 +61,62 @@ describe("VIP helpers", () => {
         expect(resolveVipTierId(event, "nope", now)).toBe("vip");
     });
 
-    it("compareRows lists GA, VIP and the rest in order", () => {
-        const rows = compareRows(event, now);
+    it("compareRows lists the tiers that are not on request, in order", () => {
+        const rows = compareRows(event, "vip", now);
         expect(rows.map((r) => [r.id, r.kind])).toEqual([
             ["ga", "ga"],
             ["vip-lounge", "vip"],
             ["vip", "vip"],
-            ["sky", "request"],
         ]);
-        expect(rows[0].note).toBe("Admission only");
-        expect(rows[0].benefits).toEqual([]);
-        expect(rows[2].benefits).toEqual(["Own gate"]);
-        expect(rows[2].availability).toBe("3 left");
+        expect(rows[0].summary).toBe("");
+        expect(rows[2].summary).toBe("Own gate");
+        expect(rows[2].meta).toBe("TIER 3 · 3 LEFT");
+        expect(rows[1].meta).toBe("SOLD OUT");
         expect(rows[1].selectable).toBe(false);
-        expect(rows[3].price).toBeNull();
-        expect(rows[3].availability).toBe("On request");
+    });
+
+    it("compareRows picks the CTA: selected, GA link, waitlist, or none", () => {
+        const rows = compareRows(event, "vip", now);
+        expect(rows.map((r) => [r.id, r.cta, r.selected])).toEqual([
+            ["ga", "ga", false],
+            ["vip-lounge", "waitlist", false],
+            ["vip", "selected", true],
+        ]);
+        expect(compareRows(event, "", now).map((r) => r.cta)).toEqual(["ga", "waitlist", null]);
+        const gaSoldOut = { tiers: [{ id: "ga", name: "GA", price: 1, soldOut: true }] };
+        expect(compareRows(gaSoldOut, "", now)[0].cta).toBe("waitlist");
+        expect(compareRows(null)).toEqual([]);
+    });
+
+    it("compareRows summary: own list, else benefits, else description, else empty", () => {
+        const rows = compareRows(
+            {
+                tiers: [
+                    { id: "a", name: "A", summary: ["One", "Two"], benefits: ["X"] },
+                    { id: "b", name: "B", benefits: ["X", "Y"], description: "Desc" },
+                    { id: "c", name: "C", description: "Desc" },
+                    { id: "d", name: "D" },
+                ],
+            },
+            "",
+            now,
+        );
+        expect(rows.map((r) => r.summary)).toEqual(["One · Two", "X · Y", "Desc", ""]);
+    });
+
+    it("rowMeta: tier number, left count, sold out, and the row position when no sortOrder", () => {
+        expect(rowMeta({ sortOrder: 2 })).toBe("TIER 2");
+        expect(rowMeta({ sortOrder: 1, remaining: 38 })).toBe("TIER 1 · 38 LEFT");
+        expect(rowMeta({ sortOrder: 3, soldOut: true })).toBe("SOLD OUT");
+        expect(rowMeta({ sortOrder: 3, remaining: 0 })).toBe("SOLD OUT");
+        expect(rowMeta({}, 2)).toBe("TIER 3");
+        expect(rowMeta({ sortOrder: 2, salesEndAt: "2026-12-05T10:00:00+08:00" })).toBe("TIER 2");
+    });
+
+    it("skyboxTier is the first tier on request", () => {
+        expect(skyboxTier(event).id).toBe("sky");
+        expect(skyboxTier(byId("4"))).toBeNull();
+        expect(skyboxTier(null)).toBeNull();
     });
 
     it("storyTime adds PHT to clock times only", () => {

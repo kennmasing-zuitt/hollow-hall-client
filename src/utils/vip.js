@@ -1,5 +1,5 @@
 // Pure helpers for the VIP pages (EBS-7).
-import { isSelectable, tierAvailability, tierMeta } from "./booking.js";
+import { isSelectable, tierMeta } from "./booking.js";
 import { formatDateMixed, formatTime } from "./format.js";
 
 export const GA_TIER_ID = "ga";
@@ -24,27 +24,61 @@ export function resolveVipTierId(event, wantedId, now = new Date()) {
     return wanted && isSelectable(wanted, now) ? wanted.id : defaultVipTierId(event, now);
 }
 
-// Rows for the "Three ways in" list, in the order the event lists its tiers.
-// kind: "ga" | "vip" | "request" | "other".
-export function compareRows(event, now = new Date()) {
-    return (event?.tiers ?? []).map((tier) => {
-        const vip = isVipTier(tier);
-        let kind = "other";
-        if (tier.id === GA_TIER_ID) kind = "ga";
-        else if (vip) kind = "vip";
-        else if (tier.onRequest) kind = "request";
-        const benefits = vip ? (tier.benefits ?? []) : [];
-        return {
-            id: tier.id,
-            name: tier.name,
-            kind,
-            price: Number.isFinite(tier.price) ? tier.price : null,
-            availability: tierAvailability(tier, now),
-            selectable: isSelectable(tier, now),
-            benefits,
-            note: kind === "ga" ? "Admission only" : "",
-        };
-    });
+const isSoldOut = (tier) =>
+    Boolean(tier?.soldOut) || (Number.isFinite(tier?.remaining) && tier.remaining <= 0);
+
+// The first tier that is sold by enquiry only (the Skybox), or null.
+export const skyboxTier = (event) => (event?.tiers ?? []).find((tier) => tier.onRequest) ?? null;
+
+// The small line under the price in a "Three ways in" row: "TIER 1 · 38 LEFT", "SOLD OUT".
+// "TIER n" is the tier's admin order (`sortOrder`); `index` (from 0) is used when it has none.
+// Unlike tierMeta this never adds "SALES END ...": the Figma rows do not show it.
+export function rowMeta(tier, index = 0) {
+    if (isSoldOut(tier)) return "SOLD OUT";
+    const number = Number.isFinite(tier?.sortOrder) ? tier.sortOrder : index + 1;
+    const parts = [`TIER ${number}`];
+    if (Number.isFinite(tier?.remaining)) parts.push(`${tier.remaining} LEFT`);
+    return parts.join(" · ");
+}
+
+// The one-line summary under a row name: the tier's own `summary` list, else its benefits, else
+// its description, joined with " · ".
+function rowSummary(tier) {
+    const list = [tier.summary, tier.benefits].find((items) => items?.length);
+    return list ? list.join(" · ") : (tier.description ?? "");
+}
+
+// Rows for the "Three ways in" list, in the order the event lists its tiers. Tiers sold by
+// enquiry (the Skybox) have their own block and are not rows.
+// kind: "ga" | "vip" | "other".
+// cta: "selected" (the tier picked on the page), "ga" (Choose GA), "waitlist" (sold out) or null.
+export function compareRows(event, selectedId = "", now = new Date()) {
+    return (event?.tiers ?? [])
+        .filter((tier) => !tier.onRequest)
+        .map((tier, index) => {
+            let kind = "other";
+            if (tier.id === GA_TIER_ID) kind = "ga";
+            else if (isVipTier(tier)) kind = "vip";
+            const selected = Boolean(selectedId) && tier.id === selectedId;
+            const soldOut = isSoldOut(tier);
+            const selectable = isSelectable(tier, now);
+            let cta = null;
+            if (selected) cta = "selected";
+            else if (soldOut) cta = "waitlist";
+            else if (kind === "ga" && selectable) cta = "ga";
+            return {
+                id: tier.id,
+                name: tier.name,
+                kind,
+                price: Number.isFinite(tier.price) ? tier.price : null,
+                selectable,
+                selected,
+                soldOut,
+                summary: rowSummary(tier),
+                meta: rowMeta(tier, index),
+                cta,
+            };
+        });
 }
 
 // "14:00" gets the PHT suffix; free text such as "After the show" stays as written.
