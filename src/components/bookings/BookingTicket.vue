@@ -1,16 +1,19 @@
 <script setup>
-    // The ticket stub: event, date, venue and the QR code. The code shows only for a
-    // confirmed booking. A VIP booking gets the brass label and thin brass border.
+    // The ticket stub (Figma 51-1306, 51-2854): event, date, venue and the QR code. The code shows
+    // only for a confirmed booking. A VIP booking gets the brass label and thin brass border.
     import { computed } from "vue";
     import DateTime from "../DateTime.vue";
     import BookingStatus from "../confirmation/BookingStatus.vue";
     import BookingQr from "./BookingQr.vue";
     import { formatTime } from "../../utils/format.js";
+    import { bookingHeadline } from "../../utils/myBookings.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },
     });
 
+    const title = computed(() => bookingHeadline(props.booking.event));
+    const gatesLabel = computed(() => props.booking.event.doorsLabel || "Doors");
     const gates = computed(() =>
         formatTime(props.booking.event.doorsAt || props.booking.event.startsAt),
     );
@@ -33,12 +36,12 @@
         <div class="booking-ticket-top">
             <div class="booking-ticket-head">
                 <span class="label" :class="{ 'vip-label': booking.tier.vip }">Admit one</span>
-                <BookingStatus :status="booking.status" />
+                <BookingStatus :status="booking.status" short />
             </div>
-            <h1 class="booking-ticket-title">{{ booking.event.title }}</h1>
+            <h1 class="booking-ticket-title">{{ title }}</h1>
             <p class="mono booking-ticket-line">
                 <DateTime :value="booking.event.startsAt" :with-time="false" />
-                · Gates {{ gates }}
+                · {{ gatesLabel }} {{ gates }}
             </p>
             <p class="mono booking-ticket-venue">{{ booking.event.venue }}</p>
         </div>
@@ -58,7 +61,7 @@
         background: var(--ah-stage);
     }
     .booking-ticket-top {
-        padding: 32px;
+        padding: 32px 32px 30px;
     }
     .booking-ticket-head {
         display: flex;
@@ -68,9 +71,11 @@
         color: var(--ah-ash);
     }
     .booking-ticket-title {
-        margin: 24px 0 16px;
-        font: 500 1.75rem/1.15 var(--ah-font-sans);
+        margin: 11px 0 12px;
+        color: var(--ah-white);
+        font: 400 1.5rem/1.15 var(--ah-font-sans);
         letter-spacing: -0.01em;
+        text-transform: uppercase;
     }
     .booking-ticket-line,
     .booking-ticket-venue {
@@ -81,16 +86,16 @@
         letter-spacing: inherit;
     }
     .booking-ticket-venue {
-        margin-top: 8px;
+        margin-top: 10px;
         color: var(--ah-ash);
     }
     .booking-ticket-bottom {
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 24px;
+        gap: 16px;
         padding: 32px;
-        border-top: 1px dashed var(--ah-rule);
+        border-top: 1px dashed var(--ah-ash); /* lighter than the rule, so it shows */
     }
     .booking-ticket-caption {
         margin: 0;
@@ -105,6 +110,18 @@
         .booking-ticket-top,
         .booking-ticket-bottom {
             padding: 24px;
+        }
+    }
+    @media (max-width: 575.98px) {
+        /* One line each at 390 wide: the card is 342px, 294px inside */
+        .booking-ticket-title {
+            font-size: 1.375rem;
+            white-space: nowrap;
+        }
+        .booking-ticket-caption {
+            font-size: 0.75rem;
+            letter-spacing: 0.04em;
+            white-space: nowrap;
         }
     }
 </style>
