@@ -21,7 +21,7 @@
 </script>
 
 <template>
-    <section class="getting-here">
+    <section id="getting-here" class="getting-here">
         <div class="getting-here-text">
             <h2 class="label getting-here-label">{{ label }}</h2>
             <p class="getting-here-name">{{ name }}</p>
