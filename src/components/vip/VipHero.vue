@@ -23,7 +23,7 @@
             class="label vip-hero-back"
             :to="{ name: 'EventDetail', params: { id: event.id } }"
         >
-            ← {{ backLabel(event) }}
+            <span aria-hidden="true">←</span> {{ backLabel(event) }}
         </RouterLink>
         <h1 class="display hollow vip-hero-title">VIP experiences</h1>
     </header>
@@ -44,8 +44,10 @@
     .vip-hero-title {
         position: relative;
         z-index: 2;
-        margin: -77px 0 0 32px;
-        font-size: 9.1875rem;
+        /* 147px at 1440 (Figma), scaled with the viewport below that so the word always fits.
+           The -77px overlap is 0.5238em so the ~38% crossing holds at every size. */
+        margin: -0.5238em 0 0 32px;
+        font-size: min(9.1875rem, calc((100vw - 128px) * 0.112043));
         line-height: 0.85;
         white-space: nowrap;
     }
