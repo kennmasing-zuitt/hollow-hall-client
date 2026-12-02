@@ -6,6 +6,7 @@
     import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink } from "vue-router";
     import DateTime from "../DateTime.vue";
+    import TextLink from "../TextLink.vue";
     import CancelBookingDialog from "./CancelBookingDialog.vue";
     import RefundStatus from "./RefundStatus.vue";
     import { cancelBooking } from "../../services/bookings.js";
@@ -110,7 +111,7 @@
                 >
                     Book again
                 </RouterLink>
-                <RouterLink class="booking-manage-link" to="/events">See other events →</RouterLink>
+                <TextLink class="booking-manage-link" to="/events">See other events</TextLink>
             </div>
         </template>
 
@@ -172,13 +173,5 @@
     }
     .booking-manage-link {
         align-self: flex-start;
-        color: var(--ah-bone);
-        font: 500 0.75rem/1.2 var(--ah-font-label);
-        letter-spacing: 0.24em;
-        text-decoration: none;
-        text-transform: uppercase;
-    }
-    .booking-manage-link:hover {
-        color: var(--ah-signal);
     }
 </style>

@@ -1,6 +1,7 @@
 <script setup>
     import { isNavigationFailure, NavigationFailureType, RouterLink, useRouter } from "vue-router";
     import { useAuthStore } from "../../stores/auth.js";
+    import TextLink from "../TextLink.vue";
 
     // Name, member since, and the account links.
     // "sidebar" sits beside the form on wide screens; "list" is the Account page itself.
@@ -36,9 +37,7 @@
             </li>
         </ul>
         <div class="account-nav-extra">
-            <RouterLink class="label account-nav-action" to="/my-bookings"
-                >My bookings →</RouterLink
-            >
+            <TextLink to="/my-bookings">My bookings</TextLink>
             <button type="button" class="label account-nav-action" @click="signOut">
                 Sign out
             </button>
