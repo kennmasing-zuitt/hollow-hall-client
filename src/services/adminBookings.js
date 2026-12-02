@@ -13,3 +13,10 @@ export async function fetchAdminBooking(ref) {
     const { data } = await api.get(`/admin/bookings/${encodeURIComponent(ref)}`);
     return data.booking;
 }
+
+// Every booking that matches the search and filters (not one page), as CSV text.
+// TODO(EBS-21): path and shape are guesses until the backend exists.
+export async function exportAdminBookings(params = {}) {
+    const { data } = await api.get("/admin/bookings/export", { params, responseType: "text" });
+    return data;
+}

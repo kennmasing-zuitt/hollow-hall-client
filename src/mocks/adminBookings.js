@@ -2,7 +2,7 @@
 // The bookings themselves live in mocks/bookings.js; this file searches, filters and pages them.
 //
 // TODO(EBS-15): paths, query names and shapes are guesses until the backend exists.
-import { bookingDateRange } from "../utils/adminBookings.js";
+import { bookingDateRange, toBookingsCsv } from "../utils/adminBookings.js";
 import { normalize, paginate } from "../utils/eventSearch.js";
 import { allBookings } from "./bookings.js";
 
@@ -62,4 +62,14 @@ export function getAdminBooking(ref) {
     return booking
         ? [200, { booking: toAdminBooking(booking) }]
         : [404, { message: "Booking not found." }];
+}
+
+// GET /admin/bookings/export?q=&event=&date=&status=: the CSV of ALL matches, not one page.
+// TODO(EBS-21): path and shape are guesses until the backend exists.
+export function exportAdminBookings(query = {}) {
+    const range = bookingDateRange(query.date, new Date());
+    const found = allBookings()
+        .filter((booking) => matches(booking, query, range))
+        .sort(newestFirst);
+    return [200, toBookingsCsv(found)];
 }

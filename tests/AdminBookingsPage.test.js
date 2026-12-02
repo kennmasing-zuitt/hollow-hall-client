@@ -6,6 +6,11 @@ import AdminBookingsPage from "../src/pages/AdminBookingsPage.vue";
 import * as service from "../src/services/adminBookings.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
+const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("../src/notify.js", () => ({ notify: () => toasts }));
+const download = vi.hoisted(() => ({ downloadText: vi.fn() }));
+vi.mock("../src/utils/download.js", () => download);
+
 const signInAdmin = () =>
     api.post("/auth/sign-in", { email: mockUsers[1].email, password: MOCK_PASSWORD });
 
@@ -46,6 +51,9 @@ const currentQuery = (router) => router.currentRoute.value.query;
 
 beforeEach(async () => {
     resetEnvironment();
+    toasts.success.mockClear();
+    toasts.error.mockClear();
+    download.downloadText.mockClear();
     await signInAdmin();
 });
 afterEach(() => {
@@ -277,5 +285,63 @@ describe("Admin booking details on a narrow screen", () => {
     it("says the booking was not found for an unknown reference", async () => {
         const { wrapper } = await open("/admin/bookings/HB-000000-0000", { narrow: true });
         expect(wrapper.find("[data-test=booking-screen]").text()).toContain("Booking not found");
+    });
+});
+
+describe("Admin bookings: Export CSV (EBS-21)", () => {
+    const exportButton = (wrapper) => wrapper.get("[data-test=export-csv]");
+
+    it("exports every match of the current search and filters, with no page", async () => {
+        const exportSpy = vi.spyOn(service, "exportAdminBookings");
+        const { wrapper } = await open("/admin/bookings?status=confirmed&page=2");
+        await wrapper.find("#bookings-search").setValue("example.com");
+        // Not waited for: the box text counts even before the address follows.
+        await exportButton(wrapper).trigger("click");
+        await settle();
+
+        expect(exportSpy).toHaveBeenCalledTimes(1);
+        expect(exportSpy).toHaveBeenCalledWith({ q: "example.com", status: "confirmed" });
+        expect(download.downloadText).toHaveBeenCalledTimes(1);
+        const [filename, csv] = download.downloadText.mock.calls[0];
+        expect(filename).toMatch(/^hollow-hall-bookings-\d{4}-\d{2}-\d{2}\.csv$/);
+        expect(csv.split("\r\n")[0]).toContain("Booking,Buyer name");
+        expect(csv).toContain(",Confirmed,");
+        expect(csv).not.toContain(",Failed,");
+        expect(toasts.success).toHaveBeenCalledWith("CSV downloaded");
+    });
+
+    it("is busy while it works", async () => {
+        let finish;
+        vi.spyOn(service, "exportAdminBookings").mockReturnValue(
+            new Promise((resolve) => {
+                finish = resolve;
+            }),
+        );
+        const { wrapper } = await open();
+        await exportButton(wrapper).trigger("click");
+        expect(exportButton(wrapper).text()).toBe("Exporting…");
+        expect(exportButton(wrapper).attributes("disabled")).toBeDefined();
+        expect(exportButton(wrapper).attributes("aria-busy")).toBe("true");
+
+        finish("Booking\r\n");
+        await settle();
+        expect(exportButton(wrapper).text()).toBe("Export CSV");
+        expect(exportButton(wrapper).attributes("disabled")).toBeUndefined();
+    });
+
+    it("shows an error and downloads nothing when the export fails", async () => {
+        vi.spyOn(service, "exportAdminBookings").mockRejectedValue(new Error("down"));
+        const { wrapper } = await open();
+        await exportButton(wrapper).trigger("click");
+        await settle();
+        expect(toasts.error).toHaveBeenCalledWith("We could not export the bookings. Try again.");
+        expect(download.downloadText).not.toHaveBeenCalled();
+        expect(exportButton(wrapper).attributes("disabled")).toBeUndefined();
+    });
+
+    it("is off when nothing matches", async () => {
+        const { wrapper } = await open("/admin/bookings?q=nobody%40nowhere");
+        expect(rows(wrapper)).toHaveLength(0);
+        expect(exportButton(wrapper).attributes("disabled")).toBeDefined();
     });
 });
