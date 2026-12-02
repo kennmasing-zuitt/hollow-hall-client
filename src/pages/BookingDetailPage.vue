@@ -1,18 +1,45 @@
 <script setup>
+    import { computed, nextTick, ref } from "vue";
     import { RouterLink, useRoute } from "vue-router";
+    import BookingManage from "../components/bookings/BookingManage.vue";
     import BookingOrder from "../components/bookings/BookingOrder.vue";
     import BookingTicket from "../components/bookings/BookingTicket.vue";
     import EmptyState from "../components/state/EmptyState.vue";
     import ErrorState from "../components/state/ErrorState.vue";
     import LoadingState from "../components/state/LoadingState.vue";
+    import { formatPrice } from "../utils/format.js";
     import { useBookingPoll } from "../utils/useBookingPoll.js";
 
     // One booking, opened from My bookings. The only input is the reference in the address;
     // everything shown is what the server says now, and a pending booking updates by itself.
     const route = useRoute();
-    const { booking, state, gaveUp, load, checkAgain } = useBookingPoll(() =>
+    const { booking, state, gaveUp, load, checkAgain, replace } = useBookingPoll(() =>
         String(route.params.ref),
     );
+
+    // After a cancel the button is gone, so focus moves to the band for keyboard users.
+    const band = ref(null);
+    async function onCancelled(updated) {
+        replace(updated);
+        await nextTick();
+        band.value?.focus();
+    }
+
+    // The line in the cancelled band: where the refund is now.
+    const refundLine = computed(() => {
+        const refund = booking.value?.refund;
+        if (!refund) {
+            if (booking.value?.status !== "cancelled") return "";
+            const qty = booking.value.qty;
+            const tickets = qty === 1 ? "free ticket was" : "free tickets were";
+            return `Your ${qty === 1 ? "" : `${qty} `}${tickets} released. Nothing was charged.`;
+        }
+        const amount = formatPrice(refund.amount);
+        if (refund.status === "pending") return `Your refund of ${amount} is being processed.`;
+        if (refund.status === "refunded")
+            return `${amount} was refunded to your ${booking.value.payment.method}.`;
+        return `The refund of ${amount} did not go through.`;
+    });
 </script>
 
 <template>
@@ -38,7 +65,19 @@
             @retry="load"
         />
 
-        <div v-else class="row gy-5 booking-detail-body">
+        <div
+            v-if="state === 'ready' && booking.status === 'cancelled'"
+            ref="band"
+            class="booking-detail-band"
+            role="status"
+            tabindex="-1"
+            data-test="booking-cancelled-band"
+        >
+            <p class="label booking-detail-band-label">Booking cancelled</p>
+            <p v-if="refundLine" class="booking-detail-band-text">{{ refundLine }}</p>
+        </div>
+
+        <div v-if="state === 'ready'" class="row gy-5 booking-detail-body">
             <div class="col-12 col-lg-5">
                 <BookingTicket :booking="booking" />
                 <div v-if="booking.status === 'pending' && gaveUp" class="booking-detail-wait">
@@ -50,8 +89,7 @@
             </div>
             <div class="col-12 col-lg-6 offset-lg-1">
                 <BookingOrder :booking="booking" />
-                <!-- TODO(EBS-22): cancel and refund status go here ("Need to cancel?" in Figma). -->
-                <section data-test="booking-manage-slot"></section>
+                <BookingManage :booking="booking" @cancelled="onCancelled" @refresh="checkAgain" />
             </div>
         </div>
     </section>
@@ -80,6 +118,22 @@
     }
     .booking-detail-link:hover {
         color: var(--ah-signal);
+    }
+    .booking-detail-band {
+        margin: -8px 0 40px;
+        padding: 16px 24px;
+        border-left: 2px solid var(--ah-ash);
+        background: var(--ah-stage);
+    }
+    .booking-detail-band:focus {
+        outline: none;
+    }
+    .booking-detail-band-label {
+        margin: 0 0 4px;
+        color: var(--ah-ash);
+    }
+    .booking-detail-band-text {
+        margin: 0;
     }
     .booking-detail-wait {
         margin-top: 24px;

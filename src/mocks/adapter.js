@@ -18,7 +18,7 @@ import {
     updateAdminEvent,
 } from "./adminEvents.js";
 import { exportAdminBookings, getAdminBooking, listAdminBookings } from "./adminBookings.js";
-import { getBooking, listBookings, resetBookings } from "./bookings.js";
+import { cancelBooking, getBooking, listBookings, resetBookings } from "./bookings.js";
 import {
     createEnquiry,
     getAdminEnquiry,
@@ -280,6 +280,14 @@ const routes = [
         path: /^\/bookings\/([^/]+)$/,
         auth: true,
         handle: ({ params }) => getBooking(decodeURIComponent(params[0]), currentUser()),
+    },
+    // Cancel the whole booking and start its refund (EBS-22). Owner only; no body is read.
+    // TODO(EBS-22): path and shape are guesses until the backend exists.
+    {
+        method: "post",
+        path: /^\/bookings\/([^/]+)\/cancel$/,
+        auth: true,
+        handle: ({ params }) => cancelBooking(decodeURIComponent(params[0]), currentUser()),
     },
     // The signed-in user's bookings, for My bookings (EBS-12). Only their own are returned.
     // TODO(EBS-12): path and shape are guesses until the backend exists.

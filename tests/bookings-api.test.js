@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
-import { createBooking, reloadBookingsFromStorage } from "../src/mocks/bookings.js";
+import { createBooking, failNextRefund, reloadBookingsFromStorage } from "../src/mocks/bookings.js";
+import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { resetMockServer } from "../src/mocks/adapter.js";
 import { resetEnvironment } from "./helpers.js";
@@ -188,5 +189,142 @@ describe("booking QR code payload", () => {
         ]) {
             expect(booking.qrCode).not.toContain(secret);
         }
+    });
+});
+
+describe("POST /bookings/:ref/cancel", () => {
+    const HOUR = 3600000;
+    const REFUND_MS = 5 * SECOND;
+    const START = Date.parse(mockEvents.find((e) => e.id === "2").startsAt);
+    const at = (msBeforeStart) => vi.setSystemTime(new Date(START - msBeforeStart));
+    const cancel = (ref, body) =>
+        api.post(`/bookings/${ref}/cancel`, body, { validateStatus: () => true });
+    // A confirmed booking of the first user on event 2, 2 tickets.
+    const confirmed = (extra = {}) =>
+        createBooking({ hold: hold2, userId: mockUsers[0].id, status: "confirmed", ...extra });
+    const hold2 = { event: { id: "2" }, tier: { id: "ga" }, qty: 2 };
+
+    it("answers 401 when signed out", async () => {
+        expect((await cancel("HB-260418-0731")).status).toBe(401);
+    });
+
+    it("sends the cutoff, server time and whether it can be cancelled on every read", async () => {
+        await signIn();
+        at(30 * HOUR);
+        const booking = confirmed();
+        const read = (await get(booking.ref)).data.booking;
+        expect(read.cancellable).toBe(true);
+        expect(read.cancelUntil).toBe(new Date(START - 24 * HOUR).toISOString());
+        expect(read.serverNow).toBe(new Date(START - 30 * HOUR).toISOString());
+        expect(read.cancelledAt).toBeNull();
+        expect(read.refund).toBeNull();
+        expect(read).not.toHaveProperty("refundAt");
+        expect(read).not.toHaveProperty("failRefund");
+
+        at(23 * HOUR);
+        expect((await get(booking.ref)).data.booking.cancellable).toBe(false);
+    });
+
+    it("cancels the whole booking and starts a refund of the full total", async () => {
+        await signIn();
+        at(30 * HOUR);
+        const booking = confirmed();
+        // Any body is ignored: there is no partial cancel.
+        const response = await cancel(booking.ref, { qty: 1 });
+        expect(response.status).toBe(200);
+        const done = response.data.booking;
+        expect(done).toMatchObject({ status: "cancelled", qty: 2, cancellable: false });
+        expect(done.cancelledAt).toBe(new Date(START - 30 * HOUR).toISOString());
+        expect(done.refund).toMatchObject({ status: "pending", amount: booking.total });
+        expect(done.refund.amount).toBe(done.total);
+        expect((await get(booking.ref)).data.booking.status).toBe("cancelled");
+    });
+
+    it("answers 409 cancel_closed at exactly 24 hours and after", async () => {
+        await signIn();
+        at(30 * HOUR);
+        const booking = confirmed();
+        at(24 * HOUR);
+        const closed = await cancel(booking.ref);
+        expect(closed.status).toBe(409);
+        expect(closed.data.code).toBe("cancel_closed");
+        at(HOUR);
+        expect((await cancel(booking.ref)).status).toBe(409);
+        expect((await get(booking.ref)).data.booking.status).toBe("confirmed");
+    });
+
+    it("answers 409 not_cancellable for pending, failed and cancelled bookings", async () => {
+        await signIn();
+        for (const ref of ["HB-260418-0915", "HB-260418-0644", "HB-260418-0520"]) {
+            const response = await cancel(ref);
+            expect(response.status).toBe(409);
+            expect(response.data.code).toBe("not_cancellable");
+        }
+        at(30 * HOUR);
+        const booking = confirmed();
+        await cancel(booking.ref);
+        expect((await cancel(booking.ref)).data.code).toBe("not_cancellable");
+    });
+
+    it("answers 404 for another user's booking and an unknown one, and leaves it alone", async () => {
+        await signIn();
+        expect((await cancel("HB-260418-0999")).status).toBe(404);
+        expect((await cancel("HB-000000-0000")).status).toBe(404);
+        await api.post("/auth/sign-out");
+        await signIn(mockUsers[1]);
+        expect((await get("HB-260418-0999")).data.booking.status).toBe("confirmed");
+    });
+
+    it("settles a pending refund to refunded on a later read", async () => {
+        await signIn();
+        at(30 * HOUR);
+        const booking = confirmed();
+        await cancel(booking.ref);
+        vi.setSystemTime(new Date(START - 30 * HOUR + REFUND_MS - 1));
+        expect((await get(booking.ref)).data.booking.refund.status).toBe("pending");
+        vi.setSystemTime(new Date(START - 30 * HOUR + REFUND_MS));
+        const settled = (await get(booking.ref)).data.booking;
+        expect(settled.refund).toMatchObject({ status: "refunded", amount: booking.total });
+        expect(settled.status).toBe("cancelled");
+    });
+
+    it("keeps the booking cancelled when the refund fails", async () => {
+        await signIn();
+        at(30 * HOUR);
+        const booking = confirmed({ failRefund: true });
+        await cancel(booking.ref);
+        vi.setSystemTime(new Date(START - 30 * HOUR + REFUND_MS));
+        const settled = (await get(booking.ref)).data.booking;
+        expect(settled.refund.status).toBe("failed");
+        expect(settled.status).toBe("cancelled");
+        expect(settled.cancellable).toBe(false);
+        // A later read does not bring it back.
+        vi.setSystemTime(new Date(START - 29 * HOUR));
+        expect((await get(booking.ref)).data.booking.status).toBe("cancelled");
+    });
+
+    it("can mark a booking so its refund fails (test hook)", async () => {
+        await signIn();
+        at(30 * HOUR);
+        const booking = confirmed();
+        failNextRefund(booking.ref);
+        await cancel(booking.ref);
+        vi.setSystemTime(new Date(START - 30 * HOUR + REFUND_MS));
+        expect((await get(booking.ref)).data.booking.refund.status).toBe("failed");
+    });
+
+    it("has seeds for a cancellable booking and each refund state", async () => {
+        await signIn();
+        at(30 * HOUR);
+        const read = async (ref) => (await get(ref)).data.booking;
+        expect((await read("HB-260418-0610")).status).toBe("confirmed");
+        expect((await read("HB-260418-0610")).cancellable).toBe(true);
+        expect((await read("HB-260418-0731")).cancellable).toBe(false);
+        expect((await read("HB-260418-0520")).refund.status).toBe("refunded");
+        expect((await read("HB-260418-0611")).refund.status).toBe("failed");
+        const pending = await read("HB-260418-0612");
+        expect(pending.refund.status).toBe("pending");
+        vi.setSystemTime(new Date(START - 30 * HOUR + REFUND_MS));
+        expect((await read("HB-260418-0612")).refund.status).toBe("refunded");
     });
 });

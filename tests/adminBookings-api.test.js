@@ -33,12 +33,14 @@ describe("GET /admin/bookings", () => {
     it("returns every buyer's bookings, 12 a page, newest first", async () => {
         await signInAdmin();
         const first = await list();
-        expect(first).toMatchObject({ page: 1, pageSize: 12, total: 24, totalPages: 2 });
+        expect(first).toMatchObject({ page: 1, pageSize: 12, total: 27, totalPages: 3 });
         expect(first.items).toHaveLength(12);
         const second = await list({ page: 2 });
         expect(second.items).toHaveLength(12);
+        const third = await list({ page: 3 });
+        expect(third.items).toHaveLength(3);
 
-        const all = [...first.items, ...second.items];
+        const all = [...first.items, ...second.items, ...third.items];
         const times = all.map((item) => Date.parse(item.createdAt));
         expect(times).toEqual([...times].sort((a, b) => b - a));
         // The admin's own booking and the customer's are both there.
@@ -48,7 +50,7 @@ describe("GET /admin/bookings", () => {
 
     it("keeps the page inside the range", async () => {
         await signInAdmin();
-        expect((await list({ page: 99 })).page).toBe(2);
+        expect((await list({ page: 99 })).page).toBe(3);
         expect((await list({ page: "x" })).page).toBe(1);
     });
 

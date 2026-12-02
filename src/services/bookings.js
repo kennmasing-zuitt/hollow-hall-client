@@ -16,3 +16,12 @@ export async function fetchMyBookings() {
     const { data } = await api.get("/bookings");
     return data.bookings;
 }
+
+// Cancels the whole booking and starts the refund. No body: there is no partial cancel.
+// Resolves with the updated booking (status "cancelled", refund pending). Rejects with 409
+// ({ code: "cancel_closed" | "not_cancellable" }) when it can no longer be cancelled.
+// TODO(EBS-22): the path and the booking shape are guesses until the backend exists.
+export async function cancelBooking(ref) {
+    const { data } = await api.post(`/bookings/${encodeURIComponent(ref)}/cancel`);
+    return data.booking;
+}

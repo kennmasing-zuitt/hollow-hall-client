@@ -1,5 +1,6 @@
-// Reads one booking from the server and, while it is "pending", asks again every 3 seconds
-// (up to 20 more times). The status is never worked out here: it is what the server says.
+// Reads one booking from the server and, while it is "pending" (or its refund is), asks again
+// every 3 seconds (up to 20 more times). The status is never worked out here: it is what the
+// server says.
 import { onBeforeUnmount, ref, watch } from "vue";
 import { fetchBooking } from "../services/bookings.js";
 
@@ -23,22 +24,27 @@ export function useBookingPoll(getRef) {
         timer = null;
     }
 
+    // Shows `data` and keeps asking while something is still settling.
+    function show(data) {
+        booking.value = data;
+        state.value = "ready";
+        if (data.status !== "pending" && data.refund?.status !== "pending") return;
+        if (polls >= MAX_POLLS) {
+            gaveUp.value = true;
+            return;
+        }
+        timer = setTimeout(() => {
+            polls += 1;
+            fetchOnce();
+        }, POLL_MS);
+    }
+
     async function fetchOnce() {
         const id = ++requestId;
         try {
             const data = await fetchBooking(getRef());
             if (!alive || id !== requestId) return;
-            booking.value = data;
-            state.value = "ready";
-            if (data.status !== "pending") return;
-            if (polls >= MAX_POLLS) {
-                gaveUp.value = true;
-                return;
-            }
-            timer = setTimeout(() => {
-                polls += 1;
-                fetchOnce();
-            }, POLL_MS);
+            show(data);
         } catch (error) {
             if (!alive || id !== requestId) return;
             state.value = error.response?.status === 404 ? "notFound" : "error";
@@ -63,6 +69,15 @@ export function useBookingPoll(getRef) {
         return fetchOnce();
     }
 
+    // Use a booking the page already has (the answer to a cancel), without a loading state.
+    function replace(data) {
+        stop();
+        requestId += 1; // a read that is still on its way must not bring back the old booking
+        polls = 0;
+        gaveUp.value = false;
+        show(data);
+    }
+
     watch(getRef, load, { immediate: true });
 
     onBeforeUnmount(() => {
@@ -70,5 +85,5 @@ export function useBookingPoll(getRef) {
         stop();
     });
 
-    return { booking, state, gaveUp, load, checkAgain };
+    return { booking, state, gaveUp, load, checkAgain, replace };
 }

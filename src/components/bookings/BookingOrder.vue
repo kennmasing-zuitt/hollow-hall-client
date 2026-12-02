@@ -3,7 +3,8 @@
     import { computed } from "vue";
     import BookingStatus from "../confirmation/BookingStatus.vue";
     import VipInclusions from "../confirmation/VipInclusions.vue";
-    import { formatDate, formatPrice } from "../../utils/format.js";
+    import RefundStatus from "./RefundStatus.vue";
+    import { formatDate, formatDateTime, formatPrice } from "../../utils/format.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },
@@ -40,6 +41,22 @@
             <div class="booking-order-row">
                 <dt class="label">Paid</dt>
                 <dd class="mono" data-test="booking-amount">{{ paid }}</dd>
+            </div>
+            <div
+                v-if="booking.status === 'cancelled' && booking.cancelledAt"
+                class="booking-order-row"
+            >
+                <dt class="label">Cancelled</dt>
+                <dd class="mono" data-test="booking-cancelled-at">
+                    {{ formatDateTime(booking.cancelledAt) }}
+                </dd>
+            </div>
+            <div v-if="booking.status === 'cancelled' && booking.refund" class="booking-order-row">
+                <dt class="label">Refund</dt>
+                <dd class="mono" data-test="booking-refund">
+                    {{ formatPrice(booking.refund.amount) }} ·
+                    <RefundStatus :status="booking.refund.status" />
+                </dd>
             </div>
         </dl>
         <VipInclusions v-if="booking.tier.vip" class="booking-order-vip" :tier="booking.tier" />
