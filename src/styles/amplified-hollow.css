@@ -509,7 +509,8 @@ input:focus-visible,
     line-height: 18px;
 }
 
-@media (max-width: 991.98px) {
+/* Two columns need about 1104px (links 492 + gap 64 + news 420 + margins), so stack below that. */
+@media (max-width: 1103.98px) {
     .ah-footer-main {
         grid-template-columns: 1fr;
         gap: 48px;
