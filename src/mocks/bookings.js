@@ -7,7 +7,7 @@
 // memory only: app code stores nothing. resetBookings() clears both.
 //
 // TODO(EBS-11): paths, field names and the booking shape are guesses until the backend exists.
-import { mockEvents } from "./events.js";
+import { daysFromNow, mockEvents } from "./events.js";
 import { inclusionsOf } from "./holds.js";
 import { mockUsers } from "./users.js";
 
@@ -16,12 +16,39 @@ const PENDING_CONFIRM_MS = 6000;
 
 let bookings = null; // loaded on first use
 
-// What a seeded booking is made from: [ref, event id, tier id, qty, status, payment ref].
+// Past shows for the My bookings seed (EBS-12). They are not in mockEvents, so the Events
+// list and Home do not change.
+const PAST_EVENTS = [
+    {
+        id: "past-1",
+        title: "Midnight Static",
+        venue: "Hollow Hall Main Stage",
+        startsAt: daysFromNow(-12, "20:00"),
+        doorsAt: daysFromNow(-12, "18:30"),
+        tiers: [{ id: "ga", name: "General admission", price: 1800, inclusions: [] }],
+    },
+    {
+        id: "past-2",
+        title: "Glass Choir",
+        venue: "Hollow Hall Club Room",
+        startsAt: daysFromNow(-40, "19:00"),
+        doorsAt: daysFromNow(-40, "18:00"),
+        tiers: [{ id: "vip", name: "VIP", vip: true, price: 4200, inclusions: [] }],
+    },
+];
+
+// What a seeded booking is made from:
+// [ref, event id, tier id, qty, status, payment ref, user index].
 const SEEDS = [
-    ["HB-260418-0731", "1", "ga", 1, "confirmed", "7731 0418"],
-    ["HB-260418-0802", "1", "vip", 2, "confirmed", "7802 0418"],
-    ["HB-260418-0915", "2", "ga", 1, "pending", "7915 0418"],
-    ["HB-260418-0644", "3", "ga", 1, "failed", "7644 0418"],
+    ["HB-260418-0731", "1", "ga", 1, "confirmed", "7731 0418", 0],
+    ["HB-260418-0802", "1", "vip", 2, "confirmed", "7802 0418", 0],
+    ["HB-260418-0915", "2", "ga", 1, "pending", "7915 0418", 0],
+    ["HB-260418-0644", "3", "ga", 1, "failed", "7644 0418", 0],
+    // Past, cancelled, and one that belongs to the admin (must never show for the first user).
+    ["HB-251120-0210", "past-1", "ga", 2, "confirmed", "7210 1120", 0],
+    ["HB-251023-0377", "past-2", "vip", 1, "confirmed", "7377 1023", 0],
+    ["HB-260418-0520", "4", "ga", 1, "cancelled", "7520 0418", 0],
+    ["HB-260418-0999", "6", "ga", 1, "confirmed", "7999 0418", 1],
 ];
 
 function paymentRef() {
@@ -73,12 +100,12 @@ function build({
 
 function seed() {
     const now = Date.now();
-    return SEEDS.map(([ref, eventId, tierId, qty, status, payRef]) => {
-        const event = mockEvents.find((e) => e.id === eventId);
+    return SEEDS.map(([ref, eventId, tierId, qty, status, payRef, userIndex]) => {
+        const event = [...mockEvents, ...PAST_EVENTS].find((e) => e.id === eventId);
         const tier = event.tiers.find((t) => t.id === tierId);
         return build({
             ref,
-            userId: mockUsers[0].id,
+            userId: mockUsers[userIndex].id,
             event,
             tier,
             qty,
@@ -86,7 +113,11 @@ function seed() {
             payRef,
             // A pending seed starts its clock on the first read (see present()).
             confirmAt: null,
-            createdAt: new Date(now - 60 * 1000).toISOString(),
+            createdAt: new Date(
+                eventId.startsWith("past-")
+                    ? Date.parse(event.startsAt) - 14 * 86400000
+                    : now - 60000,
+            ).toISOString(),
         });
     });
 }
@@ -142,6 +173,12 @@ function present(booking) {
     delete rest.userId;
     delete rest.confirmAt;
     return rest;
+}
+
+// GET /bookings: only the bookings of the signed-in user.
+export function listBookings(user) {
+    const own = load().filter((b) => b.userId === user.id);
+    return [200, { bookings: own.map(present) }];
 }
 
 // GET /bookings/:ref

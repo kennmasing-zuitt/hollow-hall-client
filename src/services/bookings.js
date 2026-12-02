@@ -8,3 +8,10 @@ export async function fetchBooking(ref) {
     const { data } = await api.get(`/bookings/${encodeURIComponent(ref)}`);
     return data.booking;
 }
+
+// The signed-in user's bookings, all statuses. The server returns only this user's.
+// TODO(EBS-12): the path and the response shape are guesses until the backend exists.
+export async function fetchMyBookings() {
+    const { data } = await api.get("/bookings");
+    return data.bookings;
+}

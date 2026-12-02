@@ -111,3 +111,39 @@ describe("GET /bookings/:ref", () => {
         expect((await get("HB-260418-0731")).status).toBe(200);
     });
 });
+
+describe("GET /bookings", () => {
+    const list = () => api.get("/bookings", { validateStatus: () => true });
+    const refs = (response) => response.data.bookings.map((b) => b.ref);
+
+    it("answers 401 when signed out", async () => {
+        expect((await list()).status).toBe(401);
+    });
+
+    it("lists only the signed-in user's bookings, without owner or server timer", async () => {
+        await signIn();
+        const response = await list();
+        expect(response.status).toBe(200);
+        expect(refs(response)).toEqual(
+            expect.arrayContaining([
+                "HB-260418-0731",
+                "HB-251120-0210",
+                "HB-251023-0377",
+                "HB-260418-0520",
+            ]),
+        );
+        expect(refs(response)).not.toContain("HB-260418-0999");
+        for (const booking of response.data.bookings) {
+            expect(booking).not.toHaveProperty("userId");
+            expect(booking).not.toHaveProperty("confirmAt");
+        }
+        expect(response.data.bookings.find((b) => b.ref === "HB-260418-0520").status).toBe(
+            "cancelled",
+        );
+    });
+
+    it("lists only the other user's own booking for them", async () => {
+        await signIn(mockUsers[1]);
+        expect(refs(await list())).toEqual(["HB-260418-0999"]);
+    });
+});

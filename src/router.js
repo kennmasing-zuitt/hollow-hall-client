@@ -6,6 +6,7 @@ import ErrorPage from "./pages/ErrorPage.vue";
 import EventDetailPage from "./pages/EventDetailPage.vue";
 import EventsPage from "./pages/EventsPage.vue";
 import HomePage from "./pages/HomePage.vue";
+import MyBookingsPage from "./pages/MyBookingsPage.vue";
 import NoAccessPage from "./pages/NoAccessPage.vue";
 import PlaceholderPage from "./pages/PlaceholderPage.vue";
 import ProfilePage from "./pages/ProfilePage.vue";
@@ -18,10 +19,7 @@ import { installAuthGuard } from "./routerGuard.js";
 // Pages that later tickets replace. Each one shows a "Coming soon" state for now.
 // `meta` marks who may open it: requiresAuth (signed in) or requiresAdmin (admin role).
 // Routes without those flags are public.
-const placeholders = [
-    { path: "/my-bookings", name: "MyBookings", title: "My bookings", requiresAuth: true },
-    { path: "/admin", name: "Admin", title: "Admin", requiresAdmin: true },
-];
+const placeholders = [{ path: "/admin", name: "Admin", title: "Admin", requiresAdmin: true }];
 
 // Developer-only page to check the photo looks. Not in the nav and not in the production build.
 const devRoutes = import.meta.env.DEV
@@ -62,6 +60,19 @@ export const routes = [
         name: "Profile",
         component: ProfilePage,
         meta: { title: "Profile", requiresAuth: true },
+    },
+    {
+        path: "/my-bookings",
+        name: "MyBookings",
+        component: MyBookingsPage,
+        meta: { title: "My bookings", requiresAuth: true },
+    },
+    {
+        // TODO(EBS-13): EBS-13 builds the booking details page.
+        path: "/bookings/:ref",
+        name: "BookingDetail",
+        component: PlaceholderPage,
+        meta: { title: "Booking", requiresAuth: true },
     },
     ...placeholders.map(({ path, name, title, ...access }) => ({
         path,
