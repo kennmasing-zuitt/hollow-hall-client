@@ -57,6 +57,19 @@ describe("HomePage", () => {
         expect(wrapper.findAll(".photo--duotone")).toHaveLength(1);
     });
 
+    it("follows the pick chosen in the admin pages, and is not a paid placement", async () => {
+        const { MOCK_PASSWORD, mockUsers } = await import("../src/mocks/users.js");
+        await api.post("/auth/sign-in", { email: mockUsers[1].email, password: MOCK_PASSWORD });
+        await api.patch("/admin/events/a1", { pick: true });
+        const { wrapper } = await mountHome();
+        const pickBlock = wrapper.get(".pick");
+        expect(pickBlock.get(".pick-title").text()).toBe("SB19");
+        expect(pickBlock.find(".photo--faded").exists()).toBe(true);
+        expect(pickBlock.get(".pick-title").classes()).not.toContain("hollow");
+        expect(pickBlock.text()).toContain("Pick of the week");
+        expect(pickBlock.text()).not.toMatch(/sponsor|promoted|advert|paid placement/i);
+    });
+
     it("hides the pick block when no event is picked", async () => {
         const get = api.get.bind(api);
         vi.spyOn(api, "get").mockImplementation((url, ...rest) =>

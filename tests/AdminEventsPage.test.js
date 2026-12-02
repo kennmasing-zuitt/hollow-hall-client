@@ -32,6 +32,22 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
+describe("Admin events list: Pick of the week", () => {
+    it("labels the picked event only, without sponsor wording", async () => {
+        const { wrapper } = await open();
+        expect(rowFor(wrapper, "BINI").get("[data-test=row-pick]").text()).toBe("Pick of the week");
+        expect(wrapper.findAll("[data-test=row-pick]")).toHaveLength(1);
+        expect(wrapper.text()).not.toMatch(/sponsor|promoted|advert|featured/i);
+    });
+
+    it("moves the label when another event is picked", async () => {
+        await api.patch("/admin/events/a1", { pick: true });
+        const { wrapper } = await open();
+        expect(rowFor(wrapper, "SB19").find("[data-test=row-pick]").exists()).toBe(true);
+        expect(rowFor(wrapper, "BINI").find("[data-test=row-pick]").exists()).toBe(false);
+    });
+});
+
 describe("Admin events list", () => {
     it("shows status, date (PHT), sold / capacity and gross for each event", async () => {
         const { wrapper } = await open();

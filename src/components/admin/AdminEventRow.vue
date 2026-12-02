@@ -4,7 +4,7 @@
     import { RouterLink } from "vue-router";
     import EventPhoto from "../media/EventPhoto.vue";
     import { formatDate, formatTime } from "../../utils/format.js";
-    import { formatGross, soldLabel, statusLabel } from "../../utils/adminEvents.js";
+    import { formatGross, PICK_COPY, soldLabel, statusLabel } from "../../utils/adminEvents.js";
 
     const props = defineProps({
         event: { type: Object, required: true },
@@ -53,6 +53,9 @@
         <p class="label row-status" :class="`is-${event.status}`" data-test="row-status">
             <span class="row-dot" aria-hidden="true" />
             {{ statusLabel(event.status) }}
+            <span v-if="event.pick" class="row-pick" data-test="row-pick">{{
+                PICK_COPY.label
+            }}</span>
         </p>
         <div class="row-sold">
             <span class="mono" data-test="row-sold">{{
@@ -113,6 +116,12 @@
         align-items: center;
         gap: 8px;
         margin: 0;
+    }
+    .row-pick {
+        color: var(--ah-ash);
+    }
+    .row-pick::before {
+        content: "· ";
     }
     .row-dot {
         width: 6px;

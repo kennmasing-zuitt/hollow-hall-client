@@ -343,3 +343,76 @@ describe("Admin event editor: cancel", () => {
         expect(wrapper.get("fieldset").attributes("disabled")).toBeDefined();
     });
 });
+
+describe("Admin event editor: Pick of the week", () => {
+    const sw = (wrapper) => wrapper.get("[data-test=pick-switch]");
+
+    it("shows the switch on the publish step, on for the current pick", async () => {
+        const { wrapper } = await edit("/admin/events/a2/publish");
+        expect(wrapper.text()).toContain("Pick of the week");
+        expect(sw(wrapper).element.checked).toBe(true);
+        expect(wrapper.text()).toContain("This event is the Pick of the week.");
+        expect(wrapper.find("[data-test=pick-warning]").exists()).toBe(false);
+    });
+
+    it("warns before anything is saved, then saves the pick with Publish changes", async () => {
+        const patch = vi.spyOn(api, "patch");
+        const { wrapper } = await edit("/admin/events/a1/publish");
+        expect(sw(wrapper).element.checked).toBe(false);
+
+        await sw(wrapper).setValue(true);
+        expect(wrapper.get("[data-test=pick-warning]").text()).toBe(
+            "When you save, BINI loses the highlight.",
+        );
+        expect(patch).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain("Unsaved changes");
+
+        await click(wrapper, "Publish changes");
+        expect(patch.mock.calls.at(-1)[1].pick).toBe(true);
+        expect(toasts.success).toHaveBeenCalledWith("Changes published");
+        expect((await stored("a1")).pick).toBe(true);
+        expect((await stored("a2")).pick).toBe(false);
+    });
+
+    it("Save draft saves the pick and the warning goes away", async () => {
+        const { wrapper } = await edit("/admin/events/a1/publish");
+        await sw(wrapper).setValue(true);
+        await click(wrapper, "Save draft");
+        expect(toasts.success).toHaveBeenCalledWith("Draft saved");
+        expect(wrapper.find("[data-test=pick-warning]").exists()).toBe(false);
+        expect(wrapper.get("[data-test=pick-current]").text()).toBe(
+            "This event is the Pick of the week.",
+        );
+    });
+
+    it("is disabled for a draft event", async () => {
+        const { wrapper } = await edit("/admin/events/a4/publish");
+        expect(sw(wrapper).attributes("disabled")).toBeDefined();
+        expect(wrapper.text()).toContain("Publish the event first.");
+    });
+
+    it("still opens when the current pick cannot be loaded", async () => {
+        const get = api.get.bind(api);
+        vi.spyOn(api, "get").mockImplementation((url, ...rest) =>
+            url === "/admin/events/pick" ? Promise.reject(new Error("down")) : get(url, ...rest),
+        );
+        const { wrapper } = await edit("/admin/events/a1/publish");
+        await sw(wrapper).setValue(true);
+        expect(wrapper.get("[data-test=pick-warning]").text()).toBe(
+            "When you save, the current pick loses the highlight.",
+        );
+    });
+
+    it("shows the server message when the pick is refused", async () => {
+        const { wrapper } = await edit("/admin/events/a1/publish");
+        await sw(wrapper).setValue(true);
+        // The event went past while the page was open.
+        await api.patch("/admin/events/a1", {
+            startsAt: new Date(Date.now() - 86400000).toISOString(),
+        });
+        await click(wrapper, "Save draft");
+        expect(toasts.error).toHaveBeenCalledWith(
+            "Only a published event that is not past can be the Pick of the week.",
+        );
+    });
+});
