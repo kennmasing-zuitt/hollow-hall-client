@@ -13,7 +13,7 @@ async function mountPicker(id = "ga", list = tiers) {
     const Host = {
         components: { TierPicker },
         data: () => ({ tiers: list, id }),
-        template: "<TierPicker :tiers='tiers' v-model='id' />",
+        template: "<TierPicker :tiers='tiers' event-id='1' v-model='id' />",
     };
     return (await mountAt(Host, "/events/1")).wrapper;
 }
@@ -73,7 +73,8 @@ describe("TierPicker", () => {
         expect(sky.find("input").exists()).toBe(false);
         expect(sky.find("button").exists()).toBe(false);
         expect(sky.get("a").text()).toBe("Enquire");
-        expect(sky.get("a").attributes("href")).toContain("enquire=skybox");
+        expect(sky.get("a").attributes("href")).toBe("/events/1/enquire/skybox");
+        expect(sky.text()).not.toMatch(/₱/);
     });
 
     it("disables a tier before its sales start and shows the date", async () => {
