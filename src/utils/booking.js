@@ -25,6 +25,13 @@ export const tierType = (tier) => (tier?.type === "vip" || tier?.vip ? "vip" : "
 
 export const tierTypeLabel = (tier) => (tierType(tier) === "vip" ? "VIP" : "General admission");
 
+// The short tier name used in stat values: "GA", "VIP", or the tier's own name (Gold, Skybox).
+export function tierShortLabel(tier) {
+    if (tierType(tier) === "vip") return "VIP";
+    const isGa = tier?.id === "ga" || /^general admission$/i.test(tier?.name ?? "");
+    return isGa ? "GA" : (tier?.name ?? "");
+}
+
 // Tiers in the order the administrator set (`sortOrder`, lowest first). Tiers without a
 // `sortOrder` come after, in their array order. Returns a new array.
 export function orderedTiers(tiers) {

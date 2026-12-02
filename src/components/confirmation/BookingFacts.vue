@@ -1,12 +1,22 @@
 <script setup>
     // Event, date, gates and tickets of a booking, as big stat blocks.
     import { computed } from "vue";
-    import DateTime from "../DateTime.vue";
     import StatBlock from "../StatBlock.vue";
-    import { formatTime } from "../../utils/format.js";
+    import { tierShortLabel } from "../../utils/booking.js";
+    import { formatSubBarDate, formatTime } from "../../utils/format.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },
+    });
+
+    // "SB19 · WAKAS AT SIMULA": the first act, then the title (the same join as the checkout strip).
+    const eventName = computed(() =>
+        [props.booking.event.acts?.[0], props.booking.event.title].filter(Boolean).join(" · "),
+    );
+
+    const isoDate = computed(() => {
+        const date = new Date(props.booking.event.startsAt);
+        return Number.isNaN(date.getTime()) ? "" : date.toISOString();
     });
 
     const gates = computed(() =>
@@ -16,16 +26,19 @@
 
 <template>
     <div class="booking-facts" data-test="booking-facts">
-        <StatBlock label="Event">{{ booking.event.title }}</StatBlock>
+        <StatBlock label="Event">{{ eventName }}</StatBlock>
         <StatBlock label="Date">
-            <DateTime :value="booking.event.startsAt" :with-time="false" />
+            <time :datetime="isoDate">{{ formatSubBarDate(booking.event.startsAt) }}</time>
         </StatBlock>
         <StatBlock label="Gates">{{ gates }}</StatBlock>
-        <StatBlock label="Tickets">{{ booking.qty }} × {{ booking.tier.name }}</StatBlock>
+        <StatBlock label="Tickets"
+            >{{ booking.qty }} × {{ tierShortLabel(booking.tier) }}</StatBlock
+        >
     </div>
 </template>
 
 <style scoped>
+    /* Figma 42-1034: one row, 64px between blocks, centred. */
     .booking-facts {
         display: flex;
         flex-wrap: wrap;
@@ -33,20 +46,16 @@
         gap: 32px 64px;
         text-align: left;
     }
-    /* The date is a <time class="mono">: keep the big stat type. */
-    .booking-facts :deep(time) {
-        font: inherit;
-        letter-spacing: inherit;
-    }
+    /* Figma 43-1125: blocks in a column on the page's 24px edge. */
     @media (max-width: 767.98px) {
         .booking-facts {
             flex-direction: column;
-            align-items: center;
-            gap: 24px;
-            text-align: center;
+            align-items: flex-start;
+            align-self: stretch;
+            gap: 19px;
         }
-        .booking-facts :deep(.stat-block) {
-            align-items: center;
+        .booking-facts :deep(.stat-value) {
+            white-space: nowrap;
         }
     }
 </style>

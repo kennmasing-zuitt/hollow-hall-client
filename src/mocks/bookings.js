@@ -285,6 +285,12 @@ function paymentRef() {
     return `${digits.slice(0, 4)} ${digits.slice(4)}`;
 }
 
+// What the card statement would read: "LN*" + first act + first word of the title, in capitals.
+function statementDescriptor(event) {
+    const words = [event.acts?.[0], String(event.title ?? "").split(/\s+/)[0]].filter(Boolean);
+    return `LN*${words.join(" ")}`.toUpperCase();
+}
+
 function build({
     ref,
     userId,
@@ -313,6 +319,7 @@ function build({
         event: {
             id: event.id,
             title: event.title,
+            acts: event.acts ?? [],
             startsAt: event.startsAt,
             doorsAt: event.doorsAt ?? null,
             venue: event.venue,
@@ -329,6 +336,8 @@ function build({
         payment: {
             method: "GCash",
             ref: payRef,
+            // TODO(EBS-41): the real descriptor comes from the payment provider.
+            statementDescriptor: statementDescriptor(event),
             verifiedAt: confirmed ? createdAt : null,
         },
         name: name ?? user?.name ?? "",
