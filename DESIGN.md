@@ -293,30 +293,30 @@ Photography has three looks, each with one job. Organisers upload one colour pho
 
 Four families, each with one job:
 
-- **Big Shoulders Display (800):** monumental words such as event titles in heroes, section words ("TONIGHT", "THIS WEEK"), stats and prices. Set tall and tight. At `display-xl` and `display-lg` it is usually **hollow**: transparent fill with a 1.5px bone stroke (`-webkit-text-stroke`), rendered solid only for the one brightest element on screen. Never use it under 2.5rem.
-- **Instrument Sans:** event names in lists, descriptions, form copy. The only face allowed to form a paragraph, and paragraphs stay short (max 60ch, 3–4 lines on event pages).
-- **Jura (500/700):** labels and buttons, always uppercase with wide tracking. It plays the canvas's whisper text: "WHAT'S ON / ", "VENUE", "BOOK NOW".
+- **Big Shoulders Display (800):** monumental words such as event titles in heroes, section words ("TONIGHT", "THIS WEEK"), stats and prices. Set tall and tight. Hollow (transparent fill, 1.5px bone stroke via `-webkit-text-stroke`) is used only for hero titles (Home, Event detail, VIP experiences) and for the confirmation words ("YOU'RE IN", "WE'LL BE IN TOUCH"). Every other page title is solid: white Big Shoulders 800 at `headline` (3rem) on desktop and 2.5rem on mobile (2.25rem on admin mobile). "MY BOOKINGS" is the one solid `display-lg` title. Checkout steps have no page title. Never use it under 2.25rem (36px). The one exception is the HOLLOW HALL wordmark in the header, which is set at 24-28px.
+- **Instrument Sans:** event names in lists, descriptions, form copy, and list-style navigation (admin sidebar, admin editor steps, account menu rows, profile sidebar), always in sentence case at 16-17px. The only face allowed to form a paragraph. Body paragraphs stay short (max 60ch, 3–4 lines on event pages). Legal and terms notes in `body-sm` ash may run to the full column width (about 700px).
+- **Jura (500/700):** labels, buttons, the public header nav and small text links, always uppercase with wide tracking. It plays the canvas's whisper text: "WHAT'S ON / ", "VENUE", "BOOK NOW".
 - **DM Mono:** everything that would be printed on a ticket: dates, doors, seat/row, price lines, order numbers. Use tabular numbers.
 
 The scale jumps on purpose: a 12px label sits right above a 160px hollow word, with little in between. That jump is the rhythm. Don't fill it with mid-size headings.
 
 ## Layout
 
-- **Grid:** 12 columns, 24px gutters, 64px outer margin on desktop (24px on mobile). Content is left-aligned on hard edges. Centering is reserved for the confirmation screen.
-- **Asymmetry:** pair a dense mass (image, card stack) with an open one (hollow word, empty ink). Never mirror two columns.
-- **Vertical rhythm:** sections are separated by `2xl` (128px) to `3xl` (192px) of empty ink. Every section uses the same pattern: **label → monumental word → quiet data**, varied slightly each time like a repeating riff.
-- **Controlled crossing:** a hero's hollow word may overlap the bottom edge of the hero image by 30–50% of its height, crossing from the light into the dark. That is the only planned overlap. Nothing else touches.
-- **Tempo marks:** carousels and multi-step booking use short horizontal ticks numbered `01–05` (the active tick longer and red), not dots.
-- **Mobile:** display sizes scale down by about 45% (`display-xl` → about 5.5rem), and the hollow stroke stays at 1.5px. The booking button becomes a full-width bar pinned to the bottom of the screen.
+- **Grid:** 12 columns, 64px outer left margin on desktop (24px on mobile). Content is left-aligned on hard edges. Gutters are 24-32px inside grids and about 96px between a main column and a side panel. Side panels keep the width drawn in Figma and may stop short of the right margin (e.g. checkout summary 904-1344, enquiry panel 840-1279, booking detail 640-1240). Photos on sign-in run full-bleed to the right edge. Admin uses a 32px header inset, content from x 280 to 1392 (48px right margin). Centering: see Confirmation.
+- **Asymmetry:** pair a dense mass (image, card stack) with an open one (hollow word, empty ink). Two columns may be near-equal (event detail: 616px content, 96px gutter, 600px panel) when one is text and the other a panel.
+- **Vertical rhythm:** sections are separated by 80px to 192px of empty ink as drawn in each frame (e.g. 80px between Tonight and Pick of the week on Home, 128px above the VIP perks); groups inside a section by 40-56px. Every section uses the same pattern: **label → monumental word → quiet data**, varied slightly each time like a repeating riff.
+**Controlled crossing:** a hero's hollow title may overlap the bottom edge of the hero image by 35–65% of its height, crossing from the light into the dark. A 2-line title puts line 1 inside the image and line 2 across or below the edge. The title is inset 44px from the image's left edge (32px on the VIP hero). Other planned overlaps are listed under Shapes (chips, labels and credits on images).
+- **Tempo marks:** multi-step flows use equal horizontal ticks about 72px long, numbered `01–03` (or "✓ STEP" when finished): the active tick red, finished ticks white, upcoming ticks dim. Never dots. Mobile carousels show the next card peeking at the right edge instead.
+**Mobile:** display sizes scale down by about 45% (`display-xl` → about 5.5rem), and the hollow stroke stays at 1.5px. The primary button sits in the page flow at full content width (342px at 390), inside the summary panel where there is one. Only Event detail also has a pinned bottom bar (hairline on top, "FROM" label over the mono price, red BOOK TICKETS 270px wide); it shows only while the in-panel BOOK TICKETS is out of view, so the two are never on screen together.
 
 Main screens:
 
-1. **Home:** red-duotone hero with a hollow event title crossing its edge; a "Tonight / date / Book" stat strip in `stat` type; a "What's on" list.
-2. **Event list:** grayscale image cards in an asymmetric 2-up rhythm; mono date column on the left.
-3. **Event detail:** hollow title, short paragraph, mono facts block (doors, venue, age, price from), sticky ticket-summary on the right.
-4. **Seat / ticket select:** seat grid of 28px squares; selected seats light red; the running total in white `stat`.
-5. **Checkout:** single column, mono inputs, one red Pay button.
-6. **Confirmation:** the only centered screen; hollow "YOU'RE IN" with the order number in mono, like a stamped serial.
+1. **Home:** search band; red-duotone hero (1312x520) with a 2-line hollow title crossing its edge; a stat strip DATE / GATES / FROM / VENUE (venue in Instrument Sans) with the red BOOK TICKETS; filter chips; "TONIGHT /" cards; Pick of the week; "THIS WEEK /" cards; "LATER THIS MONTH /" rows.
+2. **Event list:** solid title "N EVENTS IN METRO MANILA" with "SORT: SOONEST ▾"; WHEN chips plus PRICE / CATEGORY / AREA dropdown chips and CLEAR; a hairline; the two-column featured pick; a 3-column event-card grid; an "ALSO THIS WEEK · CANCELLED /" block. No pagination on screen (the mock API still pages by 12).
+3. **Event detail:** sub-bar (date · gates · venue, organiser at right), hero with hollow title, LINEUP, ABOUT with "COMPARE VIP AND GA →", GOOD TO KNOW (AGE, GATES, WEATHER, PHOTOS, POLICY, ACCESS), the ticket panel on the right (GATES, SHOW, VENUE, AGE facts and the tier list), full-width FAQ, full-bleed GETTING HERE band.
+4. **Ticket select:** one row per tier with the mono price and its own − n + stepper, so tiers can be combined; sold-out rows dimmed with a SOLD OUT chip; Skybox shows "On request" and "ENQUIRE →". No seat map is used; the seat tokens stay for a later version.
+5. **Checkout:** two columns: step 01 is the ticket picker (DATE and TIME rows with CHANGE, the tier list, "Max 4 tickets per account…"), step 02 is payment (contact card, pay methods, card form, terms); the sticky summary panel (440px) is on the right with the one red button inside it.
+6. **Confirmation:** the only centered screen: green "BOOKING CONFIRMED" label, hollow `display-xl` "YOU'RE IN", mono order number, the stat strip (left-aligned blocks on mobile), "Ticket sent to …" with CHANGE, one red VIEW MY TICKETS, the links ADD TO CALENDAR / DOWNLOAD PDF / GETTING THERE, and the mono receipt lines. Other confirmations (enquiry sent) are left-aligned.
 
 ## Elevation & Depth
 
