@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { mockEvents } from "../src/mocks/events.js";
 import VipPage from "../src/pages/VipPage.vue";
-import { formatPrice } from "../src/utils/format.js";
+import { formatDate, formatPrice } from "../src/utils/format.js";
 import { vipTiers } from "../src/utils/vip.js";
 import { mountAt } from "./helpers.js";
 import { useVipPageTest, withLounge } from "./vipHelpers.js";
@@ -37,12 +37,8 @@ describe("VipPage content", () => {
         });
     });
 
-    it("links to the comparison and the comparison lists GA and VIP rows", async () => {
+    it("the comparison lists GA and VIP rows", async () => {
         const { wrapper } = await mountVip();
-        const link = wrapper
-            .findAll("a")
-            .find((a) => a.text() === "Compare VIP and general admission");
-        expect(link.attributes("href")).toBe("#compare");
         const compare = wrapper.get("#compare");
         const rows = compare.findAll(".vip-compare-row");
         expect(rows.map((r) => r.attributes("data-kind")).slice(0, 2)).toEqual(["ga", "vip"]);
@@ -68,6 +64,66 @@ describe("VipPage content", () => {
         const { wrapper } = await mountVip("/events/2/vip");
         expect(wrapper.find(".vip-story").exists()).toBe(false);
         expect(wrapper.findAll("[data-test=vip-tier]")).toHaveLength(1);
+    });
+});
+
+describe("VipPage hero, intro, price block and perks (EBS-35)", () => {
+    it("has the back link inside the hero and nothing before the hero", async () => {
+        const { wrapper } = await mountVip();
+        const hero = wrapper.get("header.vip-hero");
+        const back = hero.get("a.vip-hero-back");
+        expect(back.text()).toBe("← SB19 · WAKAS AT SIMULA");
+        expect(back.attributes("href")).toBe("/events/1");
+        expect(wrapper.get(".vip-page").element.firstElementChild).toBe(hero.element);
+    });
+
+    it("has no VIP strip, no hero photo credit and no ghost links", async () => {
+        const { wrapper } = await mountVip();
+        const hero = wrapper.get("header.vip-hero");
+        expect(hero.text()).not.toContain("VIP ·");
+        expect(hero.find("time").exists()).toBe(false);
+        expect(hero.find("[class*=credit]").exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("Compare VIP and general admission");
+        expect(wrapper.text()).not.toContain("Back to the event");
+    });
+
+    it("shows the brass label, then the headline", async () => {
+        const { wrapper } = await mountVip();
+        const label = wrapper.get(".vip-intro-label");
+        expect(label.classes()).toContain("vip-label");
+        expect(label.text()).toBe(`YOUR NIGHT · ${formatDate(event1.startsAt)} /`);
+        const headline = wrapper.get(".vip-headline");
+        expect(headline.text()).toBe(event1.vipHeadline);
+        expect(
+            label.element.compareDocumentPosition(headline.element) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    });
+
+    it("has the price block with label, price, note and an inline Book VIP button", async () => {
+        const { wrapper } = await mountVip();
+        const panel = wrapper.get(".vip-panel");
+        expect(panel.get(".vip-label").text()).toBe("VIP STANDING · TIER 1 · 38 LEFT");
+        expect(panel.text()).toContain(formatPrice(12500));
+        expect(panel.get(".vip-panel-note").text()).toBe(
+            "All-in price. 7 and up, under 12 with an adult.",
+        );
+        const book = panel.get("[data-test=vip-book]");
+        expect(book.text()).toBe("Book VIP");
+        expect(book.classes().filter((c) => c.startsWith("d-"))).toEqual([]);
+        expect(wrapper.find(".bookbar").exists()).toBe(false);
+    });
+
+    it("lists the five perk rows in order, with Big Shoulders capitals for titles", async () => {
+        const { wrapper } = await mountVip();
+        const titles = wrapper.findAll(".vip-story h3");
+        expect(titles.map((t) => t.text())).toEqual(event1.vipStory.map((s) => s.title));
+        expect(titles).toHaveLength(5);
+        const story = wrapper.get(".vip-story").text();
+        expect(story).toContain("Watch SB19 run two songs");
+        expect(story).toContain("Only 1,500 wristbands for 25,000 people.");
+        expect(story).toContain("22:30 PHT");
+        expect(wrapper.get(".vip-heading--night").text()).toBe("The VIP night /");
     });
 });
 
@@ -106,7 +162,7 @@ describe("VipPage booking", () => {
         const book = wrapper.get("[data-test=vip-book]");
         expect(book.text()).toBe("Sold out");
         expect(book.attributes("disabled")).toBeDefined();
-        expect(wrapper.get(".bookbar button").attributes("disabled")).toBeDefined();
+        expect(wrapper.find(".bookbar").exists()).toBe(false);
         await book.trigger("click");
         expect(router.currentRoute.value.name).toBe("VipEvent");
     });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mockEvents } from "../src/mocks/events.js";
 import {
+    backLabel,
     compareRows,
     defaultVipTierId,
     gaTier,
@@ -11,6 +12,7 @@ import {
     resolveVipTierId,
     storyTime,
     stripLine,
+    tierLine,
     vipTiers,
 } from "../src/utils/vip.js";
 
@@ -77,6 +79,25 @@ describe("VIP helpers", () => {
     it("storyTime adds PHT to clock times only", () => {
         expect(storyTime("14:00")).toBe("14:00 PHT");
         expect(storyTime("After the show")).toBe("After the show");
+    });
+});
+
+describe("VIP page hero and price helpers", () => {
+    it("backLabel is the lead act and the title in capitals, without a repeated act", () => {
+        expect(backLabel(byId("1"))).toBe("SB19 · WAKAS AT SIMULA");
+        expect(backLabel({ title: "SB19 · Wakas at Simula", acts: ["SB19"] })).toBe(
+            "SB19 · WAKAS AT SIMULA",
+        );
+        expect(backLabel({ title: "Open mic" })).toBe("OPEN MIC");
+        expect(backLabel(null)).toBe("");
+    });
+
+    it("tierLine is the tier name, its VIP number and what is left", () => {
+        const vip = vipTiers(byId("1"))[0];
+        expect(tierLine(vip, 1, now)).toBe("VIP STANDING · TIER 1 · 38 LEFT");
+        expect(tierLine({ ...vip, remaining: undefined, soldOut: true }, 2, now)).toBe(
+            "VIP STANDING · TIER 2 · SOLD OUT",
+        );
     });
 });
 
