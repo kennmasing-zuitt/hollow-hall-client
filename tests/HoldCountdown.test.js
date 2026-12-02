@@ -1,4 +1,6 @@
 import { mount } from "@vue/test-utils";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import HoldCountdown from "../src/components/checkout/HoldCountdown.vue";
@@ -79,5 +81,13 @@ describe("HoldCountdown", () => {
         // The visible time is not a live region, so it is not read every second.
         expect(wrapper.get("[data-test=hold-time]").attributes("aria-live")).toBeUndefined();
         wrapper.unmount();
+    });
+
+    it("sets the time in signal mono, 15px, regular weight", () => {
+        const css = readFileSync(resolve("src/components/checkout/HoldCountdown.vue"), "utf8");
+        const rule = css.match(/\.hold-time\s*\{[^}]*\}/)[0];
+        expect(rule).toContain("var(--ah-signal)");
+        expect(rule).toContain("0.9375rem");
+        expect(rule).toContain("font-weight: 400");
     });
 });
