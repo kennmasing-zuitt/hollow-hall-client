@@ -1,89 +1,103 @@
 <script setup>
     import { computed } from "vue";
-    import { WHEN_OPTIONS } from "../../utils/listingQuery.js";
+    import { AREA_OPTIONS, PRICE_OPTIONS, WHEN_OPTIONS } from "../../utils/listingQuery.js";
+    import ChipSelect from "./ChipSelect.vue";
 
     const props = defineProps({
-        // { when, date, venue }
+        // { when, date, venue, price, category, area }
         filters: { type: Object, required: true },
-        venues: { type: Array, default: () => [] },
+        // Category names from the API.
+        categories: { type: Array, default: () => [] },
         // Makes the field ids unique when the bar is on the page twice (page + sheet).
         idPrefix: { type: String, default: "filter" },
+        // The CLEAR link sits at the far right of the page bar. The sheet has its own.
+        showClear: { type: Boolean, default: true },
     });
-    const emit = defineEmits(["update"]);
+    const emit = defineEmits(["update", "clear"]);
 
-    const active = computed(() => Boolean(props.filters.when || props.filters.venue));
-    // Keep the chosen venue in the list even if the data does not have it any more.
-    const venueOptions = computed(() =>
-        props.filters.venue && !props.venues.includes(props.filters.venue)
-            ? [props.filters.venue, ...props.venues]
-            : props.venues,
-    );
+    const categoryOptions = computed(() => [
+        { value: "", label: "Any category" },
+        ...props.categories.map((name) => ({ value: name, label: name })),
+    ]);
 
     function update(change) {
         emit("update", {
             when: props.filters.when,
             date: props.filters.date,
             venue: props.filters.venue,
+            price: props.filters.price,
+            category: props.filters.category,
+            area: props.filters.area,
             ...change,
         });
     }
 
-    // Pressing the chosen chip again turns it off.
+    // Pressing the chosen chip again shows every date.
     function chooseWhen(value) {
-        update(props.filters.when === value ? { when: "", date: "" } : { when: value, date: "" });
+        update(
+            props.filters.when === value ? { when: "any", date: "" } : { when: value, date: "" },
+        );
     }
 </script>
 
 <template>
     <div class="filter-bar">
-        <div class="filter-group" role="group" :aria-labelledby="`${idPrefix}-when`">
-            <span :id="`${idPrefix}-when`" class="label filter-label">When</span>
-            <div class="filter-chips">
-                <button
-                    v-for="option in WHEN_OPTIONS"
-                    :key="option.value"
-                    type="button"
-                    class="filter-chip label"
-                    :aria-pressed="filters.when === option.value ? 'true' : 'false'"
-                    @click="chooseWhen(option.value)"
-                >
-                    {{ option.label }}
-                </button>
+        <div class="filter-main">
+            <div class="filter-group" role="group" :aria-labelledby="`${idPrefix}-when`">
+                <span :id="`${idPrefix}-when`" class="label filter-label">When</span>
+                <div class="filter-chips">
+                    <button
+                        v-for="option in WHEN_OPTIONS"
+                        :key="option.value"
+                        type="button"
+                        class="filter-chip chip-filter"
+                        :class="{ 'chip-filter-active': filters.when === option.value }"
+                        :aria-pressed="filters.when === option.value ? 'true' : 'false'"
+                        @click="chooseWhen(option.value)"
+                    >
+                        {{ option.label }}
+                    </button>
+                </div>
+            </div>
+
+            <div v-if="filters.when === 'date'" class="filter-group">
+                <label :for="`${idPrefix}-date`" class="label filter-label">Date</label>
+                <input
+                    :id="`${idPrefix}-date`"
+                    type="date"
+                    class="form-control filter-date"
+                    :value="filters.date"
+                    @input="update({ date: $event.target.value })"
+                />
+            </div>
+
+            <div class="filter-group filter-selects">
+                <ChipSelect
+                    :id="`${idPrefix}-price`"
+                    label="Price"
+                    :options="PRICE_OPTIONS"
+                    :model-value="filters.price"
+                    @update:model-value="update({ price: $event })"
+                />
+                <ChipSelect
+                    :id="`${idPrefix}-category`"
+                    label="Category"
+                    :options="categoryOptions"
+                    :model-value="filters.category"
+                    @update:model-value="update({ category: $event })"
+                />
+                <!-- TODO(EBS-n): Metro Manila is the only area until the backend has areas. -->
+                <ChipSelect
+                    :id="`${idPrefix}-area`"
+                    label="Area"
+                    :options="AREA_OPTIONS"
+                    :model-value="filters.area"
+                    @update:model-value="update({ area: $event })"
+                />
             </div>
         </div>
 
-        <div v-if="filters.when === 'date'" class="filter-group">
-            <label :for="`${idPrefix}-date`" class="label filter-label">Date</label>
-            <input
-                :id="`${idPrefix}-date`"
-                type="date"
-                class="form-control filter-date"
-                :value="filters.date"
-                @input="update({ date: $event.target.value })"
-            />
-        </div>
-
-        <div class="filter-group">
-            <label :for="`${idPrefix}-venue`" class="label filter-label">Venue</label>
-            <select
-                :id="`${idPrefix}-venue`"
-                class="form-select filter-select"
-                :value="filters.venue"
-                @change="update({ venue: $event.target.value })"
-            >
-                <option value="">All venues</option>
-                <option v-for="venue in venueOptions" :key="venue" :value="venue">
-                    {{ venue }}
-                </option>
-            </select>
-        </div>
-
-        <button
-            v-if="active"
-            type="button"
-            class="filter-clear label"
-            @click="update({ when: '', date: '', venue: '' })"
-        >
+        <button v-if="showClear" type="button" class="filter-clear label" @click="emit('clear')">
             Clear
         </button>
     </div>
@@ -92,15 +106,24 @@
 <style scoped>
     .filter-bar {
         display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px 32px;
+    }
+    .filter-main {
+        display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 16px 32px;
+        gap: 16px 36px;
     }
     .filter-group {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 12px 16px;
+        gap: 12px 8px;
+    }
+    .filter-selects {
+        gap: 12px 10px;
     }
     .filter-label {
         margin: 0;
@@ -108,50 +131,17 @@
     .filter-chips {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px;
+        gap: 10px;
     }
-    .filter-chip {
-        padding: 10px 14px;
-        border: 1px solid var(--ah-rule);
-        background: transparent;
-        color: var(--ah-bone);
-        transition:
-            color 0.3s ease-out,
-            border-color 0.3s ease-out;
-    }
-    .filter-chip:hover {
-        border-color: var(--ah-signal);
-        color: var(--ah-signal);
-    }
-    .filter-chip[aria-pressed="true"] {
-        border-color: var(--ah-bone);
-        background: var(--ah-bone);
-        color: var(--ah-ink);
-    }
-    .filter-date,
-    .filter-select {
+    .filter-date {
         width: auto;
         min-width: 180px;
+        height: 36px;
+        padding: 0 12px;
+        border-radius: 0;
         color-scheme: dark;
     }
-    .filter-select {
-        height: 48px;
-        padding: 0 40px 0 16px;
-        border: 1px solid var(--ah-rule);
-        border-radius: 0;
-        background-color: var(--ah-ink);
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23ece6dc' stroke-width='1.5' d='m2 5 6 6 6-6'/%3E%3C/svg%3E");
-        color: var(--ah-bone);
-        font: 400 0.8125rem/1.4 var(--ah-font-mono);
-        letter-spacing: 0.08em;
-    }
-    .filter-select:focus {
-        border-color: var(--ah-signal);
-        background-color: var(--ah-stage);
-        box-shadow: none;
-    }
     .filter-clear {
-        margin-left: auto;
         padding: 10px 0;
         border: 0;
         background: transparent;
@@ -165,13 +155,19 @@
         .filter-bar {
             flex-direction: column;
             align-items: stretch;
-            gap: 28px;
+        }
+        .filter-main {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 24px;
         }
         .filter-group {
             flex-direction: column;
             align-items: flex-start;
         }
-        .filter-select,
+        .filter-selects {
+            align-items: stretch;
+        }
         .filter-date {
             width: 100%;
         }

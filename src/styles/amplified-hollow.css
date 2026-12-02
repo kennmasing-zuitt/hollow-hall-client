@@ -598,6 +598,36 @@ input:focus-visible,
     letter-spacing: 0.28em;
 }
 
+/* Filter chip (DESIGN.md "chip-filter"): 1px rule border, 36px tall, ink fill. The chosen one turns
+   bone with ink text (chip-filter-active). Figma 61-2001. */
+.chip-filter {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 15px;
+    border: 1px solid var(--ah-rule);
+    background: transparent;
+    color: var(--ah-bone);
+    font: 500 0.75rem/1 var(--ah-font-label);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition:
+        color 0.3s ease-out,
+        border-color 0.3s ease-out;
+}
+
+.chip-filter:hover {
+    border-color: var(--ah-bone);
+}
+
+.chip-filter-active,
+.chip-filter-active:hover {
+    border-color: var(--ah-bone);
+    background: var(--ah-bone);
+    color: var(--ah-ink);
+}
+
 /* Footer */
 
 .ah-footer {

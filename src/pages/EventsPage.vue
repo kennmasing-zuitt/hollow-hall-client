@@ -1,54 +1,79 @@
 <script setup>
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { useRoute, useRouter } from "vue-router";
+    import ActiveChips from "../components/events/ActiveChips.vue";
+    import CancelledBlock from "../components/events/CancelledBlock.vue";
+    import ChipSelect from "../components/events/ChipSelect.vue";
     import EventCard from "../components/events/EventCard.vue";
     import EventCardSkeleton from "../components/events/EventCardSkeleton.vue";
+    import FeaturedPick from "../components/events/FeaturedPick.vue";
     import FilterBar from "../components/events/FilterBar.vue";
     import FilterSheet from "../components/events/FilterSheet.vue";
-    import ListPagination from "../components/events/ListPagination.vue";
-    import PickOfWeek from "../components/home/PickOfWeek.vue";
     import EmptyState from "../components/state/EmptyState.vue";
     import ErrorState from "../components/state/ErrorState.vue";
     import { searchEvents } from "../services/events.js";
     import { isCancelled } from "../utils/events.js";
-    import { activeFilterCount, parseListingQuery, toListingQuery } from "../utils/listingQuery.js";
-
-    const SEARCH_DELAY_MS = 300;
+    import {
+        activeFilterCount,
+        parseListingQuery,
+        SORT_OPTIONS,
+        toListingQuery,
+        toSearchParams,
+    } from "../utils/listingQuery.js";
 
     const route = useRoute();
     const router = useRouter();
 
     // All state lives in the URL, so refresh and back/forward show the same results.
+    // No `when` in the URL means THIS WEEK. The search box lives in the header band; a ?q= from
+    // there (or from Home) still filters the list.
     const state = computed(() => parseListingQuery(route.query));
-    const stateKey = computed(() => JSON.stringify(toListingQuery(state.value)));
+    const stateKey = computed(() => JSON.stringify(toListingQuery({ ...state.value, page: 1 })));
     const filters = computed(() => ({
         when: state.value.when,
         date: state.value.date,
         venue: state.value.venue,
+        price: state.value.price,
+        category: state.value.category,
+        area: state.value.area,
     }));
     const filterCount = computed(() => activeFilterCount(state.value));
-    const anyActive = computed(() => Boolean(state.value.q) || filterCount.value > 0);
+    const anyActive = computed(
+        () =>
+            Boolean(
+                state.value.q || state.value.venue || state.value.price || state.value.category,
+            ) || state.value.when !== "any",
+    );
 
     const status = ref("loading"); // loading | ready | error
-    const result = ref({ items: [], page: 1, totalPages: 1, total: 0 });
-    const venues = ref([]);
+    const items = ref([]);
+    const categories = ref([]);
 
     // Only the latest request may change the page.
     let requestId = 0;
     let alive = true;
 
+    // The mock API pages by 12; the page asks for every page and shows them all in one list.
+    async function fetchAll(wanted) {
+        const params = toSearchParams({ ...wanted, page: 1 });
+        const first = await searchEvents(params);
+        const all = [...first.items];
+        for (let page = 2; page <= (first.totalPages ?? 1); page += 1) {
+            const next = await searchEvents({ ...params, page: String(page) });
+            all.push(...next.items);
+        }
+        return { items: all, categories: first.categories ?? [] };
+    }
+
     async function load() {
         const id = ++requestId;
-        const wanted = state.value;
         status.value = "loading";
         try {
-            const data = await searchEvents(toListingQuery(wanted));
+            const data = await fetchAll(state.value);
             if (!alive || id !== requestId) return;
-            result.value = data;
-            venues.value = data.venues ?? [];
+            items.value = data.items;
+            categories.value = data.categories;
             status.value = "ready";
-            // A page number past the end (an old link) is moved to the last page.
-            if (data.page !== wanted.page) go({ ...wanted, page: data.page });
         } catch {
             if (!alive || id !== requestId) return;
             status.value = "error";
@@ -64,55 +89,31 @@
         { immediate: true },
     );
 
+    onBeforeUnmount(() => {
+        alive = false;
+    });
+
     // Change the URL. Nothing happens when it would stay the same.
     function go(next) {
-        const query = toListingQuery(next);
+        const query = toListingQuery({ ...next, page: 1 });
         if (JSON.stringify(query) === stateKey.value) return;
         router.replace({ path: "/events", query });
     }
 
-    // Search: the text box keeps its own value; the URL follows 300 ms after typing stops.
-    const searchText = ref(state.value.q);
-    let searchTimer = null;
-    const clearTimer = () => {
-        clearTimeout(searchTimer);
-        searchTimer = null;
-    };
-
-    function applySearch() {
-        clearTimer();
-        // The page only goes back to 1 when the search text really changed.
-        const changed = searchText.value.trim() !== state.value.q;
-        go({ ...state.value, q: searchText.value, page: changed ? 1 : state.value.page });
-    }
-    watch(searchText, () => {
-        clearTimer();
-        // The text already matches the URL (e.g. it was filled from back/forward): nothing to apply.
-        if (searchText.value.trim() === state.value.q) return;
-        searchTimer = setTimeout(applySearch, SEARCH_DELAY_MS);
-    });
-    // Back/forward or Clear changed the URL: show its text.
-    watch(
-        () => state.value.q,
-        (q) => {
-            if (q !== searchText.value.trim()) {
-                clearTimer();
-                searchText.value = q;
-            }
-        },
-    );
-    onBeforeUnmount(() => {
-        alive = false;
-        clearTimer();
-    });
-
     function setFilters(next) {
-        go({ ...state.value, ...next, q: searchText.value, page: 1 });
+        go({ ...state.value, ...next });
     }
+    function setSort(sort) {
+        go({ ...state.value, sort });
+    }
+    // CLEAR: every date, no other filter, no search text.
     function clearAll() {
-        searchText.value = "";
-        clearTimer();
-        go({});
+        go({ when: "any" });
+    }
+    // The × on a phone chip: THIS WEEK goes to every date, the area to all areas.
+    function removeChip(key) {
+        if (key === "when") setFilters({ when: "any", date: "" });
+        else if (key === "area") setFilters({ area: "any" });
     }
 
     // Mobile filter sheet. "Show N events" counts the draft filters before they are applied.
@@ -124,8 +125,10 @@
         const id = ++previewId;
         previewCount.value = null;
         try {
-            const data = await searchEvents(toListingQuery({ ...state.value, ...draft, page: 1 }));
-            if (id === previewId && alive) previewCount.value = data.total;
+            const data = await fetchAll({ ...state.value, ...draft });
+            if (id === previewId && alive) {
+                previewCount.value = data.items.filter((event) => !isCancelled(event)).length;
+            }
         } catch {
             // The button then says "Show events".
         }
@@ -135,61 +138,73 @@
         setFilters(draft);
     }
 
-    // The pick leads page 1 as the featured block (one faded photo on the screen).
-    const featured = computed(() => {
-        const first = result.value.items[0];
-        return result.value.page === 1 && first?.pick && !isCancelled(first) ? first : null;
-    });
-    const cards = computed(() =>
-        featured.value ? result.value.items.slice(1) : result.value.items,
-    );
+    // Cancelled events come out of the grid and the count into their own block.
+    const live = computed(() => items.value.filter((event) => !isCancelled(event)));
+    const cancelled = computed(() => items.value.filter((event) => isCancelled(event)));
+    // The pick leads the list as the featured block (one faded photo on the screen).
+    const featured = computed(() => (live.value[0]?.pick ? live.value[0] : null));
+    const cards = computed(() => (featured.value ? live.value.slice(1) : live.value));
 
     const countWord = computed(() => {
         if (status.value === "loading") return "Searching…";
         if (status.value === "error") return "Events";
-        return `${result.value.total} ${result.value.total === 1 ? "EVENT" : "EVENTS"} IN METRO MANILA`;
+        const count = live.value.length;
+        return `${count} ${count === 1 ? "EVENT" : "EVENTS"} IN METRO MANILA`;
     });
 </script>
 
 <template>
     <section class="events-page">
         <header class="events-head">
-            <div class="label-lg">What's on /</div>
-            <h1 class="display page-title events-count" aria-live="polite">{{ countWord }}</h1>
-
-            <form class="events-search" role="search" @submit.prevent="applySearch">
-                <label for="events-q" class="visually-hidden">Search events or acts</label>
-                <input
-                    id="events-q"
-                    v-model="searchText"
-                    type="search"
-                    class="form-control"
-                    placeholder="Search events or acts"
-                    autocomplete="off"
+            <div class="label">What's on /</div>
+            <div class="events-title-row">
+                <h1 class="display page-title events-count" aria-live="polite">{{ countWord }}</h1>
+                <ChipSelect
+                    id="events-sort"
+                    class="events-sort d-none d-md-inline-flex"
+                    variant="plain"
+                    label="Sort"
+                    :options="SORT_OPTIONS"
+                    :model-value="state.sort"
+                    @update:model-value="setSort"
                 />
-            </form>
+            </div>
 
-            <div class="events-filters">
-                <FilterBar
-                    class="d-none d-md-flex"
-                    :filters="filters"
-                    :venues="venues"
-                    @update="setFilters"
-                />
-                <button
-                    type="button"
-                    class="btn btn-outline d-md-none events-filters-open"
-                    @click="sheetOpen = true"
-                >
-                    {{ filterCount > 0 ? `Filters · ${filterCount}` : "Filters" }}
-                </button>
+            <FilterBar
+                class="events-filters d-none d-md-flex"
+                :filters="filters"
+                :categories="categories"
+                @update="setFilters"
+                @clear="clearAll"
+            />
+
+            <div class="events-phone d-md-none">
+                <div class="events-phone-buttons">
+                    <button
+                        type="button"
+                        class="btn btn-outline events-filters-open"
+                        @click="sheetOpen = true"
+                    >
+                        {{ filterCount > 0 ? `Filters · ${filterCount}` : "Filters" }}
+                    </button>
+                    <ChipSelect
+                        id="events-sort-phone"
+                        class="events-sort-phone"
+                        variant="outline"
+                        label="Sort"
+                        :options="SORT_OPTIONS"
+                        :model-value="state.sort"
+                        @update:model-value="setSort"
+                    />
+                </div>
+                <ActiveChips :filters="filters" @remove="removeChip" />
             </div>
         </header>
 
         <FilterSheet
             :open="sheetOpen"
             :filters="filters"
-            :venues="venues"
+            :categories="categories"
             :count="previewCount"
             @draft="previewDraft"
             @apply="applySheet"
@@ -201,37 +216,38 @@
             <ErrorState
                 v-else-if="status === 'error'"
                 title="Could not load events"
-                message="Check your connection and try again. Your search and filters are kept."
+                message="Check your connection and try again. Your filters are kept."
                 retryable
                 @retry="load"
             />
-            <EmptyState
-                v-else-if="result.items.length === 0"
-                :title="anyActive ? 'No events match' : 'No events yet'"
-                :message="
-                    anyActive
-                        ? 'Try a different name, day or venue, or clear the filters.'
-                        : 'No upcoming events right now. Check back soon.'
-                "
-            >
-                <button v-if="anyActive" type="button" class="btn btn-primary" @click="clearAll">
-                    Clear filters
-                </button>
-            </EmptyState>
             <template v-else>
+                <EmptyState
+                    v-if="live.length === 0"
+                    :title="anyActive ? 'No events match' : 'No events yet'"
+                    :message="
+                        anyActive
+                            ? 'Try a different day, price or category, or clear the filters.'
+                            : 'No upcoming events right now. Check back soon.'
+                    "
+                >
+                    <button
+                        v-if="anyActive"
+                        type="button"
+                        class="btn btn-primary"
+                        @click="clearAll"
+                    >
+                        Clear filters
+                    </button>
+                </EmptyState>
                 <section v-if="featured" class="events-featured" aria-label="Pick of the week">
-                    <PickOfWeek :event="featured" />
+                    <FeaturedPick :event="featured" />
                 </section>
                 <ul v-if="cards.length" class="events-grid">
                     <li v-for="event in cards" :key="event.id">
                         <EventCard :event="event" />
                     </li>
                 </ul>
-                <ListPagination
-                    :page="result.page"
-                    :total-pages="result.totalPages"
-                    :state="state"
-                />
+                <CancelledBlock class="events-cancelled" :events="cancelled" />
             </template>
         </div>
     </section>
@@ -239,24 +255,50 @@
 
 <style scoped>
     .events-page {
-        padding: 64px 0 128px;
+        padding: 62px 0 128px;
     }
+    /* The head runs edge to edge so its closing rule does too. */
     .events-head {
-        margin-bottom: 48px;
+        margin: 0 calc(-1 * var(--ah-margin)) 42px;
+        padding: 0 var(--ah-margin) 33px;
+        border-bottom: 1px solid var(--ah-rule);
+    }
+    .events-title-row {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 24px;
+        margin: 4px 0 21px;
     }
     .events-count {
-        margin: 12px 0 32px;
+        margin: 0;
     }
-    .events-search {
-        max-width: 520px;
-        margin-bottom: 24px;
+    .events-sort {
+        flex: none;
+        margin-bottom: -9px;
+    }
+    .events-phone {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        margin-top: 20px;
+    }
+    .events-phone-buttons {
+        display: flex;
+        gap: 10px;
     }
     .events-filters-open {
-        width: 100%;
+        flex: 1;
+        height: 40px;
+        padding: 0 12px;
         justify-content: center;
+        font-size: 0.6875rem;
+    }
+    .events-sort-phone {
+        flex: 1;
     }
     .events-featured {
-        margin-bottom: 48px;
+        margin-bottom: 40px;
     }
     .events-grid {
         display: grid;
@@ -270,10 +312,13 @@
         display: block;
         min-width: 0;
     }
+    .events-cancelled {
+        margin-top: 72px;
+    }
     @media (min-width: 768px) {
         .events-grid {
             grid-template-columns: repeat(2, 1fr);
-            gap: 32px;
+            gap: 58px 32px;
         }
     }
     @media (min-width: 1104px) {
@@ -283,10 +328,14 @@
     }
     @media (max-width: 767.98px) {
         .events-page {
-            padding: 40px 0 64px;
+            padding: 32px 0 64px;
         }
-        .events-search {
-            max-width: none;
+        .events-head {
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+        }
+        .events-title-row {
+            margin-bottom: 0;
         }
     }
 </style>

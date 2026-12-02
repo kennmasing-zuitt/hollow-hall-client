@@ -3,8 +3,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 import FilterSheet from "../src/components/events/FilterSheet.vue";
 
-const filters = { when: "", date: "", venue: "" };
-const venues = ["Lounge, Makati", "The Basement, Manila"];
+const filters = {
+    when: "week",
+    date: "",
+    price: "",
+    category: "",
+    area: "metro-manila",
+};
+const categories = ["Bands", "OPM"];
 let wrapper;
 
 afterEach(() => {
@@ -14,7 +20,7 @@ afterEach(() => {
 
 async function openSheet(props = {}) {
     wrapper = mount(FilterSheet, {
-        props: { open: false, filters, venues, count: 7, ...props },
+        props: { open: false, filters, categories, count: 7, ...props },
         attachTo: document.body,
     });
     await wrapper.setProps({ open: true });
@@ -24,7 +30,7 @@ async function openSheet(props = {}) {
 
 describe("FilterSheet", () => {
     it("renders nothing while closed", () => {
-        wrapper = mount(FilterSheet, { props: { open: false, filters, venues } });
+        wrapper = mount(FilterSheet, { props: { open: false, filters, categories } });
         expect(wrapper.find("[role=dialog]").exists()).toBe(false);
     });
 
@@ -55,32 +61,46 @@ describe("FilterSheet", () => {
         opener.remove();
     });
 
+    it("has price, category and area chips, no venue select and no page-bar CLEAR", async () => {
+        await openSheet();
+        const ids = wrapper.findAll("select").map((select) => select.attributes("id"));
+        expect(ids).toEqual(["sheet-price", "sheet-category", "sheet-area"]);
+        expect(wrapper.text()).not.toMatch(/venue/i);
+        expect(wrapper.find(".filter-clear").exists()).toBe(false);
+    });
+
     it("applies the draft filters, and shows the count on the button", async () => {
         await openSheet();
         expect(wrapper.get(".sheet-apply").text()).toBe("Show 7 events");
         await wrapper
             .findAll(".filter-chip")
-            .find((b) => b.text() === "This week")
+            .find((b) => b.text() === "This month")
             .trigger("click");
-        await wrapper.get("select").setValue("Lounge, Makati");
-        expect(wrapper.emitted("draft").at(-1)[0]).toEqual({
-            when: "week",
+        await wrapper.get("#sheet-price").setValue("free");
+        await wrapper.get("#sheet-category").setValue("OPM");
+        const expected = {
+            when: "month",
             date: "",
-            venue: "Lounge, Makati",
-        });
+            price: "free",
+            category: "OPM",
+            area: "metro-manila",
+        };
+        expect(wrapper.emitted("draft").at(-1)[0]).toEqual(expected);
         await wrapper.get(".sheet-apply").trigger("click");
-        expect(wrapper.emitted("apply")[0][0]).toEqual({
-            when: "week",
-            date: "",
-            venue: "Lounge, Makati",
-        });
+        expect(wrapper.emitted("apply")[0][0]).toEqual(expected);
     });
 
-    it("starts from the applied filters and Clear resets the draft", async () => {
-        await openSheet({ filters: { when: "today", date: "", venue: "Lounge, Makati" } });
-        expect(wrapper.get("select").element.value).toBe("Lounge, Makati");
+    it("starts from the applied filters and Clear resets the draft to every date", async () => {
+        await openSheet({ filters: { ...filters, when: "today", price: "free" } });
+        expect(wrapper.get("#sheet-price").element.value).toBe("free");
         await wrapper.get(".sheet-clear").trigger("click");
-        expect(wrapper.emitted("draft").at(-1)[0]).toEqual({ when: "", date: "", venue: "" });
+        expect(wrapper.emitted("draft").at(-1)[0]).toEqual({
+            when: "any",
+            date: "",
+            price: "",
+            category: "",
+            area: "metro-manila",
+        });
     });
 
     it("says Show events while the count is unknown and uses the singular for one", async () => {

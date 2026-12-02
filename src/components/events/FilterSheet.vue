@@ -1,18 +1,25 @@
 <script setup>
     import { nextTick, onBeforeUnmount, ref, watch } from "vue";
+    import { DEFAULT_AREA, DEFAULT_WHEN } from "../../utils/listingQuery.js";
     import FilterBar from "./FilterBar.vue";
 
     const props = defineProps({
         open: { type: Boolean, default: false },
-        // { when, date, venue } now applied on the page
+        // { when, date, price, category, area } now applied on the page
         filters: { type: Object, required: true },
-        venues: { type: Array, default: () => [] },
+        categories: { type: Array, default: () => [] },
         // How many events the draft filters give. null while unknown.
         count: { type: Number, default: null },
     });
     const emit = defineEmits(["close", "apply", "draft"]);
 
-    const draft = ref({ when: "", date: "", venue: "" });
+    const draft = ref({
+        when: DEFAULT_WHEN,
+        date: "",
+        price: "",
+        category: "",
+        area: DEFAULT_AREA,
+    });
     const panel = ref(null);
     const closeButton = ref(null);
     let opener = null;
@@ -21,7 +28,13 @@
         "a[href], button:not([disabled]), input, select, [tabindex]:not([tabindex='-1'])";
 
     function setDraft(next) {
-        draft.value = { when: next.when, date: next.date, venue: next.venue };
+        draft.value = {
+            when: next.when,
+            date: next.date,
+            price: next.price,
+            category: next.category,
+            area: next.area,
+        };
         emit("draft", draft.value);
     }
 
@@ -101,12 +114,26 @@
                     Close ×
                 </button>
             </div>
-            <FilterBar id-prefix="sheet" :filters="draft" :venues="venues" @update="setDraft" />
+            <FilterBar
+                id-prefix="sheet"
+                :filters="draft"
+                :categories="categories"
+                :show-clear="false"
+                @update="setDraft"
+            />
             <div class="sheet-actions">
                 <button
                     type="button"
                     class="sheet-clear label"
-                    @click="setDraft({ when: '', date: '', venue: '' })"
+                    @click="
+                        setDraft({
+                            when: 'any',
+                            date: '',
+                            price: '',
+                            category: '',
+                            area: DEFAULT_AREA,
+                        })
+                    "
                 >
                     Clear
                 </button>
