@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import AccountPage from "./pages/AccountPage.vue";
+import BookingDetailPage from "./pages/BookingDetailPage.vue";
 import CheckoutPage from "./pages/CheckoutPage.vue";
 import ConfirmationPage from "./pages/ConfirmationPage.vue";
 import ErrorPage from "./pages/ErrorPage.vue";
@@ -68,10 +69,9 @@ export const routes = [
         meta: { title: "My bookings", requiresAuth: true },
     },
     {
-        // TODO(EBS-13): EBS-13 builds the booking details page.
         path: "/bookings/:ref",
         name: "BookingDetail",
-        component: PlaceholderPage,
+        component: BookingDetailPage,
         meta: { title: "Booking", requiresAuth: true },
     },
     ...placeholders.map(({ path, name, title, ...access }) => ({

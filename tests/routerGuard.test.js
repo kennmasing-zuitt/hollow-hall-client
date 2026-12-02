@@ -48,6 +48,14 @@ describe("router guard", () => {
         expect(route.query.redirect).toBe(path);
     });
 
+    it("a guest opening booking details lands on sign-in and keeps the link", async () => {
+        const { router } = await createTestApp({ guard: true });
+        const path = "/bookings/HB-260418-0731";
+        const route = await go(router, path);
+        expect(route.name).toBe("SignIn");
+        expect(route.query.redirect).toBe(path);
+    });
+
     it("after sign-in the user is back on the same event, tier and quantity", async () => {
         const { router } = await createTestApp({ guard: true });
         await go(router, checkout);
