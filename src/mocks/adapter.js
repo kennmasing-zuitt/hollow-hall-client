@@ -27,6 +27,7 @@ import {
 } from "./enquiries.js";
 import { mockEvents } from "./events.js";
 import { createHold, getHold, releaseHold, resetHolds } from "./holds.js";
+import { createPayment, getPayment, getPaymentOptions, resetPayments } from "./payments.js";
 import { validateEmail, validateName, validatePassword } from "../utils/authForm.js";
 import { paginate, searchEvents } from "../utils/eventSearch.js";
 import { fullNameOf, normalizeProfile, validateProfile } from "../utils/profile.js";
@@ -51,6 +52,7 @@ export function resetMockServer() {
     server.csrf = null;
     server.users = mockUsers.map((user) => ({ ...user }));
     resetHolds();
+    resetPayments();
     resetBookings();
     resetAdminEvents();
     resetEnquiries();
@@ -224,6 +226,27 @@ const routes = [
         path: /^\/holds\/([^/]+)$/,
         auth: true,
         handle: ({ params }) => releaseHold(decodeURIComponent(params[0]), currentUser()),
+    },
+    // The payment step (EBS-20). Done in mocks/payments.js. No card data is ever sent.
+    // TODO(EBS-20): paths and shapes are guesses until the backend exists.
+    {
+        method: "get",
+        path: /^\/holds\/([^/]+)\/payment-options$/,
+        auth: true,
+        handle: ({ params }) => getPaymentOptions(decodeURIComponent(params[0]), currentUser()),
+    },
+    {
+        method: "post",
+        path: /^\/holds\/([^/]+)\/payments$/,
+        auth: true,
+        handle: ({ params, body }) =>
+            createPayment(decodeURIComponent(params[0]), body, currentUser()),
+    },
+    {
+        method: "get",
+        path: /^\/payments\/([^/]+)$/,
+        auth: true,
+        handle: ({ params }) => getPayment(decodeURIComponent(params[0]), currentUser()),
     },
     // Skybox enquiries (EBS-17). No payment, no hold. Done in mocks/enquiries.js.
     // TODO(EBS-17): path and shapes are guesses until the backend exists.

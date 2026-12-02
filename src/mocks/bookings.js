@@ -375,9 +375,9 @@ export function getBooking(ref, user) {
         : [404, { message: "Booking not found." }];
 }
 
-// Not an endpoint: for tests now and for the payment step (EBS-20) later. Makes a booking
-// from a hold. `confirmInMs` is how long a pending booking waits before it reads as confirmed.
-// TODO(EBS-20): the payment step creates the booking on the server; this helper goes away.
+// Not an endpoint. Makes a booking from a hold: the mock payment server (mocks/payments.js)
+// calls it when a payment succeeds, and tests use it to seed bookings. `confirmInMs` is how
+// long a pending booking waits before it reads as confirmed.
 export function createBooking({
     hold,
     userId,
