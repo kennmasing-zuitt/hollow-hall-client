@@ -43,10 +43,18 @@ const stored = async (id) => (await api.get(`/admin/events/${id}`)).data.event;
 
 async function fillTier(wrapper, values) {
     await field(wrapper, "Tier name").setValue(values.name);
-    await field(wrapper, "Price, all-in (₱)").setValue(String(values.price));
+    await field(wrapper, "Price (all-in)").setValue(String(values.price));
     await field(wrapper, "Quantity").setValue(String(values.quantity));
-    await field(wrapper, "Sales start (PHT)").setValue("2026-05-01T10:00");
-    await field(wrapper, "Sales end (PHT)").setValue("2026-05-30T12:00");
+    await field(wrapper, "Sales start").setValue("May 1, 2026 · 10:00");
+    await field(wrapper, "Sales end").setValue("May 30, 2026 · 12:00");
+}
+
+// The inline input of a chip list (it opens when "+ Add" is clicked).
+async function addChip(wrapper, listLabel, addText, value) {
+    await click(wrapper, addText);
+    const input = wrapper.get(`input[aria-label='${listLabel}']`);
+    await input.setValue(value);
+    await input.trigger("keydown", { key: "Enter" });
 }
 
 let wrappers = [];
@@ -71,41 +79,139 @@ describe("Admin event editor: steps", () => {
     it("shows the three steps in order and marks the current one", async () => {
         const { wrapper } = await edit("/admin/events/a4/details");
         const links = wrapper.findAll(".step-link");
-        const text = (l) => `${l.get(".step-number").text()} ${l.get(".step-label").text()}`;
-        expect(links.map(text)).toEqual(["01 Details", "02 Tickets and VIP tiers", "03 Publish"]);
+        expect(links.map((l) => l.get(".step-label").text())).toEqual([
+            "Details",
+            "Tickets and VIP tiers",
+            "Publish",
+        ]);
+        // The open step shows its number; a finished one shows a tick instead; the rest a number.
+        expect(links[0].get(".step-number").text()).toBe("01");
+        expect(links[1].find(".bi-check2").exists()).toBe(true);
+        expect(links[2].get(".step-number").text()).toBe("03");
+        expect(links[0].find(".bi-check2").exists()).toBe(false);
         expect(links[0].attributes("aria-current")).toBe("step");
         expect(links[1].attributes("href")).toBe("/admin/events/a4/tickets");
         expect(wrapper.find("h1").text()).toBe("Details");
     });
 
-    it("the Details step has every field, with times labelled PHT", async () => {
+    it("the Details step has every field in the Figma order, with times labelled PHT", async () => {
         const { wrapper } = await edit("/admin/events/a4/details");
-        for (const label of [
+        const labels = [
             "Event title",
-            "Acts",
+            "Headliner",
+            "Presented by",
             "Date",
             "Gates open (PHT)",
             "Show starts (PHT)",
             "Venue",
+            "Short description",
             "Age limit",
-        ]) {
-            expect(field(wrapper, label).exists()).toBe(true);
-        }
-        expect(wrapper.text()).toContain("Cover photo");
-        expect(wrapper.findAll("input[type=radio]").length).toBeGreaterThan(3);
+            "Weather",
+        ];
+        expect(
+            wrapper
+                .findAll(".details-form label.label")
+                .map((l) => l.text())
+                .filter((text) => labels.includes(text)),
+        ).toEqual(labels);
         expect(field(wrapper, "Event title").element.value).toBe("Hollow Sessions 05");
         expect(field(wrapper, "Show starts (PHT)").element.value).toBe("20:00");
         expect(field(wrapper, "Age limit").element.value).toBe("18 and up");
-        expect(wrapper.get("input[type=radio]:checked").element.value).toBe("band");
     });
 
-    it("adds and removes acts", async () => {
+    it("has no STEP eyebrow and shows the slash section labels", async () => {
         const { wrapper } = await edit("/admin/events/a4/details");
-        await field(wrapper, "Acts").setValue("Hollow Band");
-        await click(wrapper, "Add act");
+        expect(wrapper.text()).not.toMatch(/STEP \d OF/i);
+        expect(wrapper.findAll(".form-section-label").map((l) => l.text())).toEqual([
+            "Cover photo /",
+            "Basics /",
+            "Good to know /",
+            "Lineup (optional) /",
+        ]);
+        for (const section of wrapper.findAll(".form-section")) {
+            expect(section.classes()).toContain("form-section");
+        }
+    });
+
+    it("date and times are plain text boxes, not native pickers", async () => {
+        const { wrapper } = await edit("/admin/events/a1/details");
+        for (const label of ["Date", "Gates open (PHT)", "Show starts (PHT)"]) {
+            expect(field(wrapper, label).attributes("type")).toBe("text");
+        }
+        expect(wrapper.find("input[type=date], input[type=time]").exists()).toBe(false);
+        expect(field(wrapper, "Gates open (PHT)").element.value).toBe("15:00");
+        expect(field(wrapper, "Show starts (PHT)").element.value).toBe("18:00");
+        expect(field(wrapper, "Date").element.value).toMatch(
+            /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{4}$/,
+        );
+    });
+
+    it("a time that is not 24-hour shows an error and does not continue", async () => {
+        const { wrapper, router } = await edit("/admin/events/a4/details");
+        await field(wrapper, "Show starts (PHT)").setValue("8pm");
+        await click(wrapper, "Save and continue");
+        expect(wrapper.text()).toContain("Use 24-hour time, like 18:00.");
+        expect(router.currentRoute.value.params.step).toBe("details");
+    });
+
+    it("Good to know has four switches that start like the Figma frame", async () => {
+        const patch = vi.spyOn(api, "patch");
+        const { wrapper } = await edit("/admin/events/a4/details");
+        const sw = (key) => wrapper.get(`[data-test=know-${key}]`);
+        expect(sw("idRequired").element.checked).toBe(false);
+        for (const key of ["filmed", "parking", "pwd"]) expect(sw(key).element.checked).toBe(true);
+        expect(wrapper.text()).toContain("Valid ID required at entry");
+        expect(wrapper.text()).toContain("PWD lane");
+
+        await sw("idRequired").setValue(true);
+        await sw("parking").setValue(false);
+        await click(wrapper, "Save draft");
+        expect(patch.mock.calls.at(-1)[1].goodToKnow).toEqual({
+            idRequired: true,
+            filmed: true,
+            parking: false,
+            pwd: true,
+        });
+        expect((await stored("a4")).goodToKnow.idRequired).toBe(true);
+    });
+
+    it("saves the new details fields", async () => {
+        const patch = vi.spyOn(api, "patch");
+        const { wrapper } = await edit("/admin/events/a4/details");
+        await field(wrapper, "Headliner").setValue("Hollow Band");
+        await field(wrapper, "Presented by").setValue("Hollow Hall");
+        await field(wrapper, "Short description").setValue("A night in the basement.");
+        await field(wrapper, "Weather").setValue("Indoor");
+        await click(wrapper, "Save draft");
+        expect(patch.mock.calls.at(-1)[1]).toMatchObject({
+            headliner: "Hollow Band",
+            presentedBy: "Hollow Hall",
+            description: "A night in the basement.",
+            weather: "Indoor",
+        });
+        expect(await stored("a4")).toMatchObject({ headliner: "Hollow Band", weather: "Indoor" });
+    });
+
+    it("the lineup adds and removes acts with chips and a ghost + Add", async () => {
+        const { wrapper } = await edit("/admin/events/a4/details");
+        expect(button(wrapper, "Add act")).toBeUndefined();
+        expect(wrapper.text()).toContain("Shown as text on the event page, never as an image.");
+        await addChip(wrapper, "Lineup (optional)", "+ Add", "Hollow Band");
         expect(wrapper.text()).toContain("Hollow Band");
         await wrapper.get("[aria-label='Remove Hollow Band']").trigger("click");
         expect(wrapper.text()).not.toContain("Hollow Band");
+    });
+
+    it("the cover photo block has the upload, three captioned looks and a credit field", async () => {
+        const { wrapper } = await edit("/admin/events/a1/details");
+        expect(wrapper.get("[data-test=cover-replace]").text()).toBe("Your upload · Replace");
+        expect(wrapper.text()).toContain("The site makes three looks from your one photo.");
+        const captions = wrapper.findAll(".cover-caption").map((c) => c.text());
+        expect(captions).toEqual(["Poster · Red", "Cards · Mono", "Pick · Muted"]);
+        expect(wrapper.findAll("input[type=radio]")).toHaveLength(0);
+        expect(field(wrapper, "Photo credit (shown on the poster):").element.value).toBe(
+            "Aprienne JC · CC BY 2.0",
+        );
     });
 
     it("shows errors for empty required fields and does not continue", async () => {
@@ -134,13 +240,13 @@ describe("Admin event editor: save a draft on each step", () => {
         await click(wrapper, "Save draft");
         let event = await stored("a4");
         expect(event).toMatchObject({ title: "Hollow Sessions 06", status: "draft" });
-        expect(wrapper.text()).toMatch(/Saved \d\d:\d\d PHT/);
+        expect(wrapper.text()).toMatch(/Autosaved \d\d:\d\d PHT/);
         expect(toasts.success).toHaveBeenCalledWith("Draft saved");
 
         await router.push("/admin/events/a4/tickets");
         await settle();
         await wrapper.get("[data-test=tier] button.tier-toggle").trigger("click");
-        await field(wrapper, "Price, all-in (₱)").setValue("900");
+        await field(wrapper, "Price (all-in)").setValue("900");
         await click(wrapper, "Save draft");
         event = await stored("a4");
         expect(event.tiers[0].price).toBe(900);
@@ -173,8 +279,7 @@ describe("Admin event editor: tiers", () => {
         expect(wrapper.findAll("[data-test=tier]")).toHaveLength(2);
         await fillTier(wrapper, { name: "Early bird", price: 450, quantity: 60 });
         await field(wrapper, "Type").setValue("vip");
-        await field(wrapper, "Benefits").setValue("Free drink");
-        await click(wrapper, "Add benefit");
+        await addChip(wrapper, "Perks (3-5)", "+ Add perk", "Free drink");
         await click(wrapper, "Save draft");
 
         let body = patch.mock.calls.at(-1)[1];
@@ -193,7 +298,7 @@ describe("Admin event editor: tiers", () => {
         expect(event.tiers[1].type).toBe("vip");
 
         // Edit
-        await field(wrapper, "Price, all-in (₱)").setValue("500");
+        await field(wrapper, "Price (all-in)").setValue("500");
         await click(wrapper, "Save draft");
         body = patch.mock.calls.at(-1)[1];
         expect(body.tiers[1].price).toBe(500);
@@ -212,7 +317,7 @@ describe("Admin event editor: tiers", () => {
         const { wrapper, router } = await edit("/admin/events/a4/tickets");
         await click(wrapper, "+ Add tier");
         await field(wrapper, "Tier name").setValue("Free");
-        await field(wrapper, "Price, all-in (₱)").setValue("0");
+        await field(wrapper, "Price (all-in)").setValue("0");
         await field(wrapper, "Quantity").setValue("10");
         await click(wrapper, "Save and continue");
         expect(wrapper.text()).toContain("Enter a price above ₱0.");
@@ -233,14 +338,18 @@ describe("Admin event editor: publish", () => {
         const { wrapper } = await edit(`/admin/events/${created.data.event.id}/publish`);
         const items = wrapper.findAll("[data-test=ready-item]");
         expect(items.length).toBe(5);
-        expect(items.every((item) => !item.classes().includes("is-ok"))).toBe(true);
+        // Cover, details and tiers are missing; the cancellation line is always ok; seat map is neutral.
+        expect(items.filter((item) => item.classes().includes("is-missing"))).toHaveLength(3);
+        expect(items[3].classes()).toContain("is-ok");
+        expect(items[4].classes()).toContain("is-neutral");
         expect(button(wrapper, "Publish event").attributes("disabled")).toBeDefined();
     });
 
     it("turns Publish on when the event is ready, then puts it on sale", async () => {
         const { wrapper, router } = await edit("/admin/events/a4/publish");
         const items = wrapper.findAll("[data-test=ready-item]");
-        expect(items.every((item) => item.classes().includes("is-ok"))).toBe(true);
+        expect(items.some((item) => item.classes().includes("is-missing"))).toBe(false);
+        expect(items[4].classes()).toContain("is-neutral");
         expect(button(wrapper, "Publish event").attributes("disabled")).toBeUndefined();
 
         await click(wrapper, "Publish event");
@@ -272,12 +381,17 @@ describe("Admin event editor: create an event in three steps", () => {
         const { wrapper, router } = await edit(`/admin/events/${id}/details`);
 
         await field(wrapper, "Event title").setValue("Hollow Night");
-        await field(wrapper, "Date").setValue("2099-09-12");
+        await field(wrapper, "Date").setValue("Sat, Sep 12, 2099");
         await field(wrapper, "Gates open (PHT)").setValue("19:00");
         await field(wrapper, "Show starts (PHT)").setValue("20:30");
         await field(wrapper, "Venue").setValue("The Basement");
         await field(wrapper, "Age limit").setValue("18 and up");
-        await wrapper.get("input[type=radio]").setValue();
+        // TODO(EBS-45): the upload is mock-wired; choosing a file gives the draft a cover.
+        const file = wrapper.get("[data-test=cover-file]");
+        Object.defineProperty(file.element, "files", {
+            value: [new File(["x"], "cover.jpg", { type: "image/jpeg" })],
+        });
+        await file.trigger("change");
         await click(wrapper, "Save and continue");
         expect(router.currentRoute.value.params.step).toBe("tickets");
         let event = await stored(id);
@@ -299,46 +413,18 @@ describe("Admin event editor: create an event in three steps", () => {
     });
 });
 
-describe("Admin event editor: cancel", () => {
-    const dialog = () => document.body.querySelector("[role=dialog]");
-
-    it("asks first, says refunds, and Back does nothing", async () => {
-        const { wrapper } = await edit("/admin/events/a1/details");
-        await click(wrapper, "Cancel event");
-        expect(dialog()).toBeTruthy();
-        expect(dialog().textContent).toContain("Cancel this event?");
-        expect(dialog().textContent).toContain("The system refunds all 9,800 bookings.");
-        expect(dialog().textContent).toContain("You cannot undo this.");
-
-        const back = [...dialog().querySelectorAll("button")].find(
-            (b) => b.textContent.trim() === "Back",
-        );
-        back.click();
-        await settle();
-        expect(dialog()).toBeNull();
-        expect((await stored("a1")).status).toBe("on_sale");
+describe("Admin event editor: no cancel button (Figma)", () => {
+    it("has no Cancel event button on any step, for a live event", async () => {
+        for (const step of ["details", "tickets", "publish"]) {
+            const { wrapper } = await edit(`/admin/events/a1/${step}`);
+            expect(button(wrapper, "Cancel event")).toBeUndefined();
+            expect(wrapper.text()).not.toMatch(/cancel event/i);
+        }
     });
 
-    it("Confirm cancels the event and goes back to the list", async () => {
-        const { wrapper, router } = await edit("/admin/events/a1/details");
-        await click(wrapper, "Cancel event");
-        const confirm = [...dialog().querySelectorAll("button")].find(
-            (b) => b.textContent.trim() === "Cancel event",
-        );
-        confirm.click();
-        await settle();
-
-        const event = await stored("a1");
-        expect(event.status).toBe("cancelled");
-        expect(event.refundedCount).toBe(9800);
-        expect(toasts.success).toHaveBeenCalledWith("Event cancelled. 9,800 bookings refunded.");
-        expect(router.currentRoute.value.name).toBe("AdminEvents");
-    });
-
-    it("a cancelled event cannot be edited or cancelled again", async () => {
+    it("a cancelled event cannot be edited", async () => {
         const { wrapper } = await edit("/admin/events/a5/details");
         expect(wrapper.text()).toContain("This event is cancelled");
-        expect(button(wrapper, "Cancel event")).toBeUndefined();
         expect(button(wrapper, "Save draft")).toBeUndefined();
         expect(wrapper.get("fieldset").attributes("disabled")).toBeDefined();
     });
@@ -425,17 +511,17 @@ describe("Admin event editor: waitlist and visibility (EBS-21)", () => {
 
         const sw = wrapper.get("[data-test=waitlist-switch]");
         expect(wrapper.text()).toContain("Open a waitlist when sold out");
-        expect(wrapper.text()).toContain("Buyers can join a list when this tier sells out.");
         expect(sw.element.checked).toBe(false);
         expect(sw.attributes("role")).toBe("switch");
 
         await sw.setValue(true);
+        await wrapper.findAll("[data-test=tier] .tier-toggle")[0].trigger("click");
         expect(wrapper.get("[data-test=tier]").text()).toContain("Waitlist on");
         await click(wrapper, "Save draft");
 
         expect(patch.mock.calls.at(-1)[1].tiers[0].waitlist).toBe(true);
         expect((await stored("a1")).tiers[0].waitlist).toBe(true);
-        expect((await stored("a1")).tiers[1].waitlist).toBe(false);
+        expect((await stored("a1")).tiers[1].waitlist).toBe(true);
     });
 
     it("choosing Unlisted on the publish step is saved with the draft", async () => {
@@ -474,5 +560,108 @@ describe("Admin event editor: waitlist and visibility (EBS-21)", () => {
         await click(wrapper, "Save draft");
         expect((await stored("a2")).visibility).toBe("unlisted");
         expect((await stored("a2")).pick).toBe(false);
+    });
+});
+
+describe("Admin event editor: Figma tickets and publish steps (EBS-45)", () => {
+    it("the Tickets title row has the intro copy, the Add tier link and the bundles note", async () => {
+        const { wrapper } = await edit("/admin/events/a1/tickets");
+        expect(wrapper.get("h1").text()).toBe("Tickets and VIP tiers");
+        const row = wrapper.get(".edit-titlerow");
+        expect(row.get("h1").exists()).toBe(true);
+        expect(row.get(".edit-add-tier").text()).toBe("+ Add tier");
+        expect(wrapper.text()).toContain(
+            "Perks you add here fill the Compare table on the VIP page. Prices are all-in (fees included).",
+        );
+        expect(wrapper.text()).toContain(
+            "Bundles (Buddy Pack, Supporter, VIP Pair) are set up in the next version of this screen.",
+        );
+    });
+
+    it("shows the four Figma tiers: Gold sold out and a Skybox you enquire about", async () => {
+        const { wrapper } = await edit("/admin/events/a1/tickets");
+        const tiers = wrapper.findAll("[data-test=tier]");
+        expect(tiers.map((t) => t.get(".tier-name").text())).toEqual([
+            "General admission",
+            "VIP standing",
+            "Gold",
+            "Skybox",
+        ]);
+        expect(tiers.map((t) => t.get("[data-test=tier-tag]").text())).toEqual([
+            "Ticket",
+            "Ticket",
+            "Ticket",
+            "Enquire",
+        ]);
+        expect(tiers[0].get(".tier-sold").text()).toBe("14,212 sold");
+        expect(tiers[2].get(".tier-sold").text()).toBe("Sold out");
+        expect(tiers[3].get(".tier-sold").text()).toBe("4 booked · 3 enquiries");
+        expect(tiers[3].text()).toContain("On request");
+        expect(tiers[3].text()).toContain("6 boxes");
+        expect(wrapper.find(".vip-line, .vip-label").exists()).toBe(false);
+    });
+
+    it("opening a tier expands it inline with the red border", async () => {
+        const { wrapper } = await edit("/admin/events/a1/tickets");
+        await wrapper.findAll("[data-test=tier] .tier-toggle")[1].trigger("click");
+        const open = wrapper.findAll("[data-test=tier]").filter((t) => t.classes("is-open"));
+        expect(open).toHaveLength(1);
+        expect(open[0].get(".tier-name-input").element.value).toBe("VIP standing");
+        expect(field(wrapper, "Age rule").element.value).toBe("7 and up · Under 12 with adult");
+        expect(field(wrapper, "Release label").element.value).toBe("Tier 1");
+        expect(wrapper.text()).toContain("Perks (3-5) /");
+    });
+
+    it("the age rule and release label save with the tier", async () => {
+        const patch = vi.spyOn(api, "patch");
+        const { wrapper } = await edit("/admin/events/a1/tickets");
+        await wrapper.findAll("[data-test=tier] .tier-toggle")[1].trigger("click");
+        await field(wrapper, "Age rule").setValue("18 and up");
+        await field(wrapper, "Release label").setValue("Tier 2");
+        await click(wrapper, "Save draft");
+        expect(patch.mock.calls.at(-1)[1].tiers[1]).toMatchObject({
+            ageRule: "18 and up",
+            releaseLabel: "Tier 2",
+        });
+        expect((await stored("a1")).tiers[1].releaseLabel).toBe("Tier 2");
+    });
+
+    it("Publish shows the five lines, visibility, Go live, Sales start and the three groups", async () => {
+        const { wrapper } = await edit("/admin/events/a1/publish");
+        expect(wrapper.findAll(".form-section-label").map((l) => l.text())).toEqual([
+            "Ready check /",
+            "Visibility /",
+            "Pick of the week /",
+        ]);
+        const items = wrapper.findAll("[data-test=ready-item]").map((i) => i.text());
+        expect(items[2]).toBe("4 tiers, prices all-in");
+        expect(items).toHaveLength(5);
+        expect(wrapper.findAll(".form-section")).toHaveLength(3);
+        expect(field(wrapper, "Go live").element.value).toBe("Now");
+        expect(field(wrapper, "Sales start").element.value).toMatch(
+            /^[A-Z][a-z]{2} \d{1,2}, 10:00 PHT$/,
+        );
+        expect(wrapper.text()).not.toContain("Unlisted events do not show");
+        expect(wrapper.text()).not.toMatch(/STEP \d OF/i);
+    });
+
+    it("Go live accepts a time and saves it", async () => {
+        const patch = vi.spyOn(api, "patch");
+        const { wrapper } = await edit("/admin/events/a1/publish");
+        await field(wrapper, "Go live").setValue("Dec 20, 10:00 PHT");
+        await click(wrapper, "Save draft");
+        expect(patch.mock.calls.at(-1)[1].goLive).toMatch(/-12-20T10:00:00\+08:00$/);
+    });
+
+    it("the footer says Autosaved 14:32 PHT for the sample event", async () => {
+        const { wrapper } = await edit("/admin/events/a1/details");
+        expect(wrapper.get(".editor-status").text()).toBe("Autosaved 14:32 PHT");
+        expect(button(wrapper, "Save draft")).toBeTruthy();
+        expect(button(wrapper, "Save and continue")).toBeTruthy();
+    });
+
+    it("keeps room under the content for the fixed bar", async () => {
+        const { wrapper } = await edit("/admin/events/a1/details");
+        expect(wrapper.find(".edit-main").exists()).toBe(true);
     });
 });

@@ -1,10 +1,15 @@
 <script setup>
-    // One ticket tier: a summary line, or the form when it is open. The parent owns the tier.
-    import { computed } from "vue";
+    // One ticket tier: a card with a summary, or the form inside the card when it is open.
+    // The parent owns the tier. A Skybox tier ("enquire") has no price or quantity: buyers send an
+    // enquiry instead, so the card says "On request" and counts bookings and enquiries.
+    import { computed, useId } from "vue";
     import ChipListInput from "./ChipListInput.vue";
+    import DateTimeText from "./DateTimeText.vue";
+    import NumberText from "./NumberText.vue";
+    import ToggleRow from "./ToggleRow.vue";
     import FormField from "../form/FormField.vue";
-    import { formatDate, formatPrice } from "../../utils/format.js";
-    import { fromDateTimeInput, TIER_TYPES, toDateTimeInput } from "../../utils/adminEvents.js";
+    import { formatPrice } from "../../utils/format.js";
+    import { formatDateTimeText, isSoldOut, TIER_TYPES } from "../../utils/adminEvents.js";
 
     const props = defineProps({
         modelValue: { type: Object, required: true },
@@ -13,25 +18,49 @@
     });
     const emit = defineEmits(["update:modelValue", "toggle", "remove"]);
 
+    const uid = useId();
     const key = (field) => `tier-${props.modelValue.id}-${field}`;
     const title = computed(() => props.modelValue.name.trim() || "New tier");
-    const isVip = computed(() => props.modelValue.type === "vip");
+    const enquire = computed(() => props.modelValue.type === "enquire");
+    const soldOut = computed(() => isSoldOut(props.modelValue));
     const canRemove = computed(() => !(props.modelValue.sold > 0));
+    const count = (value) => Number(value ?? 0).toLocaleString("en-US");
 
-    // "₱2,500 · 20,000 tickets · APR 1 - APR 17 · 2 perks"
-    const summary = computed(() => {
+    // The grey tag next to the name: TICKET, or ENQUIRE for a Skybox.
+    const tag = computed(() => (enquire.value ? "Enquire" : "Ticket"));
+
+    // The facts on one line: "₱2,500", "20,000 tickets", "MAR 3 - APR 17", "3 perks".
+    const facts = computed(() => {
         const tier = props.modelValue;
-        const parts = [];
-        if (tier.price > 0) parts.push(formatPrice(tier.price));
-        if (tier.quantity > 0) parts.push(`${tier.quantity.toLocaleString("en-US")} tickets`);
-        if (tier.salesStartAt && tier.salesEndAt) {
-            parts.push(`${formatDate(tier.salesStartAt)} - ${formatDate(tier.salesEndAt)}`);
+        const list = [];
+        if (enquire.value) {
+            list.push("On request");
+            list.push(tier.boxes > 0 ? `${count(tier.boxes)} boxes` : "");
+            list.push("—");
+        } else {
+            if (tier.price > 0) list.push(formatPrice(tier.price));
+            if (tier.quantity > 0) list.push(`${count(tier.quantity)} tickets`);
+            if (tier.salesStartAt && tier.salesEndAt) {
+                const short = (iso) => formatDateTimeText(iso).split(" · ")[0];
+                list.push(`${short(tier.salesStartAt)} - ${short(tier.salesEndAt)}`);
+            }
         }
-        if (tier.benefits.length) {
-            parts.push(`${tier.benefits.length} ${tier.benefits.length === 1 ? "perk" : "perks"}`);
+        const perks = tier.benefits.length;
+        if (perks) list.push(`${perks} ${perks === 1 ? "perk" : "perks"}`);
+        if (tier.waitlist && !enquire.value) list.push("Waitlist on");
+        return list.filter(Boolean);
+    });
+
+    // Top right of the card: how many sold, or SOLD OUT, or the Skybox counts.
+    const status = computed(() => {
+        const tier = props.modelValue;
+        if (enquire.value) {
+            const booked = count(tier.booked);
+            const enquiries = count(tier.enquiries);
+            return `${booked} booked · ${enquiries} ${tier.enquiries === 1 ? "enquiry" : "enquiries"}`;
         }
-        if (tier.waitlist) parts.push("Waitlist on");
-        return parts.join(" · ") || "Not filled in yet";
+        if (soldOut.value) return "Sold out";
+        return tier.sold > 0 ? `${count(tier.sold)} sold` : "";
     });
 
     function update(field, value) {
@@ -42,47 +71,172 @@
 </script>
 
 <template>
-    <li class="tier" :class="{ 'is-open': open, 'vip-line': isVip }" data-test="tier">
+    <li class="tier" :class="{ 'is-open': open }" data-test="tier">
         <div class="tier-head">
-            <div class="tier-head-text">
-                <p class="tier-name">
-                    {{ title }}
-                    <span class="label tier-type" :class="{ 'vip-label': isVip }">{{
-                        isVip ? "VIP" : "Ticket"
-                    }}</span>
-                </p>
-                <p class="mono tier-summary">{{ summary }}</p>
-            </div>
-            <p v-if="modelValue.sold > 0" class="mono tier-sold">
-                {{ modelValue.sold.toLocaleString("en-US") }} sold
-            </p>
-            <button
-                type="button"
-                class="label tier-toggle"
-                :aria-expanded="open"
-                @click="emit('toggle')"
-            >
-                {{ open ? "Close" : "Edit" }}<span class="visually-hidden"> {{ title }}</span>
-            </button>
-        </div>
-
-        <div v-if="open" class="tier-form">
-            <div class="tier-row">
-                <FormField :id="key('name')" label="Tier name" :error="errors.name ?? ''">
-                    <template #default="{ id, invalid, describedby }">
+            <!-- TODO(EBS-16): dragging to reorder tiers. The handle is only a picture for now. -->
+            <span class="tier-grip" aria-hidden="true">⠿</span>
+            <div class="tier-head-main">
+                <div class="tier-title">
+                    <template v-if="open">
+                        <label class="visually-hidden" :for="key('name')">Tier name</label>
                         <input
-                            :id="id"
-                            class="form-control"
-                            :class="{ 'is-invalid': invalid }"
+                            :id="key('name')"
+                            class="tier-name tier-name-input"
+                            :class="{ 'is-invalid': errors.name }"
                             type="text"
                             maxlength="60"
+                            placeholder="Tier name"
                             :value="modelValue.name"
-                            :aria-invalid="invalid ? 'true' : undefined"
-                            :aria-describedby="describedby"
+                            :aria-invalid="errors.name ? 'true' : undefined"
+                            :aria-describedby="errors.name ? `${uid}-name-error` : undefined"
                             @input="update('name', $event.target.value)"
                         />
                     </template>
+                    <p v-else class="tier-name">{{ title }}</p>
+                    <span class="label tier-type" data-test="tier-tag">{{ tag }}</span>
+                </div>
+                <p v-if="errors.name" :id="`${uid}-name-error`" class="field-error mono">
+                    {{ errors.name }}
+                </p>
+                <p v-if="!open" class="mono tier-facts" data-test="tier-facts">
+                    <span v-for="fact in facts" :key="fact">{{ fact }}</span>
+                    <span v-if="!facts.length">Not filled in yet</span>
+                </p>
+            </div>
+            <div class="tier-head-side">
+                <p v-if="status" class="mono tier-sold" :class="{ 'is-out': soldOut }">
+                    {{ status }}
+                </p>
+                <button
+                    type="button"
+                    class="label tier-toggle"
+                    :aria-expanded="open"
+                    @click="emit('toggle')"
+                >
+                    {{ open ? "Close" : "Edit" }}<span class="visually-hidden"> {{ title }}</span>
+                </button>
+            </div>
+        </div>
+
+        <div v-if="open" class="tier-form">
+            <div v-if="!enquire" class="tier-row tier-row--4">
+                <FormField :id="key('price')" label="Price (all-in)" :error="errors.price ?? ''">
+                    <template #default="{ id, invalid, describedby }">
+                        <NumberText
+                            :id="id"
+                            prefix="₱"
+                            inputmode="decimal"
+                            :invalid="invalid"
+                            :describedby="describedby"
+                            :model-value="modelValue.price"
+                            @update:model-value="update('price', $event)"
+                        />
+                    </template>
                 </FormField>
+                <FormField :id="key('quantity')" label="Quantity" :error="errors.quantity ?? ''">
+                    <template #default="{ id, invalid, describedby }">
+                        <NumberText
+                            :id="id"
+                            :invalid="invalid"
+                            :describedby="describedby"
+                            :model-value="modelValue.quantity"
+                            @update:model-value="update('quantity', $event)"
+                        />
+                    </template>
+                </FormField>
+                <FormField
+                    :id="key('start')"
+                    label="Sales start"
+                    :error="errors.salesStartAt ?? ''"
+                >
+                    <template #default="{ id, invalid, describedby }">
+                        <DateTimeText
+                            :id="id"
+                            :invalid="invalid"
+                            :describedby="describedby"
+                            :model-value="modelValue.salesStartAt"
+                            @update:model-value="update('salesStartAt', $event)"
+                        />
+                    </template>
+                </FormField>
+                <FormField :id="key('end')" label="Sales end" :error="errors.salesEndAt ?? ''">
+                    <template #default="{ id, invalid, describedby }">
+                        <DateTimeText
+                            :id="id"
+                            :invalid="invalid"
+                            :describedby="describedby"
+                            :model-value="modelValue.salesEndAt"
+                            @update:model-value="update('salesEndAt', $event)"
+                        />
+                    </template>
+                </FormField>
+            </div>
+            <div v-else class="tier-row">
+                <FormField :id="key('boxes')" label="Boxes">
+                    <template #default="{ id }">
+                        <input
+                            :id="id"
+                            class="form-control"
+                            type="number"
+                            min="1"
+                            step="1"
+                            inputmode="numeric"
+                            :value="modelValue.boxes ?? ''"
+                            @input="update('boxes', toNumber($event.target.value))"
+                        />
+                    </template>
+                </FormField>
+            </div>
+
+            <div class="tier-row">
+                <FormField :id="key('age')" label="Age rule">
+                    <template #default="{ id }">
+                        <input
+                            :id="id"
+                            class="form-control"
+                            type="text"
+                            maxlength="80"
+                            :value="modelValue.ageRule"
+                            @input="update('ageRule', $event.target.value)"
+                        />
+                    </template>
+                </FormField>
+                <FormField :id="key('release')" label="Release label">
+                    <template #default="{ id }">
+                        <input
+                            :id="id"
+                            class="form-control"
+                            type="text"
+                            maxlength="40"
+                            :value="modelValue.releaseLabel"
+                            @input="update('releaseLabel', $event.target.value)"
+                        />
+                    </template>
+                </FormField>
+            </div>
+
+            <div class="tier-perks">
+                <p :id="`${uid}-perks`" class="label tier-perks-label">Perks (3-5) /</p>
+                <ChipListInput
+                    :id="key('benefits')"
+                    label="Perks (3-5)"
+                    add-text="+ Add perk"
+                    :max="5"
+                    :model-value="modelValue.benefits"
+                    @update:model-value="update('benefits', $event)"
+                />
+            </div>
+
+            <!-- TODO(EBS-21): buyers cannot join a waitlist yet; this saves the admin's choice. -->
+            <ToggleRow
+                v-if="!enquire"
+                label="Open a waitlist when sold out"
+                :model-value="modelValue.waitlist === true"
+                data-test="waitlist-switch"
+                @update:model-value="update('waitlist', $event)"
+            />
+
+            <div class="tier-actions">
                 <FormField :id="key('type')" label="Type" :error="errors.type ?? ''">
                     <template #default="{ id, describedby }">
                         <select
@@ -102,121 +256,6 @@
                         </select>
                     </template>
                 </FormField>
-            </div>
-
-            <div class="tier-row">
-                <FormField
-                    :id="key('price')"
-                    label="Price, all-in (₱)"
-                    hint="Fees included. This is what the buyer pays."
-                    :error="errors.price ?? ''"
-                >
-                    <template #default="{ id, invalid, describedby }">
-                        <input
-                            :id="id"
-                            class="form-control"
-                            :class="{ 'is-invalid': invalid }"
-                            type="number"
-                            min="0"
-                            step="any"
-                            inputmode="decimal"
-                            :value="modelValue.price ?? ''"
-                            :aria-invalid="invalid ? 'true' : undefined"
-                            :aria-describedby="describedby"
-                            @input="update('price', toNumber($event.target.value))"
-                        />
-                    </template>
-                </FormField>
-                <FormField :id="key('quantity')" label="Quantity" :error="errors.quantity ?? ''">
-                    <template #default="{ id, invalid, describedby }">
-                        <input
-                            :id="id"
-                            class="form-control"
-                            :class="{ 'is-invalid': invalid }"
-                            type="number"
-                            min="1"
-                            step="1"
-                            inputmode="numeric"
-                            :value="modelValue.quantity ?? ''"
-                            :aria-invalid="invalid ? 'true' : undefined"
-                            :aria-describedby="describedby"
-                            @input="update('quantity', toNumber($event.target.value))"
-                        />
-                    </template>
-                </FormField>
-            </div>
-
-            <div class="tier-row">
-                <FormField
-                    :id="key('start')"
-                    label="Sales start (PHT)"
-                    :error="errors.salesStartAt ?? ''"
-                >
-                    <template #default="{ id, invalid, describedby }">
-                        <input
-                            :id="id"
-                            class="form-control"
-                            :class="{ 'is-invalid': invalid }"
-                            type="datetime-local"
-                            :value="toDateTimeInput(modelValue.salesStartAt)"
-                            :aria-invalid="invalid ? 'true' : undefined"
-                            :aria-describedby="describedby"
-                            @input="update('salesStartAt', fromDateTimeInput($event.target.value))"
-                        />
-                    </template>
-                </FormField>
-                <FormField
-                    :id="key('end')"
-                    label="Sales end (PHT)"
-                    :error="errors.salesEndAt ?? ''"
-                >
-                    <template #default="{ id, invalid, describedby }">
-                        <input
-                            :id="id"
-                            class="form-control"
-                            :class="{ 'is-invalid': invalid }"
-                            type="datetime-local"
-                            :value="toDateTimeInput(modelValue.salesEndAt)"
-                            :aria-invalid="invalid ? 'true' : undefined"
-                            :aria-describedby="describedby"
-                            @input="update('salesEndAt', fromDateTimeInput($event.target.value))"
-                        />
-                    </template>
-                </FormField>
-            </div>
-
-            <ChipListInput
-                :id="key('benefits')"
-                label="Benefits"
-                placeholder="Add a benefit and press Enter"
-                add-label="Add benefit"
-                :model-value="modelValue.benefits"
-                @update:model-value="update('benefits', $event)"
-            />
-
-            <!-- TODO(EBS-21): buyers cannot join a waitlist yet; this saves the admin's choice. -->
-            <div class="tier-waitlist">
-                <label class="tier-waitlist-name" :for="key('waitlist')">
-                    Open a waitlist when sold out
-                </label>
-                <div class="form-check form-switch tier-waitlist-switch">
-                    <input
-                        :id="key('waitlist')"
-                        class="form-check-input"
-                        type="checkbox"
-                        role="switch"
-                        :checked="modelValue.waitlist === true"
-                        :aria-describedby="`${key('waitlist')}-hint`"
-                        data-test="waitlist-switch"
-                        @change="update('waitlist', $event.target.checked)"
-                    />
-                </div>
-                <p :id="`${key('waitlist')}-hint`" class="tier-waitlist-hint">
-                    Buyers can join a list when this tier sells out.
-                </p>
-            </div>
-
-            <div class="tier-actions">
                 <button
                     type="button"
                     class="btn btn-outline"
@@ -235,43 +274,101 @@
 
 <style scoped>
     .tier {
-        padding: 20px 24px;
+        padding: 24px;
         border: 1px solid var(--ah-rule);
         background: var(--ah-stage);
         list-style: none;
     }
     .tier.is-open {
-        border-color: var(--ah-bone);
+        border-color: var(--ah-primary);
     }
     .tier-head {
         display: flex;
-        align-items: center;
-        gap: 24px;
+        align-items: flex-start;
+        gap: 12px;
     }
-    .tier-head-text {
+    .tier-grip {
+        flex: none;
+        width: 12px;
+        margin-top: 8px;
+        color: var(--ah-ash);
+        font-size: 0.75rem;
+        line-height: 1;
+    }
+    .tier-head-main {
         flex: 1;
         min-width: 0;
     }
-    .tier-name {
+    .tier-title {
         display: flex;
         align-items: center;
-        gap: 12px;
-        margin: 0 0 4px;
-        font: 600 1.125rem/1.3 var(--ah-font-sans);
+        gap: 14px;
+    }
+    .tier-name {
+        margin: 0;
+        color: var(--ah-white);
+        font: 400 1.5rem/1.3 var(--ah-font-sans);
+    }
+    .tier-name-input {
+        flex: 0 1 auto;
+        min-width: 8ch;
+        max-width: 100%;
+        /* Grows with the name, so the tag stays next to it. */
+        field-sizing: content;
+        padding: 0;
+        border: 0;
+        border-bottom: 1px solid transparent;
+        background: transparent;
+        outline: 0;
+    }
+    .tier-name-input:focus {
+        border-bottom-color: var(--ah-signal);
+    }
+    .tier-name-input.is-invalid {
+        border-bottom-color: var(--ah-signal);
+    }
+    .tier-name-input::placeholder {
+        color: var(--ah-ash);
     }
     .tier-type {
-        padding: 3px 6px;
-        border: 1px solid var(--ah-rule);
-        font-size: 0.625rem;
+        padding: 3px 8px;
+        border: 1px solid var(--ah-ash);
+        color: var(--ah-ash);
+        font-size: 0.5625rem;
+        letter-spacing: 0.24em;
     }
-    .tier-summary,
+    .tier-facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 32px;
+        margin: 16px 0 0;
+        color: var(--ah-bone);
+        font-size: 0.75rem;
+        text-transform: uppercase;
+    }
+    .tier-head-side {
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 14px;
+        margin-top: 4px;
+    }
     .tier-sold,
     .tier-note {
         margin: 0;
+        color: var(--ah-bone);
+        font-size: 0.75rem;
+        text-transform: uppercase;
+    }
+    .tier-sold.is-out {
+        color: var(--ah-ash);
+    }
+    .tier-note {
         color: var(--ah-ash);
     }
     .tier-toggle {
-        padding: 12px 0;
+        padding: 6px 0;
         border: 0;
         background: transparent;
         color: var(--ah-bone);
@@ -281,64 +378,55 @@
     }
     .tier-form {
         margin-top: 24px;
-        padding-top: 24px;
-        border-top: 1px solid var(--ah-rule);
+        padding-left: 24px;
     }
     .tier-row {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 16px;
     }
-    .tier-waitlist {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 4px 24px;
-        margin-bottom: 24px;
+    .tier-row--4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-    .tier-waitlist-name {
-        color: var(--ah-bone);
-        font: 500 1rem/1.3 var(--ah-font-sans);
+    .tier-perks {
+        margin-bottom: 16px;
     }
-    .tier-waitlist-hint {
-        grid-column: 1;
-        margin: 0;
-        color: var(--ah-ash);
-        font-size: 0.875rem;
-    }
-    .tier-waitlist-switch {
-        grid-row: 1 / span 2;
-        grid-column: 2;
-        margin: 0;
-        min-height: 0;
-    }
-    .tier-waitlist-switch .form-check-input {
-        width: 3rem;
-        height: 1.5rem;
-        margin: 0;
-        border-color: var(--ah-rule);
-        background-color: var(--ah-stage);
-        cursor: pointer;
-    }
-    .tier-waitlist-switch .form-check-input:checked {
-        border-color: var(--ah-signal);
-        background-color: var(--ah-signal);
+    .tier-perks-label {
+        margin: 0 0 12px;
     }
     .tier-actions {
         display: flex;
-        align-items: center;
+        align-items: flex-end;
         flex-wrap: wrap;
         gap: 16px;
+        margin-top: 8px;
+        padding-top: 16px;
+        border-top: 1px solid var(--ah-rule);
     }
-    @media (max-width: 575.98px) {
+    .tier-actions .field {
+        flex: 0 1 240px;
+        margin-bottom: 0;
+    }
+    .tier-actions .btn {
+        flex: none;
+    }
+    @media (max-width: 767.98px) {
         .tier {
             padding: 16px;
         }
+        .tier-form {
+            padding-left: 0;
+        }
+        .tier-row--4 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+    @media (max-width: 575.98px) {
         .tier-head {
             flex-wrap: wrap;
-            gap: 8px;
         }
-        .tier-row {
+        .tier-row,
+        .tier-row--4 {
             grid-template-columns: minmax(0, 1fr);
             gap: 0;
         }

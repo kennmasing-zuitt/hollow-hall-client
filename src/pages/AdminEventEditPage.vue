@@ -4,7 +4,6 @@
     import { computed, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
     import AdminLayout from "../components/admin/AdminLayout.vue";
-    import CancelEventDialog from "../components/admin/CancelEventDialog.vue";
     import EditorFooterBar from "../components/admin/EditorFooterBar.vue";
     import EventDetailsForm from "../components/admin/EventDetailsForm.vue";
     import EventStepNav from "../components/admin/EventStepNav.vue";
@@ -16,7 +15,6 @@
     import ErrorState from "../components/state/ErrorState.vue";
     import LoadingState from "../components/state/LoadingState.vue";
     import {
-        cancelEvent,
         fetchAdminEvent,
         fetchAdminPick,
         publishEvent,
@@ -55,9 +53,8 @@
     const saving = ref(false);
     const publishProblems = ref([]);
 
-    const cancelOpen = ref(false);
-    const cancelBusy = ref(false);
-    const cancelFailed = ref(false);
+    // The step that holds the tiers; the "+ Add tier" link in the title row calls its add().
+    const tiersStep = ref(null);
 
     function adopt(next) {
         event.value = next;
@@ -244,26 +241,9 @@
         return event.value?.status === "draft" ? "Publish event" : "Publish changes";
     });
 
-    // ---- Cancel ----
-
-    async function confirmCancel() {
-        cancelBusy.value = true;
-        cancelFailed.value = false;
-        try {
-            const result = await cancelEvent(eventId.value);
-            adopt(result.event);
-            cancelOpen.value = false;
-            const n = result.refundedCount;
-            notify().success(
-                `Event cancelled. ${n.toLocaleString("en-US")} ${n === 1 ? "booking" : "bookings"} refunded.`,
-            );
-            router.push({ name: "AdminEvents" });
-        } catch {
-            cancelFailed.value = true;
-        } finally {
-            cancelBusy.value = false;
-        }
-    }
+    // TODO(EBS-45): Figma has no "Cancel event" button in the editor, so there is no way to cancel
+    // an event from the UI right now. The cancelEvent service and CancelEventDialog are kept; ask
+    // Kenneth where cancelling should live (for example the Events list row).
 </script>
 
 <template>
@@ -294,23 +274,24 @@
                 :title="draft.title"
                 :starts-at="event.startsAt"
                 :status="event.status"
+                :public-id="event.publicId ?? ''"
                 :done="done"
-            >
-                <button
-                    v-if="!isCancelled"
-                    type="button"
-                    class="btn btn-outline edit-cancel"
-                    @click="cancelOpen = true"
-                >
-                    Cancel event
-                </button>
-            </EventStepNav>
+            />
 
             <div class="edit-main">
-                <div class="label">Step {{ stepInfo.number }} of 03</div>
-                <h1 class="display page-title page-title--admin edit-title">
-                    {{ stepInfo.label }}
-                </h1>
+                <div class="edit-titlerow">
+                    <h1 class="display page-title page-title--admin edit-title">
+                        {{ stepInfo.label }}
+                    </h1>
+                    <button
+                        v-if="step === 'tickets' && !isCancelled"
+                        type="button"
+                        class="label edit-add-tier"
+                        @click="tiersStep?.add()"
+                    >
+                        + Add tier
+                    </button>
+                </div>
 
                 <p v-if="isCancelled" class="mono edit-banner" role="status">
                     This event is cancelled and every booking was refunded. It cannot be changed.
@@ -325,13 +306,16 @@
                     />
                     <EventTiersStep
                         v-else-if="step === 'tickets'"
+                        ref="tiersStep"
                         :model-value="draft.tiers"
                         :errors="tierErrors"
                         @update:model-value="onTiers"
                     />
                     <template v-else>
-                        <PublishChecklist :items="readyItems" :status="event.status" />
+                        <PublishChecklist :items="readyItems" />
                         <VisibilityChoice
+                            v-model:go-live="draft.goLive"
+                            v-model:sales-start="draft.salesStartAt"
                             :model-value="draft.visibility"
                             :link="publicLink"
                             @update:model-value="onVisibility"
@@ -368,35 +352,56 @@
                 @primary="onPrimary"
             />
         </div>
-
-        <CancelEventDialog
-            v-if="cancelOpen"
-            :booking-count="event.bookingCount"
-            :busy="cancelBusy"
-            :failed="cancelFailed"
-            @confirm="confirmCancel"
-            @close="cancelOpen = false"
-        />
     </AdminLayout>
 </template>
 
 <style scoped>
     .edit {
         display: grid;
-        grid-template-columns: 260px minmax(0, 1fr);
+        grid-template-columns: 280px minmax(0, 1fr);
         gap: 48px;
     }
-    .edit-title {
+    /* Room under the content so the fixed bottom bar never covers the last group. */
+    .edit-main {
+        min-width: 0;
+        padding-bottom: 120px;
+    }
+    .edit-titlerow {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 24px;
         margin: 8px 0 32px;
     }
-    .edit-cancel {
-        align-self: flex-start;
+    .edit-title {
+        margin: 0;
+    }
+    .edit-add-tier {
+        flex: none;
+        margin-top: 14px;
+        padding: 6px 0;
+        border: 0;
+        background: transparent;
+        color: var(--ah-bone);
+    }
+    .edit-add-tier:hover {
+        color: var(--ah-signal);
     }
     .edit-fields {
         min-width: 0;
         margin: 0;
         padding: 0;
         border: 0;
+    }
+    /* Figma: values are ash (bone when focused), fields sit 16px apart. */
+    .edit-fields :deep(.form-control) {
+        color: var(--ah-ash);
+    }
+    .edit-fields :deep(.form-control:focus) {
+        color: var(--ah-white);
+    }
+    .edit-fields :deep(.field) {
+        margin-bottom: 16px;
     }
     .edit-banner {
         margin: 0 0 32px;
@@ -405,7 +410,6 @@
         background: var(--ah-stage);
     }
     .edit-problems {
-        max-width: 560px;
         margin-top: 32px;
         color: var(--ah-signal);
     }
@@ -413,6 +417,9 @@
         .edit {
             grid-template-columns: minmax(0, 1fr);
             gap: 32px;
+        }
+        .edit-main {
+            padding-bottom: 160px;
         }
     }
 </style>

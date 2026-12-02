@@ -17,7 +17,7 @@
     const status = computed(() => {
         if (props.saving) return "Saving";
         if (props.dirty) return "Unsaved changes";
-        return props.savedAt ? `Saved ${formatTime(props.savedAt)}` : "Not saved yet";
+        return props.savedAt ? `Autosaved ${formatTime(props.savedAt)}` : "Not saved yet";
     });
 </script>
 
@@ -53,14 +53,20 @@
         display: flex;
         align-items: center;
         justify-content: flex-end;
-        gap: 32px;
-        padding: 12px var(--ah-margin);
+        gap: 24px;
+        padding: 16px 48px;
         border-top: 1px solid var(--ah-rule);
         background: var(--ah-stage);
     }
     .editor-status {
         margin: 0;
-        margin-right: auto;
+        font-family: var(--ah-font-mono);
+        font-weight: 400;
+        letter-spacing: 0.08em;
+    }
+    .editor-primary {
+        min-width: 280px;
+        height: 56px;
     }
     .editor-draft {
         padding: 12px 0;
@@ -84,6 +90,12 @@
             flex: 1 0 100%;
             justify-content: center;
             order: 3;
+        }
+        .editor-status {
+            margin-right: auto;
+        }
+        .editor-primary {
+            min-width: 0;
         }
         .editor-draft {
             margin-left: auto;

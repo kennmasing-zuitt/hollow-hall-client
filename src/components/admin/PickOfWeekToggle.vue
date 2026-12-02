@@ -2,6 +2,8 @@
     // Step 3: the team's "Pick of the week" highlight (EBS-19). One event at a time. It is a team
     // choice and is never shown as a paid placement. Saving is done by the page, with the draft.
     import { computed, useId } from "vue";
+    import FormSection from "./FormSection.vue";
+    import ToggleRow from "./ToggleRow.vue";
     import EventPhoto from "../media/EventPhoto.vue";
     import { canBePicked, PICK_COPY, VISIBILITY_COPY } from "../../utils/adminEvents.js";
 
@@ -39,29 +41,28 @@
             return PICK_COPY.replace(props.currentPick.title);
         return "";
     });
+    // "BINI" when another event has the highlight now (the help line says this replaces it).
+    const replaces = computed(() =>
+        props.currentPick && !isCurrent.value ? props.currentPick.title : "",
+    );
     const note = computed(() => (props.modelValue && isCurrent.value ? PICK_COPY.isPick : ""));
 </script>
 
 <template>
-    <section class="pick" :aria-labelledby="`${id}-heading`">
-        <h2 :id="`${id}-heading`" class="label-lg">{{ PICK_COPY.label }} /</h2>
-        <div class="pick-row">
-            <label class="pick-name" :for="`${id}-switch`">{{ PICK_COPY.switchLabel }}</label>
-            <div class="form-check form-switch pick-switch">
-                <input
-                    :id="`${id}-switch`"
-                    class="form-check-input"
-                    type="checkbox"
-                    role="switch"
-                    :checked="modelValue"
-                    :disabled="!allowed"
-                    :aria-describedby="`${id}-help`"
-                    data-test="pick-switch"
-                    @change="emit('update:modelValue', $event.target.checked)"
-                />
-            </div>
-        </div>
-        <p :id="`${id}-help`" class="pick-help">{{ PICK_COPY.help }}</p>
+    <FormSection :label="PICK_COPY.label" class="pick">
+        <ToggleRow
+            :label="PICK_COPY.switchLabel"
+            :model-value="modelValue"
+            :disabled="!allowed"
+            :aria-describedby="`${id}-help`"
+            data-test="pick-switch"
+            @update:model-value="emit('update:modelValue', $event)"
+        >
+            <p :id="`${id}-help`" class="pick-help">
+                <span class="pick-help-long">{{ PICK_COPY.help(replaces) }}</span>
+                <span class="pick-help-short">{{ PICK_COPY.helpShort(replaces) }}</span>
+            </p>
+        </ToggleRow>
         <p v-if="reason" class="mono pick-note" data-test="pick-reason">{{ reason }}</p>
         <p v-if="note" class="mono pick-note" role="status" data-test="pick-current">{{ note }}</p>
         <p v-if="warning" class="mono pick-warning" role="status" data-test="pick-warning">
@@ -71,54 +72,17 @@
             <div class="pick-photo">
                 <EventPhoto :src="photo.src" alt="" place="pick" ratio="3 / 2" />
             </div>
-            <span class="label">{{ PICK_COPY.preview }}</span>
+            <span class="label pick-caption">{{ PICK_COPY.preview }}</span>
         </div>
-    </section>
+    </FormSection>
 </template>
 
 <style scoped>
-    .pick {
-        max-width: 560px;
-        margin-top: 40px;
-        padding-top: 32px;
-        border-top: 1px solid var(--ah-rule);
-    }
-    .pick-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 24px;
-        margin-top: 24px;
-    }
-    .pick-name {
-        color: var(--ah-bone);
-        font: 500 1.125rem/1.3 var(--ah-font-sans);
-    }
     .pick-help {
-        margin: 8px 0 0;
-        color: var(--ah-ash);
-        font-size: 0.875rem;
-    }
-    .pick-switch {
-        flex: none;
         margin: 0;
-        min-height: 0;
     }
-    .pick-switch .form-check-input {
-        width: 3rem;
-        height: 1.5rem;
-        margin: 0;
-        border-color: var(--ah-rule);
-        background-color: var(--ah-stage);
-        cursor: pointer;
-    }
-    .pick-switch .form-check-input:checked {
-        border-color: var(--ah-signal);
-        background-color: var(--ah-signal);
-    }
-    .pick-switch .form-check-input:disabled {
-        cursor: not-allowed;
-        opacity: 0.5;
+    .pick-help-short {
+        display: none;
     }
     .pick-note,
     .pick-warning {
@@ -134,25 +98,34 @@
     }
     .pick-preview {
         display: flex;
-        align-items: flex-end;
+        align-items: center;
         gap: 16px;
-        margin-top: 24px;
+        margin-top: 16px;
     }
     .pick-photo {
         flex: none;
         width: 240px;
     }
-    .pick-preview .label {
+    .pick-caption {
         color: var(--ah-ash);
     }
 
-    @media (max-width: 575.98px) {
+    @media (max-width: 767.98px) {
+        .pick-help-long {
+            display: none;
+        }
+        .pick-help-short {
+            display: inline;
+        }
         .pick-preview {
             flex-direction: column;
             align-items: flex-start;
         }
         .pick-photo {
             width: 100%;
+        }
+        .pick-caption {
+            display: none;
         }
     }
 </style>

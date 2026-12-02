@@ -1,82 +1,95 @@
 <script setup>
     // Step 3: what must be true before the event can go on sale. The Publish button is in the
-    // footer bar; this list explains why it is off.
-    import { computed } from "vue";
-    import { isReady } from "../../utils/adminEvents.js";
+    // footer bar and is off while a line is not ok. A neutral line (the optional seat map) is
+    // shown quietly and never blocks Publish.
+    import FormSection from "./FormSection.vue";
 
-    const props = defineProps({
-        // [{ key, label, ok }] from readyCheck()
+    defineProps({
+        // [{ key, label, short?, ok, neutral? }] from readyCheck(). `short` is the line under 768px.
         items: { type: Array, required: true },
-        status: { type: String, default: "draft" },
     });
-
-    const ready = computed(() => isReady(props.items));
-    const missing = computed(() => props.items.filter((item) => !item.ok).length);
 </script>
 
 <template>
-    <section class="checklist" aria-labelledby="ready-heading">
-        <h2 id="ready-heading" class="label-lg">Ready check</h2>
+    <FormSection label="Ready check" class="checklist">
         <ul class="checklist-items">
             <li
                 v-for="item in items"
                 :key="item.key"
                 class="checklist-item"
-                :class="{ 'is-ok': item.ok }"
+                :class="{
+                    'is-ok': item.ok && !item.neutral,
+                    'is-neutral': item.neutral,
+                    'is-missing': !item.ok,
+                    'checklist-item--wide': item.neutral,
+                }"
                 data-test="ready-item"
             >
+                <span v-if="item.neutral" class="checklist-icon" role="img" aria-label="Optional"
+                    >–</span
+                >
                 <i
+                    v-else
                     class="bi checklist-icon"
                     :class="item.ok ? 'bi-check2' : 'bi-x'"
                     role="img"
                     :aria-label="item.ok ? 'Done' : 'Missing'"
                 />
-                <span>{{ item.label }}</span>
+                <span class="checklist-label">{{ item.label }}</span>
+                <span v-if="item.short" class="checklist-short">{{ item.short }}</span>
             </li>
         </ul>
-        <p class="mono checklist-note" role="status">
-            <template v-if="ready && status === 'on_sale'">
-                Everything is in place. Publish changes updates the live event.
-            </template>
-            <template v-else-if="ready">Everything is in place. You can publish.</template>
-            <template v-else>
-                {{ missing }} {{ missing === 1 ? "thing needs" : "things need" }} fixing before you
-                can publish. Go back a step to change them.
-            </template>
-        </p>
-    </section>
+    </FormSection>
 </template>
 
 <style scoped>
-    .checklist {
-        max-width: 560px;
-    }
     .checklist-items {
         display: flex;
         flex-direction: column;
-        margin: 24px 0 0;
+        gap: 14px;
+        margin: 0;
         padding: 0;
         list-style: none;
     }
     .checklist-item {
         display: flex;
         align-items: center;
-        gap: 16px;
-        padding: 14px 0;
-        border-bottom: 1px solid var(--ah-rule);
+        gap: 14px;
         color: var(--ah-ash);
+        font: 400 1rem/1.3 var(--ah-font-sans);
     }
     .checklist-item.is-ok {
+        color: var(--ah-white);
+    }
+    .checklist-item.is-missing {
         color: var(--ah-bone);
     }
     .checklist-icon {
+        flex: none;
+        width: 16px;
+        color: var(--ah-success);
+        text-align: center;
+    }
+    .is-missing .checklist-icon {
         color: var(--ah-signal);
     }
-    .is-ok .checklist-icon {
-        color: var(--ah-success);
-    }
-    .checklist-note {
-        margin: 24px 0 0;
+    .is-neutral .checklist-icon {
         color: var(--ah-ash);
+    }
+    .checklist-short {
+        display: none;
+    }
+
+    /* The seat map line is only on the desktop frame. */
+    @media (max-width: 767.98px) {
+        .checklist-item.is-neutral {
+            display: none;
+        }
+        .checklist-label:not(:last-child) {
+            display: none;
+        }
+        .checklist-short {
+            display: inline;
+        }
     }
 </style>
