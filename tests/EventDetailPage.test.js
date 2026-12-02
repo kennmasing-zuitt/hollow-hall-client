@@ -8,7 +8,7 @@ import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import EventDetailPage from "../src/pages/EventDetailPage.vue";
 import { useAuthStore } from "../src/stores/auth.js";
 import EventPoster from "../src/components/event/EventPoster.vue";
-import { formatPrice, formatSubBarDate, formatTime } from "../src/utils/format.js";
+import { formatMonthDay, formatPrice, formatSubBarDate, formatTime } from "../src/utils/format.js";
 import { mountAt, resetEnvironment } from "./helpers.js";
 
 beforeEach(resetEnvironment);
@@ -70,7 +70,7 @@ describe("EventDetailPage content", () => {
         const rows = wrapper.findAll(".tier");
         expect(rows).toHaveLength(event1.tiers.length);
         expect(wrapper.text()).toContain(formatPrice(2500));
-        expect(wrapper.text()).toContain("240 left");
+        expect(wrapper.text()).toContain("38 LEFT");
         expect(wrapper.text()).toContain("On request");
     });
 
@@ -97,109 +97,160 @@ describe("EventDetailPage content", () => {
     });
 });
 
+const rowOf = (wrapper, name) =>
+    wrapper.findAll(".tier").find((r) => r.get(".tier-name").text() === name);
+const morePlus = (wrapper, name) => rowOf(wrapper, name).get("[aria-label^='More']");
+const outputs = (wrapper) => wrapper.findAll(".tier output").map((o) => o.text());
+
 describe("EventDetailPage choosing tickets", () => {
-    it("starts on the first tier on sale with 1 ticket and the right total", async () => {
+    it("starts on VIP 0, GA 1 with the right total", async () => {
         const { wrapper } = await mountEvent();
-        expect(wrapper.get("input[type=radio]:checked").element.value).toBe("vip");
-        expect(wrapper.get("[data-test=panel-total]").text()).toBe(formatPrice(6500));
+        expect(outputs(wrapper)).toEqual(["0", "1"]);
+        expect(wrapper.get("[data-test=panel-total]").text()).toBe(formatPrice(2500));
+        expect(wrapper.get(".booking-total .label").text()).toBe("Total · 1 ticket");
     });
 
-    it("picking another tier and a quantity updates the total in the panel and the bar", async () => {
+    it("tiers combine: VIP 1 and GA 2 make 3 tickets and the summed price", async () => {
         const { wrapper } = await mountEvent();
-        await wrapper.get("input[value=ga]").setValue(true);
-        const plus = wrapper.get("[aria-label='More tickets']");
-        await plus.trigger("click");
-        await plus.trigger("click");
-        expect(wrapper.get("output").text()).toBe("3");
-        const total = formatPrice(2500 * 3);
+        await morePlus(wrapper, "VIP standing").trigger("click");
+        await morePlus(wrapper, "General admission").trigger("click");
+        expect(outputs(wrapper)).toEqual(["1", "2"]);
+        const total = formatPrice(12500 + 2500 * 2);
         expect(wrapper.get("[data-test=panel-total]").text()).toBe(total);
-        expect(wrapper.get(".bookbar").text()).toContain(total);
-        expect(wrapper.get(".bookbar").text()).toContain("Total");
+        expect(wrapper.get(".booking-total .label").text()).toBe("Total · 3 tickets");
+        expect(wrapper.text()).not.toContain("Quantity");
     });
 
-    it("does not let the quantity pass the tickets left", async () => {
+    it("never lets all tiers together pass 6 tickets", async () => {
         const { wrapper } = await mountEvent();
-        await wrapper.get("input[value=vip]").setValue(true); // VIP, 12 left: max 6
-        for (let i = 0; i < 8; i++)
-            await wrapper.get("[aria-label='More tickets']").trigger("click");
-        expect(wrapper.get("output").text()).toBe("6");
-        expect(wrapper.get("[aria-label='More tickets']").attributes("disabled")).toBeDefined();
+        for (let i = 0; i < 8; i++) {
+            const plus = morePlus(wrapper, "VIP standing");
+            if (plus.attributes("disabled") === undefined) await plus.trigger("click");
+        }
+        expect(outputs(wrapper)).toEqual(["5", "1"]);
+        expect(morePlus(wrapper, "VIP standing").attributes("disabled")).toBeDefined();
+        expect(morePlus(wrapper, "General admission").attributes("disabled")).toBeDefined();
     });
 
-    it("sold-out and on-request tiers cannot be chosen", async () => {
+    it("sold-out and on-request tiers have no stepper", async () => {
         const { wrapper } = await mountEvent();
-        const gold = wrapper.findAll(".tier")[2].get("input");
-        expect(gold.attributes("disabled")).toBeDefined();
-        expect(wrapper.find(".tier--request input").exists()).toBe(false);
+        expect(rowOf(wrapper, "Gold").find("button").exists()).toBe(false);
+        expect(rowOf(wrapper, "Skybox").find("button").exists()).toBe(false);
+        expect(wrapper.find("input[type=radio]").exists()).toBe(false);
+        expect(wrapper.find(".tier.is-selected").exists()).toBe(false);
     });
 
-    it("has a pinned bar for phones with the total and a Book button", async () => {
+    it("Book is disabled while no tickets are chosen", async () => {
+        const { wrapper } = await mountEvent();
+        await rowOf(wrapper, "General admission").get("[aria-label^='Fewer']").trigger("click");
+        expect(wrapper.get(".booking-total .label").text()).toBe("Total · 0 tickets");
+        expect(wrapper.get(".booking-book").attributes("disabled")).toBeDefined();
+    });
+
+    it("has a pinned bar for phones with From and the lowest price", async () => {
         const { wrapper } = await mountEvent();
         const bar = wrapper.get(".bookbar");
         expect(bar.classes()).toContain("d-md-none");
-        expect(bar.text()).toContain(formatPrice(6500));
-        // Only one red button is shown at a time: the panel's own button hides below md.
-        expect(wrapper.get(".booking-book").classes()).toContain("d-none");
-        expect(wrapper.get(".booking-book").classes()).toContain("d-md-flex");
+        expect(bar.text()).toContain("From");
+        expect(bar.text()).toContain(formatPrice(2500));
+        // The panel's own button shows at every width.
+        expect(wrapper.get(".booking-book").classes().join(" ")).not.toMatch(/d-none|d-md/);
     });
 });
 
 describe("EventDetailPage ticket tiers", () => {
-    it("lists event 1 tiers in the order the administrator set", async () => {
+    it("lists event 1's four tiers in the order the administrator set", async () => {
         const { wrapper } = await mountEvent("1");
         const names = wrapper.findAll(".tier .tier-name").map((n) => n.text());
-        expect(names).toEqual([
-            "VIP standing",
-            "General admission",
-            "Gold",
-            "VIP lounge",
-            "Skybox",
+        expect(names).toEqual(["VIP standing", "General admission", "Gold", "Skybox"]);
+        expect(wrapper.text().toLowerCase()).not.toContain("lounge");
+    });
+
+    it("shows the four meta lines", async () => {
+        const { wrapper } = await mountEvent("1");
+        const ga = event1.tiers.find((t) => t.id === "ga");
+        expect(wrapper.findAll(".tier .tier-meta").map((n) => n.text())).toEqual([
+            "TIER 1 · 38 LEFT",
+            `TIER 2 · SALES END ${formatMonthDay(ga.salesEndAt)}`,
+            "ENDED MAR 02",
+            "TOP TIER · LIMITED",
         ]);
     });
 
-    it("event 2 VIP is not on sale yet: shows the date and cannot be picked", async () => {
+    it("event 2 VIP is not on sale yet: shows the date and has a disabled stepper", async () => {
         const { wrapper } = await mountEvent("2");
         const rows = wrapper.findAll(".tier");
         const ga = rows.find((r) => r.text().includes("General admission"));
         const vip = rows.find((r) => r.text().includes("VIP"));
-        expect(ga.text()).toContain("Sales end");
-        expect(vip.text()).toContain("Sales open");
-        expect(vip.get("input").attributes("disabled")).toBeDefined();
-        expect(wrapper.get("input[type=radio]:checked").element.value).toBe("ga");
+        expect(ga.text()).toContain("SALES END");
+        expect(vip.text()).toContain("SALES OPEN");
+        expect(vip.get("[aria-label^='More']").attributes("disabled")).toBeDefined();
+        expect(outputs(wrapper)).toEqual(["1", "0"]);
+    });
+
+    it("Skybox shows On request and an ENQUIRE link to the enquiry page", async () => {
+        const { wrapper, router } = await mountEvent("1");
+        const sky = wrapper.get(".tier--request");
+        expect(sky.text()).toContain("On request");
+        const link = sky.get("a");
+        expect(link.text()).toBe("Enquire →");
+        expect(link.attributes("href")).toBe("/events/1/enquire/skybox");
+        expect(
+            router.resolve({ name: "Enquire", params: { id: "1", tierId: "skybox" } }).href,
+        ).toBe(link.attributes("href"));
+        await link.trigger("click");
+        await flushPromises();
+        expect(router.currentRoute.value.name).toBe("Enquire");
     });
 });
 
 describe("EventDetailPage Book", () => {
-    async function pickTwo(wrapper) {
-        await wrapper.get("[aria-label='More tickets']").trigger("click");
+    async function addVip(wrapper) {
+        await morePlus(wrapper, "VIP standing").trigger("click");
     }
 
-    it("a signed-in user goes to checkout with the tier and quantity", async () => {
+    it("a signed-in user goes to checkout with the first tier and quantity", async () => {
         const { wrapper, router, pinia } = await mountEvent("1", { guard: true });
         await useAuthStore(pinia).signIn({ email: mockUsers[0].email, password: MOCK_PASSWORD });
-        await pickTwo(wrapper);
         await wrapper.get(".booking-book").trigger("click");
         await flushPromises();
-        expect(router.currentRoute.value.fullPath).toBe("/events/1/checkout?tier=vip&qty=2");
+        const route = router.currentRoute.value;
+        expect(route.name).toBe("Checkout");
+        expect(route.query).toMatchObject({ tier: "ga", qty: "1", lines: "ga:1" });
+    });
+
+    it("with several tiers, tier and qty are the first line and lines lists all", async () => {
+        const { wrapper, router, pinia } = await mountEvent("1", { guard: true });
+        await useAuthStore(pinia).signIn({ email: mockUsers[0].email, password: MOCK_PASSWORD });
+        await addVip(wrapper);
+        await morePlus(wrapper, "General admission").trigger("click");
+        await wrapper.get(".booking-book").trigger("click");
+        await flushPromises();
+        expect(router.currentRoute.value.query).toMatchObject({
+            tier: "vip",
+            qty: "1",
+            lines: "vip:1,ga:2",
+        });
     });
 
     it("the bar's Book button does the same", async () => {
         const { wrapper, router, pinia } = await mountEvent("1", { guard: true });
         await useAuthStore(pinia).signIn({ email: mockUsers[0].email, password: MOCK_PASSWORD });
-        await pickTwo(wrapper);
         await wrapper.get(".bookbar button").trigger("click");
         await flushPromises();
-        expect(router.currentRoute.value.fullPath).toBe("/events/1/checkout?tier=vip&qty=2");
+        expect(router.currentRoute.value.name).toBe("Checkout");
+        expect(router.currentRoute.value.query.tier).toBe("ga");
     });
 
     it("a guest goes to Sign in first, with the checkout link to come back to", async () => {
         const { wrapper, router } = await mountEvent("1", { guard: true });
-        await pickTwo(wrapper);
         await wrapper.get(".booking-book").trigger("click");
         await flushPromises();
         const route = router.currentRoute.value;
         expect(route.name).toBe("SignIn");
-        expect(route.query.redirect).toBe("/events/1/checkout?tier=vip&qty=2");
+        const back = new URL(route.query.redirect, "http://x");
+        expect(back.pathname).toBe("/events/1/checkout");
+        expect(back.search).toContain("tier=ga");
     });
 });
 
@@ -327,5 +378,115 @@ describe("EventDetailPage hero (EBS-31)", () => {
         expect(page).toMatch(/grid-template-columns: 616px 600px/);
         expect(page).toMatch(/column-gap: 96px/);
         expect(source("components/event/EventPoster.vue")).toMatch(/height: 66px/);
+    });
+});
+
+describe("EventDetailPage ticket panel (EBS-32)", () => {
+    it("shows the kicker, the dotted date and the four fact rows", async () => {
+        const { wrapper } = await mountEvent();
+        const panel = wrapper.get(".booking");
+        expect(panel.get(".booking-kicker").text()).toBe(`Admit one / ${event1.title}`);
+        expect(panel.get(".booking-date").text()).toBe(formatSubBarDate(event1.startsAt));
+        const rows = panel
+            .findAll(".facts-row")
+            .map((r) => `${r.get("dt").text()} ${r.get("dd").text()}`);
+        expect(rows).toEqual([
+            "Gates 15:00 PHT",
+            "Show 18:00 PHT",
+            "Venue SMDC FESTIVAL GROUNDS",
+            "Age 7 and up",
+        ]);
+    });
+
+    it("puts the total, then BOOK TICKETS, then the footnote, with no hidden classes", async () => {
+        const { wrapper } = await mountEvent();
+        const total = wrapper.get(".booking-total").element;
+        const button = wrapper.get(".booking-book").element;
+        const note = wrapper.get(".booking-note").element;
+        const follows = (a, b) =>
+            Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(follows(total, button)).toBe(true);
+        expect(follows(button, note)).toBe(true);
+        expect(wrapper.get(".booking-book").text()).toBe("Book tickets");
+        expect(wrapper.get(".booking-book").classes().join(" ")).not.toContain("d-none");
+    });
+
+    it("footnote is the exact text in Instrument Sans, not mono, on one line", async () => {
+        const { wrapper } = await mountEvent();
+        const note = wrapper.get(".booking-note");
+        expect(note.text()).toBe("All-in price. You won't be charged yet. Sign in to book.");
+        expect(note.classes()).not.toContain("mono");
+        const css = source("components/event/BookingPanel.vue");
+        const rule = css.match(/\.booking-note \{[^}]*\}/)[0];
+        expect(rule).toContain("var(--ah-font-sans)");
+        expect(rule).toContain("white-space: nowrap");
+    });
+
+    it("CSS holds the Figma sizes: padding 40 / 24, 59px rows, edge-to-edge divider, 56px date", () => {
+        const css = source("components/event/BookingPanel.vue");
+        expect(css).toMatch(/\.booking \{\s*padding: 40px;/);
+        expect(css).toMatch(/\.booking \{\s*padding: 24px;/);
+        expect(css).toMatch(/min-height: 59px/);
+        expect(css).toMatch(/margin: 40px -40px/);
+        expect(css).toMatch(/font: 800 3\.5rem\/1 var\(--ah-font-display\)/);
+        expect(css).toMatch(/height: 56px/);
+    });
+
+    it("CSS holds the pinned bar sizes: 270px button, 56px high, hairline top", () => {
+        const css = source("components/event/MobileBookBar.vue");
+        expect(css).toMatch(/flex: 0 0 270px/);
+        expect(css).toMatch(/height: 56px/);
+        expect(css).toMatch(/border-top: 1px solid var\(--ah-rule\)/);
+    });
+});
+
+describe("EventDetailPage pinned bar follows the panel button (EBS-32)", () => {
+    let observers;
+    beforeEach(() => {
+        observers = [];
+        vi.stubGlobal(
+            "IntersectionObserver",
+            class {
+                constructor(callback) {
+                    this.callback = callback;
+                    this.targets = [];
+                    observers.push(this);
+                }
+                observe(target) {
+                    this.targets.push(target);
+                }
+                disconnect() {}
+            },
+        );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const show = (observer, isIntersecting) => observer.callback([{ isIntersecting }]);
+    // v-show sets display: none. isVisible() needs an attached page, which these tests do not use.
+    const hidden = (bar) => (bar.attributes("style") ?? "").includes("display: none");
+
+    it("watches the panel's Book button", async () => {
+        const { wrapper } = await mountEvent();
+        expect(observers).toHaveLength(1);
+        expect(observers[0].targets[0]).toBe(wrapper.get(".booking-book").element);
+    });
+
+    it("hides the bar while the panel button is in view, shows it when it is not", async () => {
+        const { wrapper } = await mountEvent();
+        const bar = wrapper.get(".bookbar");
+        show(observers[0], true);
+        await flushPromises();
+        expect(hidden(bar)).toBe(true);
+        show(observers[0], false);
+        await flushPromises();
+        expect(hidden(bar)).toBe(false);
+        expect(bar.text()).toContain("From");
+        expect(bar.text()).toContain(formatPrice(2500));
+    });
+
+    it("shows the bar when IntersectionObserver is missing", async () => {
+        vi.unstubAllGlobals();
+        const { wrapper } = await mountEvent();
+        expect(hidden(wrapper.get(".bookbar"))).toBe(false);
     });
 });

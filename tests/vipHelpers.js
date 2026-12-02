@@ -18,3 +18,22 @@ export function useVipPageTest(component, pathFor) {
         return result;
     };
 }
+
+// A copy of an event with a second VIP tier, the lounge. The shared mock has only one VIP tier
+// that can be bought, so tests that need two build them here.
+export function withLounge(event, { soldOut = false } = {}) {
+    const copy = structuredClone(event);
+    copy.tiers.push({
+        id: "vip-lounge",
+        name: "VIP lounge",
+        type: "vip",
+        vip: true,
+        price: 9500,
+        soldOut,
+        sortOrder: 5,
+        includesAdmission: true,
+        description: "A seat in the raised lounge with a host and a view of all four stages.",
+        benefits: ["Reserved lounge seat", "Host and table service (drinks paid)"],
+    });
+    return copy;
+}

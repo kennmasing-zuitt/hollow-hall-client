@@ -6,7 +6,7 @@ import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import VipTicketsPage from "../src/pages/VipTicketsPage.vue";
 import { useAuthStore } from "../src/stores/auth.js";
 import { formatPrice } from "../src/utils/format.js";
-import { useVipPageTest } from "./vipHelpers.js";
+import { useVipPageTest, withLounge } from "./vipHelpers.js";
 
 const mountVip = useVipPageTest(VipTicketsPage, (id) => `/events/${id}/vip/tickets?tier=vip&qty=2`);
 const event1 = mockEvents.find((e) => e.id === "1");
@@ -21,7 +21,7 @@ describe("VipTicketsPage", () => {
         expect(wrapper.get("h1").text()).toBe("How many in your group?");
         const row = wrapper.get("[data-test=vip-tier-row]").text();
         expect(row).toContain("VIP standing");
-        expect(row).toContain(`${formatPrice(6500)} each`);
+        expect(row).toContain(`${formatPrice(12500)} each`);
         expect(wrapper.findAll(".vip-opens-strip li")).toHaveLength(event1.vipStory.length);
     });
 
@@ -45,16 +45,19 @@ describe("VipTicketsPage", () => {
 
     it("the total is price times quantity", async () => {
         const { wrapper } = await mountVip();
-        expect(wrapper.get("[data-test=vip-total]").text()).toBe(formatPrice(13000));
+        expect(wrapper.get("[data-test=vip-total]").text()).toBe(formatPrice(25000));
         expect(wrapper.get(".vip-summary").text()).toContain("2 × VIP standing");
         await plus(wrapper).trigger("click");
-        expect(wrapper.get("[data-test=vip-total]").text()).toBe(formatPrice(19500));
+        expect(wrapper.get("[data-test=vip-total]").text()).toBe(formatPrice(37500));
     });
 
     it("falls back when ?tier or ?qty are bad", async () => {
         const bad = await mountVip("/events/1/vip/tickets?tier=gold&qty=abc");
         expect(bad.wrapper.get("[data-test=vip-tier-row]").text()).toContain("VIP standing");
         expect(bad.wrapper.get("output").text()).toBe("1");
+        vi.spyOn(api, "get").mockResolvedValue({
+            data: withLounge(event1, { soldOut: true }),
+        });
         const sold = await mountVip("/events/1/vip/tickets?tier=vip-lounge&qty=99");
         expect(sold.wrapper.get("[data-test=vip-tier-row]").text()).toContain("VIP standing");
         expect(sold.wrapper.get("output").text()).toBe("6");
@@ -70,9 +73,7 @@ describe("VipTicketsPage", () => {
     it("a tier switcher shows only when more than one VIP tier is on sale", async () => {
         const one = await mountVip();
         expect(one.wrapper.find(".vip-switch").exists()).toBe(false);
-        const e = structuredClone(event1);
-        e.tiers.find((t) => t.id === "vip-lounge").soldOut = false;
-        vi.spyOn(api, "get").mockResolvedValue({ data: e });
+        vi.spyOn(api, "get").mockResolvedValue({ data: withLounge(event1) });
         const two = await mountVip();
         expect(two.wrapper.findAll(".vip-switch input")).toHaveLength(2);
         await two.wrapper.findAll(".vip-switch input")[1].setValue(true);

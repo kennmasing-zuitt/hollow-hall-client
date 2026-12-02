@@ -17,7 +17,7 @@ describe("VipIndexPage", () => {
         expect(links).not.toContain("/events/4/vip");
         expect(links).not.toContain("/events/9/vip");
         const first = wrapper.get("a[href='/events/1/vip']");
-        expect(first.text()).toContain(formatPrice(6500));
+        expect(first.text()).toContain(formatPrice(12500));
     });
 });
 

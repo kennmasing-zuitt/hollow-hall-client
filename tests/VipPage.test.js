@@ -6,7 +6,7 @@ import VipPage from "../src/pages/VipPage.vue";
 import { formatPrice } from "../src/utils/format.js";
 import { vipTiers } from "../src/utils/vip.js";
 import { mountAt } from "./helpers.js";
-import { useVipPageTest } from "./vipHelpers.js";
+import { useVipPageTest, withLounge } from "./vipHelpers.js";
 
 const mountVip = useVipPageTest(VipPage, (id) => `/events/${id}/vip`);
 const event1 = mockEvents.find((e) => e.id === "1");
@@ -45,14 +45,10 @@ describe("VipPage content", () => {
         expect(link.attributes("href")).toBe("#compare");
         const compare = wrapper.get("#compare");
         const rows = compare.findAll(".vip-compare-row");
-        expect(rows.map((r) => r.attributes("data-kind")).slice(0, 3)).toEqual([
-            "ga",
-            "vip",
-            "vip",
-        ]);
+        expect(rows.map((r) => r.attributes("data-kind")).slice(0, 2)).toEqual(["ga", "vip"]);
         expect(rows[0].text()).toContain(formatPrice(2500));
         expect(rows[0].text()).toContain("Admission only");
-        expect(rows[1].text()).toContain(formatPrice(6500));
+        expect(rows[1].text()).toContain(formatPrice(12500));
         expect(rows[1].text()).toContain("Front pit standing");
         expect(compare.text()).toContain("On request");
         const request = compare.get("[data-kind=request]");
@@ -87,6 +83,7 @@ describe("VipPage booking", () => {
     });
 
     it("the sold-out VIP tier cannot be picked", async () => {
+        vi.spyOn(api, "get").mockResolvedValue({ data: withLounge(event1, { soldOut: true }) });
         const { wrapper } = await mountVip();
         const radios = wrapper.findAll("input[type=radio]");
         expect(radios[0].element.checked).toBe(true);
@@ -95,9 +92,7 @@ describe("VipPage booking", () => {
     });
 
     it("picking another VIP tier changes the tier sent on", async () => {
-        const e = structuredClone(event1);
-        e.tiers.find((t) => t.id === "vip-lounge").soldOut = false;
-        vi.spyOn(api, "get").mockResolvedValue({ data: e });
+        vi.spyOn(api, "get").mockResolvedValue({ data: withLounge(event1) });
         const { wrapper, router } = await mountVip();
         await wrapper.findAll("input[type=radio]")[1].setValue(true);
         await wrapper.get("[data-test=vip-book]").trigger("click");
