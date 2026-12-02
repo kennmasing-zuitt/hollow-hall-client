@@ -2,6 +2,7 @@
     import { computed, reactive, ref, watch } from "vue";
     import { CONTACT_OPTIONS, NOTES_MAX, validateEnquiry } from "../../utils/enquiry.js";
     import QtyStepper from "../event/QtyStepper.vue";
+    import CheckField from "../form/CheckField.vue";
     import FormField from "../form/FormField.vue";
 
     // The enquiry fields. The page owns the send; this form checks the fields and emits
@@ -132,10 +133,12 @@
             </template>
         </FormField>
 
-        <label class="enquiry-news">
-            <input v-model="form.newsOptIn" type="checkbox" name="newsOptIn" />
-            <span>Send me news from Live Nation PH (optional)</span>
-        </label>
+        <CheckField
+            v-model="form.newsOptIn"
+            class="enquiry-news"
+            name="newsOptIn"
+            label="Send me news from Live Nation PH (optional)"
+        />
 
         <button type="submit" class="btn btn-primary enquiry-send" :disabled="busy">
             {{ busy ? "Sending" : "Send enquiry" }}
@@ -261,11 +264,7 @@
         outline-offset: 3px;
     }
     .enquiry-news {
-        display: flex;
-        align-items: center;
-        gap: 12px;
         margin: 8px 0 16px;
-        color: var(--ah-bone);
     }
     .enquiry-send {
         width: 100%;

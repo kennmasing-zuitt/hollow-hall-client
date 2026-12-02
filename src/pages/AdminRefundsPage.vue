@@ -171,7 +171,7 @@
         />
         <div v-else>
             <div class="label refunds-crumb">Organiser / Refunds</div>
-            <h1 class="display hollow refunds-title">Refunds</h1>
+            <h1 class="display page-title page-title--admin refunds-title">Refunds</h1>
 
             <AdminStatusFilter
                 :model-value="state.status"
@@ -229,8 +229,6 @@
     }
     .refunds-title {
         margin: 0 0 32px;
-        font-size: clamp(2.5rem, 8vw, 4rem);
-        line-height: 0.95;
     }
     .refunds-count {
         margin: 32px 0 16px;

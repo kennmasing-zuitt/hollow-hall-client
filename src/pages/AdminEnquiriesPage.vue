@@ -237,7 +237,7 @@
             />
             <div v-else>
                 <div class="label enquiries-crumb">Organiser / Enquiries</div>
-                <h1 class="display hollow enquiries-title">Enquiries</h1>
+                <h1 class="display page-title page-title--admin enquiries-title">Enquiries</h1>
 
                 <AdminStatusFilter
                     :model-value="state.status"
@@ -317,8 +317,6 @@
     }
     .enquiries-title {
         margin: 0 0 32px;
-        font-size: clamp(2.5rem, 8vw, 4rem);
-        line-height: 0.95;
     }
     .enquiries-count {
         margin: 32px 0 16px;

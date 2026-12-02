@@ -5,6 +5,7 @@
     import HoldCountdown from "../components/checkout/HoldCountdown.vue";
     import TimesUpDialog from "../components/checkout/TimesUpDialog.vue";
     import DateTime from "../components/DateTime.vue";
+    import CheckField from "../components/form/CheckField.vue";
     import PaymentFailed from "../components/payment/PaymentFailed.vue";
     import PaymentMethods from "../components/payment/PaymentMethods.vue";
     import PaymentProcessing from "../components/payment/PaymentProcessing.vue";
@@ -311,10 +312,11 @@
                             gates.
                         </p>
                         <!-- TODO(EBS-20): the organiser name is a placeholder until Kenneth confirms it. -->
-                        <label class="payment-news">
-                            <input v-model="newsOptIn" type="checkbox" />
-                            <span>Send me news from the organiser (optional)</span>
-                        </label>
+                        <CheckField
+                            v-model="newsOptIn"
+                            class="payment-news"
+                            label="Send me news from Live Nation PH (optional)"
+                        />
                         <button
                             v-if="showDemo"
                             type="button"
@@ -427,12 +429,6 @@
         max-width: 60ch;
         margin: 36px 0 16px;
         color: var(--ah-ash);
-    }
-    .payment-news {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        cursor: pointer;
     }
     @media (max-width: 991.98px) {
         .payment-body {

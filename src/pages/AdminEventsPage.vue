@@ -135,7 +135,7 @@
         <div v-else>
             <div class="label events-crumb">Organiser / Events</div>
             <div class="events-head">
-                <h1 class="display hollow events-title">Events</h1>
+                <h1 class="display page-title page-title--admin events-title">Events</h1>
                 <RouterLink class="btn btn-primary events-create" :to="{ name: 'AdminEventNew' }">
                     + Create event
                 </RouterLink>
@@ -204,8 +204,6 @@
         margin-bottom: 32px;
     }
     .events-title {
-        font-size: clamp(2.5rem, 8vw, 4rem);
-        line-height: 0.95;
     }
     .events-tools {
         display: flex;

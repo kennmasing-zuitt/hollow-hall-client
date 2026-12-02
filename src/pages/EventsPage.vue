@@ -147,7 +147,7 @@
     const countWord = computed(() => {
         if (status.value === "loading") return "Searching…";
         if (status.value === "error") return "Events";
-        return `${result.value.total} ${result.value.total === 1 ? "event" : "events"}`;
+        return `${result.value.total} ${result.value.total === 1 ? "EVENT" : "EVENTS"} IN METRO MANILA`;
     });
 </script>
 
@@ -155,7 +155,7 @@
     <section class="events-page">
         <header class="events-head">
             <div class="label-lg">What's on /</div>
-            <h1 class="display hollow events-count" aria-live="polite">{{ countWord }}</h1>
+            <h1 class="display page-title events-count" aria-live="polite">{{ countWord }}</h1>
 
             <form class="events-search" role="search" @submit.prevent="applySearch">
                 <label for="events-q" class="visually-hidden">Search events or acts</label>
@@ -246,8 +246,6 @@
     }
     .events-count {
         margin: 12px 0 32px;
-        font-size: 4rem;
-        line-height: 0.95;
     }
     .events-search {
         max-width: 520px;
@@ -286,9 +284,6 @@
     @media (max-width: 767.98px) {
         .events-page {
             padding: 40px 0 64px;
-        }
-        .events-count {
-            font-size: 2.5rem;
         }
         .events-search {
             max-width: none;

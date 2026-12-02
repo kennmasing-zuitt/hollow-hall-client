@@ -308,7 +308,9 @@
 
             <div class="edit-main">
                 <div class="label">Step {{ stepInfo.number }} of 03</div>
-                <h1 class="display hollow edit-title">{{ stepInfo.label }}</h1>
+                <h1 class="display page-title page-title--admin edit-title">
+                    {{ stepInfo.label }}
+                </h1>
 
                 <p v-if="isCancelled" class="mono edit-banner" role="status">
                     This event is cancelled and every booking was refunded. It cannot be changed.
@@ -386,8 +388,6 @@
     }
     .edit-title {
         margin: 8px 0 32px;
-        font-size: clamp(2.5rem, 8vw, 4rem);
-        line-height: 0.95;
     }
     .edit-cancel {
         align-self: flex-start;

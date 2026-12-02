@@ -22,7 +22,7 @@
         />
         <div v-else class="account-hub">
             <div class="label">Account /</div>
-            <h1 class="display account-title">Account</h1>
+            <h1 class="display page-title account-title">Account</h1>
             <AccountAvatar class="account-hub-avatar" :profile="profile" />
             <AccountNav
                 variant="list"

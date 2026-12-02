@@ -134,7 +134,7 @@
                 <p class="label enquiry-kicker">
                     {{ tierName }} · {{ event.title }} · {{ formatDate(event.startsAt) }}
                 </p>
-                <h1 class="display enquiry-title">Enquire about a {{ tierName }}</h1>
+                <h1 class="display page-title enquiry-title">Enquire about a {{ tierName }}</h1>
                 <p class="enquiry-lead">
                     No payment now. Live Nation PH replies with availability and the final price,
                     usually within 2 working days.
@@ -170,11 +170,6 @@
     }
     .enquiry-kicker {
         margin: 0 0 12px;
-    }
-    .enquiry-title {
-        font-size: clamp(2.5rem, 6vw, 4rem);
-        line-height: 1;
-        color: var(--ah-white);
     }
     .enquiry-lead {
         max-width: 60ch;

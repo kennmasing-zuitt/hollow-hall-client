@@ -74,7 +74,7 @@
 
         <template v-else>
             <div class="label">Account /</div>
-            <h1 class="display my-bookings-title">My bookings</h1>
+            <h1 class="display page-title page-title--lg my-bookings-title">My bookings</h1>
             <BookingTabs v-model="tab" :tabs="tabs" />
 
             <div
@@ -113,8 +113,6 @@
     }
     .my-bookings-title {
         margin: 8px 0 32px;
-        font-size: 4.5rem;
-        line-height: 0.9;
     }
     .my-bookings-cta {
         display: inline-flex;
@@ -139,9 +137,6 @@
     @media (max-width: 575.98px) {
         .my-bookings {
             padding: 32px 0 96px;
-        }
-        .my-bookings-title {
-            font-size: 3rem;
         }
         .my-bookings-cta {
             width: 100%;
