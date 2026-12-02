@@ -224,8 +224,15 @@ export const router = createRouter({
     routes,
     scrollBehavior(to, from, saved) {
         if (saved) return saved;
-        // Links like #compare scroll to that element.
-        if (to.hash) return { el: to.hash };
+        // Links like #compare scroll to that element. If it is not on the page yet (a page that
+        // is still loading), the page scrolls itself once it has loaded.
+        if (to.hash) {
+            try {
+                return document.querySelector(to.hash) ? { el: to.hash } : false;
+            } catch {
+                return false; // not a valid selector
+            }
+        }
         // Moving between pages of the events list: back to the top.
         if (to.name === "Events" && from.name === "Events" && to.query.page !== from.query.page) {
             return { top: 0 };
