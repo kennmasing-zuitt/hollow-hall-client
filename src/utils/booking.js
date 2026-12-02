@@ -1,14 +1,15 @@
 // Pure helpers for choosing tickets on the event page.
-import { formatDate } from "./format.js";
+import { formatDate, formatMonthDay } from "./format.js";
 
 export const MIN_QTY = 1;
 export const MAX_QTY = 6;
 
-// A whole number from `min` to `max`. Anything that is not a number becomes `min`.
-export function clampQty(value, max = MAX_QTY) {
+// A whole number from `min` (1 unless told otherwise) to `max`. Anything that is not a number
+// becomes `min`.
+export function clampQty(value, max = MAX_QTY, min = MIN_QTY) {
     const number = Math.floor(Number(value));
-    if (!Number.isFinite(number)) return MIN_QTY;
-    return Math.min(Math.max(number, MIN_QTY), Math.max(MIN_QTY, max));
+    if (!Number.isFinite(number)) return min;
+    return Math.min(Math.max(number, min), Math.max(min, max));
 }
 
 const salesEnded = (tier, now) =>
@@ -84,4 +85,66 @@ export function tierAvailability(tier, now = new Date()) {
     if (Number.isFinite(tier.remaining)) parts.push(`${tier.remaining} left`);
     if (tier.salesEndAt) parts.push(`Sales end ${formatDate(tier.salesEndAt)}`);
     return parts.length ? parts.join(" · ") : "Available";
+}
+
+// The meta line under a tier name on the event page: "TIER 1 · 38 LEFT",
+// "TIER 2 · SALES END APR 17", "ENDED MAR 02", "TOP TIER · LIMITED" (on-request tiers).
+// `index` is the tier's place in the admin order, from 0.
+export function tierMeta(tier, index = 0, now = new Date()) {
+    if (tier.onRequest) return "TOP TIER · LIMITED";
+    const window = salesWindow(tier, now);
+    if (window === "after") return `ENDED ${formatMonthDay(tier.salesEndAt)}`;
+    const parts = [`TIER ${index + 1}`];
+    if (window === "before") {
+        parts.push(`SALES OPEN ${formatMonthDay(tier.salesStartAt)}`);
+    } else if (tier.soldOut || noneLeft(tier)) {
+        parts.push("SOLD OUT");
+    } else {
+        if (Number.isFinite(tier.remaining)) parts.push(`${tier.remaining} LEFT`);
+        if (tier.salesEndAt) parts.push(`SALES END ${formatMonthDay(tier.salesEndAt)}`);
+    }
+    return parts.join(" · ");
+}
+
+// Quantities per tier, `{ tierId: n }`: the cheapest tier on sale starts at 1, the rest at 0.
+// Every tier has a key.
+export function defaultQuantities(event, now = new Date()) {
+    const quantities = Object.fromEntries((event?.tiers ?? []).map((tier) => [tier.id, 0]));
+    const cheapest = selectableTiers(event, now)
+        .filter((tier) => Number.isFinite(tier.price))
+        .sort((a, b) => a.price - b.price)[0];
+    if (cheapest) quantities[cheapest.id] = 1;
+    return quantities;
+}
+
+// How many tickets all the quantities hold together.
+export function ticketCount(quantities) {
+    return Object.values(quantities ?? {}).reduce(
+        (sum, n) => sum + (Number(n) > 0 ? Number(n) : 0),
+        0,
+    );
+}
+
+// Price of all the chosen tickets together.
+export function totalForQuantities(event, quantities) {
+    return (event?.tiers ?? []).reduce((sum, tier) => {
+        const qty = Math.max(0, Math.floor(Number(quantities?.[tier.id]) || 0));
+        return Number.isFinite(tier.price) ? sum + tier.price * qty : sum;
+    }, 0);
+}
+
+// The most one tier's stepper may reach: the tickets left in the tier, and 6 tickets per order
+// minus those already chosen in the other tiers.
+export function lineMax(tier, quantities) {
+    const others = ticketCount(quantities) - Math.max(0, Number(quantities?.[tier.id]) || 0);
+    const room = Math.max(0, MAX_QTY - others);
+    const left = Number(tier?.remaining);
+    return Number.isFinite(left) && left >= 0 ? Math.min(left, room) : room;
+}
+
+// The tiers with at least one ticket chosen, in the admin order: [{ tier, qty }].
+export function chosenLines(event, quantities) {
+    return orderedTiers(event?.tiers)
+        .map((tier) => ({ tier, qty: Math.floor(Number(quantities?.[tier.id]) || 0) }))
+        .filter((line) => line.qty > 0);
 }

@@ -134,12 +134,14 @@ export const mockEvents = [
             "Parking",
             "Re-entry after 19:00",
         ],
+        // EBS-32: the four tiers of the Figma ticket panel. GA has no `remaining`; its sales end
+        // the day before the show. Gold ended on a fixed date.
         tiers: [
-            ga(2500, { remaining: 240, sortOrder: 2 }),
-            vip(6500, {
+            ga(2500, { sortOrder: 2, salesEndAt: daysFromNow(1, "23:59") }),
+            vip(12500, {
                 name: "VIP standing",
                 sortOrder: 1,
-                remaining: 12,
+                remaining: 38,
                 description:
                     "Standing room at the front pit, with your own gate and the VIP bar. Soundcheck included.",
                 benefits: [
@@ -150,26 +152,20 @@ export const mockEvents = [
                     "Merch pack: shirt and lanyard",
                 ],
             }),
-            vip(9500, {
-                id: "vip-lounge",
-                name: "VIP lounge",
-                sortOrder: 4,
+            {
+                id: "gold",
+                name: "Gold",
+                type: "ga",
+                sortOrder: 3,
+                price: 7800,
                 soldOut: true,
-                description:
-                    "A seat in the raised lounge with a host and a view of all four stages.",
-                benefits: [
-                    "Reserved lounge seat",
-                    "Host and table service (drinks paid)",
-                    "Gate 1 entry and VIP tent",
-                    "Soundcheck at 14:00 (no photos)",
-                ],
-            }),
-            { id: "gold", name: "Gold", type: "ga", sortOrder: 3, price: 4200, soldOut: true },
+                salesEndAt: "2026-03-02T23:59:00+08:00",
+            },
             {
                 id: "skybox",
                 name: "Skybox",
                 type: "vip",
-                sortOrder: 5,
+                sortOrder: 4,
                 price: null,
                 soldOut: false,
                 onRequest: true,
