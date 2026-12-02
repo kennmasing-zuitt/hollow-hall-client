@@ -1,10 +1,13 @@
 <script setup>
     import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
+    import TextLink from "../components/TextLink.vue";
     import BookingPanel from "../components/event/BookingPanel.vue";
     import EventFacts from "../components/event/EventFacts.vue";
     import EventPoster from "../components/event/EventPoster.vue";
     import FaqList from "../components/event/FaqList.vue";
+    import GettingHereBand from "../components/event/GettingHereBand.vue";
+    import LineupBlock from "../components/event/LineupBlock.vue";
     import MobileBookBar from "../components/event/MobileBookBar.vue";
     import EmptyState from "../components/state/EmptyState.vue";
     import ErrorState from "../components/state/ErrorState.vue";
@@ -18,7 +21,7 @@
     } from "../utils/booking.js";
     import { isCancelled, lowestPrice } from "../utils/events.js";
     import { hasVip } from "../utils/vip.js";
-    import { formatPrice, formatTime } from "../utils/format.js";
+    import { formatClock, formatTime } from "../utils/format.js";
 
     const route = useRoute();
     const router = useRouter();
@@ -126,21 +129,30 @@
     const goodToKnow = computed(() => {
         const e = event.value;
         if (!e) return [];
-        const gatesShow = [
+        // "15:00 PHT · Show 18:00": the zone is written once, on the doors time.
+        const gates = [
             e.doorsAt ? formatTime(e.doorsAt) : "",
-            e.startsAt ? `Show ${formatTime(e.startsAt)}` : "",
+            e.startsAt ? `Show ${formatClock(e.startsAt)}` : "",
         ]
             .filter(Boolean)
             .join(" · ");
-        const from = lowestPrice(e);
         return [
-            { label: "From", value: from === null ? "" : formatPrice(from) },
             { label: "Age", value: e.ageLimit },
-            { label: "Gates / show", value: gatesShow },
+            { label: "Gates", value: gates },
             ...(e.goodToKnow ?? []),
         ];
     });
-    const venueLine = computed(() => event.value?.venueAddress || event.value?.city || "");
+
+    // Events without a `lineup` fall back to their `acts`: the first act is the headliner.
+    const lineup = computed(() => {
+        const e = event.value;
+        if (e?.lineup) return e.lineup;
+        return e?.acts?.length ? { headliner: e.acts[0], members: e.acts.slice(1) } : null;
+    });
+    const venueName = computed(() => event.value?.venueName || event.value?.venue || "");
+    const venueDetail = computed(
+        () => event.value?.venueDetail || event.value?.venueAddress || event.value?.city || "",
+    );
 </script>
 
 <template>
@@ -185,49 +197,51 @@
                             :sold-out="soldOut"
                             @book="book"
                         />
-                        <RouterLink
-                            v-if="!cancelled && hasVip(event)"
-                            class="ghost event-vip"
-                            :to="{ name: 'VipEvent', params: { id: event.id } }"
-                        >
-                            VIP experiences
-                        </RouterLink>
                     </div>
                 </div>
 
                 <div class="event-main">
-                    <section v-if="event.acts?.length" class="event-section">
-                        <h2 class="label event-heading">Lineup /</h2>
-                        <ul class="display event-acts">
-                            <li v-for="act in event.acts" :key="act">{{ act }}</li>
-                        </ul>
-                        <p v-if="event.guestsNote" class="label event-guests">
-                            {{ event.guestsNote }}
-                        </p>
-                    </section>
+                    <LineupBlock
+                        v-if="lineup"
+                        class="event-section event-lineup"
+                        :headliner="lineup.headliner"
+                        :members="lineup.members"
+                        :note="event.guestsNote"
+                    />
 
-                    <section v-if="event.description" class="event-section">
+                    <section v-if="event.description" class="event-section event-description">
                         <h2 class="label event-heading">About /</h2>
                         <p class="event-about">{{ event.description }}</p>
+                        <TextLink
+                            v-if="!cancelled && hasVip(event)"
+                            class="event-compare"
+                            :to="{ name: 'VipEvent', params: { id: event.id } }"
+                        >
+                            Compare VIP and GA
+                        </TextLink>
                     </section>
 
                     <section class="event-section">
                         <h2 class="label event-heading event-section-label">Good to know /</h2>
                         <EventFacts :rows="goodToKnow" />
                     </section>
-
-                    <section v-if="event.faq?.length" class="event-section">
-                        <h2 class="label event-heading event-section-label">Questions /</h2>
-                        <FaqList :items="event.faq" />
-                    </section>
-
-                    <section class="event-section">
-                        <h2 class="label event-heading">Getting here /</h2>
-                        <p class="event-venue">{{ event.venue }}</p>
-                        <p v-if="venueLine" class="mono event-address">{{ venueLine }}</p>
-                    </section>
                 </div>
             </div>
+
+            <section v-if="event.faq?.length" class="event-faq">
+                <h2 class="label event-heading event-section-label">Questions /</h2>
+                <FaqList :items="event.faq" open-first />
+            </section>
+
+            <!-- TODO(EBS-33): Show map and Add to calendar are mock links (no map, no .ics) until
+                 the backend and a map provider are chosen. -->
+            <GettingHereBand
+                class="event-here"
+                :name="venueName"
+                :detail="venueDetail"
+                map-href="#"
+                calendar-href="#"
+            />
 
             <MobileBookBar
                 v-if="!cancelled"
@@ -243,8 +257,9 @@
 </template>
 
 <style scoped>
+    /* No space under the page: the Getting here band sits right on the footer (Figma 39-644). */
     .event-page {
-        padding: 0 0 128px;
+        padding: 0;
     }
     .event-state {
         padding: 96px 0;
@@ -252,15 +267,16 @@
     .event-all {
         margin-top: 32px;
     }
-    .event-vip {
-        margin-top: 24px;
-    }
     /* Figma 39-644: content 616px (x 64-680), panel 600px (x 776-1376), 96px between. */
     .event-body {
         margin-top: 121px;
     }
     .event-side {
         outline: none;
+    }
+    /* One column: the lineup starts 64px under the ticket panel (Figma 39-842). */
+    .event-main {
+        margin-top: 64px;
     }
     @media (min-width: 992px) {
         .event-body {
@@ -271,6 +287,7 @@
         .event-main {
             grid-column: 1;
             grid-row: 1;
+            margin-top: 0;
         }
         .event-side-col {
             grid-column: 2;
@@ -296,53 +313,58 @@
     .event-section-label {
         margin-bottom: 16px;
     }
-    .event-acts {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px 0;
-        margin: 12px 0 0;
-        padding: 0;
-        font-size: 2.5rem;
-        line-height: 1.1;
-        list-style: none;
-        color: var(--ah-bone);
-    }
-    /* Red dots between acts, never after the last one. */
-    .event-acts li + li::before {
-        content: "";
-        display: inline-block;
-        width: 6px;
-        height: 6px;
-        margin: 0 16px 0.2em;
-        background: var(--ah-primary);
-        vertical-align: middle;
-    }
-    .event-guests {
-        margin: 16px 0 0;
+    .event-faq .event-section-label {
+        margin-bottom: 0;
     }
     .event-about {
         max-width: 60ch;
-        margin: 16px 0 0;
+        margin: 17px 0 0;
     }
-    .event-venue {
-        margin: 12px 0 4px;
-        color: var(--ah-white);
-        font-size: 1.5rem;
-        line-height: 1.25;
+    .event-compare {
+        display: inline-flex;
+        margin-top: 63px;
     }
-    .event-address {
-        margin: 0;
-        color: var(--ah-ash);
+    /* Figma 39-644 spacing between the left column sections (y 1355 / 1436 / 1581 / 1659). */
+    @media (min-width: 768px) {
+        .event-lineup {
+            margin-bottom: 66px;
+        }
+        .event-description {
+            margin-bottom: 58px;
+        }
+    }
+    /* Questions and Getting here sit below the grid, the FAQ across the page's full width. */
+    .event-faq {
+        margin-top: 128px;
+    }
+    /* The band's rule and the footer's top rule are one line in Figma: overlap them. */
+    .event-here {
+        margin-top: 128px;
+        margin-bottom: -1px;
     }
     @media (max-width: 767.98px) {
-        .event-page {
-            padding: 0 0 64px;
-        }
         .event-body {
             margin-top: 46px;
         }
         .event-section {
             margin-bottom: 48px;
+        }
+        /* Figma 39-842 spacing, measured from the frame. */
+        .event-lineup {
+            margin-bottom: 43px;
+        }
+        .event-about {
+            margin-top: 12px;
+        }
+        .event-compare {
+            margin-top: 40px;
+        }
+        .event-description {
+            margin-bottom: 58px;
+        }
+        .event-faq,
+        .event-here {
+            margin-top: 64px;
         }
     }
 </style>

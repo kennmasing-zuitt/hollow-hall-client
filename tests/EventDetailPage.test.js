@@ -48,13 +48,14 @@ describe("EventDetailPage content", () => {
         expect(bar).toContain(event1.venue);
     });
 
-    it("shows acts, description, venue and facts as text, with gates and show in PHT", async () => {
+    it("shows the lineup, description, venue and facts as text, with gates and show in PHT", async () => {
         const { wrapper } = await mountEvent();
         const text = wrapper.text();
-        for (const act of event1.acts) expect(text).toContain(act);
+        expect(text).toContain(event1.lineup.headliner);
+        for (const name of event1.lineup.members) expect(text).toContain(name);
         expect(text).toContain(event1.description);
         expect(text).toContain(event1.venue);
-        expect(text).toContain(event1.venueAddress);
+        expect(text).toContain(event1.venueDetail);
         expect(text).toContain(event1.ageLimit);
         // Literal PHT times: the mock dates are +08:00, so these hold in any time zone.
         expect(formatTime(event1.doorsAt)).toBe("15:00 PHT");
@@ -62,6 +63,7 @@ describe("EventDetailPage content", () => {
         const facts = wrapper.get(".booking-facts").text();
         expect(facts).toContain("15:00 PHT");
         expect(facts).toContain("18:00 PHT");
+        expect(text).toContain("15:00 PHT · Show 18:00");
         for (const fact of event1.goodToKnow) expect(text).toContain(fact.value);
     });
 
@@ -488,5 +490,137 @@ describe("EventDetailPage pinned bar follows the panel button (EBS-32)", () => {
         vi.unstubAllGlobals();
         const { wrapper } = await mountEvent();
         expect(hidden(wrapper.get(".bookbar"))).toBe(false);
+    });
+});
+
+describe("EventDetailPage lower sections (EBS-33)", () => {
+    const goodRows = (wrapper) =>
+        wrapper
+            .get(".event-main .facts")
+            .findAll(".facts-row")
+            .map((row) => `${row.get("dt").text()} | ${row.get("dd").text()}`);
+
+    it("Lineup shows SB19 as the headliner, then the five names in order", async () => {
+        const { wrapper } = await mountEvent();
+        const lineup = wrapper.get(".lineup");
+        expect(lineup.get("h3").text()).toBe("SB19");
+        expect(lineup.findAll("li").map((li) => li.text())).toEqual([
+            "Pablo",
+            "Josh",
+            "Stell",
+            "Ken",
+            "Justin",
+        ]);
+        expect(lineup.get(".lineup-note").text()).toBe("Special guests to be announced");
+        expect(wrapper.text()).not.toContain("Gloc-9");
+    });
+
+    it("an event without a lineup falls back to its acts", async () => {
+        const { wrapper } = await mountEvent("2");
+        const event2 = mockEvents.find((e) => e.id === "2");
+        expect(event2.lineup).toBeUndefined();
+        expect(wrapper.get(".lineup h3").text()).toBe(event2.acts[0]);
+        expect(wrapper.findAll(".lineup li").map((li) => li.text())).toEqual(event2.acts.slice(1));
+    });
+
+    it("Good to know has the six Figma rows in order and no From row", async () => {
+        const { wrapper } = await mountEvent();
+        expect(goodRows(wrapper)).toEqual([
+            "Age | 7 and up",
+            "Gates | 15:00 PHT · Show 18:00",
+            "Weather | Open-air · No umbrellas",
+            "Photos | No pro cameras",
+            "Policy | Paid: ask organiser",
+            "Access | PWD lane at Gate 2",
+        ]);
+        expect(wrapper.get(".event-main .facts").text()).not.toContain("From");
+    });
+
+    it("the Good to know values are short enough to stay on one line at 390", () => {
+        for (const event of mockEvents) {
+            for (const fact of event.goodToKnow ?? []) {
+                expect(fact.value.length, `${event.id} ${fact.label}`).toBeLessThanOrEqual(24);
+            }
+        }
+        const css = source("components/event/EventFacts.vue");
+        expect(css.match(/\.facts-value \{[^}]*\}/)[0]).toContain("white-space: nowrap");
+    });
+
+    it("Compare VIP and GA sits under About and opens the VIP page", async () => {
+        const { wrapper, router } = await mountEvent();
+        const about = wrapper.findAll("section").find((s) => s.text().includes("About /"));
+        const link = about.get("a.event-compare");
+        expect(link.text()).toBe("Compare VIP and GA");
+        expect(link.attributes("href")).toBe("/events/1/vip");
+        await link.trigger("click");
+        await flushPromises();
+        expect(router.currentRoute.value.name).toBe("VipEvent");
+    });
+
+    it("there is no VIP experiences link, and no ghost link after the panel", async () => {
+        const { wrapper } = await mountEvent();
+        expect(wrapper.text()).not.toContain("VIP experiences");
+        expect(wrapper.find(".event-vip").exists()).toBe(false);
+        expect(source("pages/EventDetailPage.vue")).not.toContain("event-vip");
+        const side = wrapper.get(".event-side").element;
+        expect(side.children).toHaveLength(1);
+        expect(side.children[0].tagName).not.toBe("A");
+    });
+
+    it("an event without a VIP tier has no compare link", async () => {
+        const { wrapper } = await mountEvent("3");
+        expect(wrapper.text()).not.toContain("Compare VIP");
+        expect(wrapper.find(".event-compare").exists()).toBe(false);
+    });
+
+    it("a cancelled event has no compare link", async () => {
+        const { wrapper } = await mountEvent("9");
+        expect(wrapper.find(".event-compare").exists()).toBe(false);
+    });
+
+    it("FAQ: first question open with the exact answer, the others closed", async () => {
+        const { wrapper } = await mountEvent();
+        const rows = wrapper.findAll(".faq-item");
+        expect(rows.map((row) => row.element.open)).toEqual([true, false, false]);
+        expect(rows[0].get(".faq-a").text()).toBe(
+            "Yes. Bring a poncho; umbrellas are not allowed inside.",
+        );
+    });
+
+    it("FAQ sits below the grid, outside the left column, and Getting here follows it", async () => {
+        const { wrapper } = await mountEvent();
+        const main = wrapper.get(".event-main").element;
+        const faq = wrapper.get(".event-faq").element;
+        const band = wrapper.get(".getting-here").element;
+        expect(main.contains(faq)).toBe(false);
+        expect(wrapper.get(".event-body").element.contains(faq)).toBe(false);
+        expect(main.contains(band)).toBe(false);
+        expect(faq.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("Getting here band shows the venue, the detail and two mock links", async () => {
+        const { wrapper } = await mountEvent();
+        const band = wrapper.get(".getting-here");
+        expect(band.get(".getting-here-name").text()).toBe("SMDC Festival Grounds");
+        expect(band.get(".getting-here-detail").text()).toBe(
+            "Aseana City, Parañaque City · Shuttle from SM Mall of Asia",
+        );
+        expect(band.findAll(".getting-here-links a").map((a) => a.text())).toEqual([
+            "Show map",
+            "Add to calendar",
+        ]);
+    });
+
+    it("an event with no venue detail shows its address in the band", async () => {
+        const { wrapper } = await mountEvent("2");
+        const event2 = mockEvents.find((e) => e.id === "2");
+        expect(wrapper.get(".getting-here-name").text()).toBe(event2.venue);
+        expect(wrapper.get(".getting-here-detail").text()).toBe(event2.venueAddress);
+    });
+
+    it("CSS: the lower sections sit on the footer with no space under the page", () => {
+        const css = source("pages/EventDetailPage.vue");
+        expect(css).toMatch(/\.event-page \{\s*padding: 0;/);
+        expect(css).toMatch(/\.event-here \{[^}]*margin-bottom: -1px/);
     });
 });
