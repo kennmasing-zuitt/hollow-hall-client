@@ -2,7 +2,7 @@
     // Step 3: who can find the event (EBS-21), and when it goes live. Public events show in listings,
     // search and Home. Unlisted ones are reached only by their link. Saving is done by the page,
     // with the draft.
-    import { useId } from "vue";
+    import { computed, onBeforeUnmount, ref, useId, watch } from "vue";
     import DateTimeText from "./DateTimeText.vue";
     import FormSection from "./FormSection.vue";
     import FormField from "../form/FormField.vue";
@@ -13,14 +13,32 @@
         modelValue: { type: String, default: "public" },
         // The public address of the event, shown when it is unlisted. "" when it has none yet.
         link: { type: String, default: "" },
-        // "now" or an ISO time
+        // "now" or an ISO time. null while the field is empty or holds text that is not a time.
         goLive: { type: String, default: "now" },
         // ISO time the sales start, or null
         salesStart: { type: String, default: null },
     });
-    const emit = defineEmits(["update:modelValue", "update:goLive", "update:salesStart"]);
+    // "update:invalid" is true while either date holds text that is not a time. The page blocks
+    // saving until it is fixed.
+    const emit = defineEmits([
+        "update:modelValue",
+        "update:goLive",
+        "update:salesStart",
+        "update:invalid",
+    ]);
 
     const id = useId();
+    const DATE_ERROR = "Use a date like Mar 3, 10:00.";
+    const goLiveBad = ref(false);
+    const salesBad = ref(false);
+    const goLiveError = computed(() => (goLiveBad.value ? DATE_ERROR : ""));
+    const salesError = computed(() => (salesBad.value ? DATE_ERROR : ""));
+    watch(
+        () => goLiveBad.value || salesBad.value,
+        (value) => emit("update:invalid", value),
+    );
+    // The fields go away with this component, so the page must not stay blocked by them.
+    onBeforeUnmount(() => emit("update:invalid", false));
 </script>
 
 <template>
@@ -50,25 +68,36 @@
             {{ VISIBILITY_COPY.linkLabel }}: {{ link }}
         </p>
         <div class="visibility-dates">
-            <FormField :id="`${id}-golive`" label="Go live">
-                <template #default="{ id: fieldId }">
+            <FormField :id="`${id}-golive`" label="Go live" :error="goLiveError">
+                <template #default="{ id: fieldId, invalid, describedby }">
                     <DateTimeText
                         :id="fieldId"
                         allow-now
                         long
                         placeholder="Now"
+                        :invalid="invalid"
+                        :describedby="describedby"
                         :model-value="goLive"
-                        @update:model-value="emit('update:goLive', $event ?? 'now')"
+                        @update:model-value="emit('update:goLive', $event)"
+                        @unreadable="goLiveBad = $event"
                     />
                 </template>
             </FormField>
-            <FormField :id="`${id}-sales`" label="Sales start" class="visibility-sales">
-                <template #default="{ id: fieldId }">
+            <FormField
+                :id="`${id}-sales`"
+                label="Sales start"
+                :error="salesError"
+                class="visibility-sales"
+            >
+                <template #default="{ id: fieldId, invalid, describedby }">
                     <DateTimeText
                         :id="fieldId"
                         long
+                        :invalid="invalid"
+                        :describedby="describedby"
                         :model-value="salesStart"
                         @update:model-value="emit('update:salesStart', $event)"
+                        @unreadable="salesBad = $event"
                     />
                 </template>
             </FormField>

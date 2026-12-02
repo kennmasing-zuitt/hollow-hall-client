@@ -84,9 +84,11 @@ describe("Admin event editor: steps", () => {
             "Tickets and VIP tiers",
             "Publish",
         ]);
-        // The open step shows its number; a finished one shows a tick instead; the rest a number.
+        // The open step shows its number; a finished step before it shows a tick; later steps show
+        // numbers even when they are finished (a4 has valid tiers).
         expect(links[0].get(".step-number").text()).toBe("01");
-        expect(links[1].find(".bi-check2").exists()).toBe(true);
+        expect(links[1].find(".bi-check2").exists()).toBe(false);
+        expect(links[1].get(".step-number").text()).toBe("02");
         expect(links[2].get(".step-number").text()).toBe("03");
         expect(links[0].find(".bi-check2").exists()).toBe(false);
         expect(links[0].attributes("aria-current")).toBe("step");
@@ -371,6 +373,61 @@ describe("Admin event editor: publish", () => {
     it("an event that is already on sale offers Publish changes", async () => {
         const { wrapper } = await edit("/admin/events/a3/publish");
         expect(button(wrapper, "Publish changes")).toBeTruthy();
+    });
+
+    it("GO LIVE keeps half-typed text, shows an error and blocks Save draft and Publish", async () => {
+        const { wrapper } = await edit("/admin/events/a4/publish");
+        const goLive = field(wrapper, "Go live");
+        expect(goLive.element.value).toBe("Now");
+
+        await goLive.setValue("Mar 3, 10:00 PHT");
+        expect(goLive.element.value).toBe("Mar 3, 10:00 PHT");
+        expect(wrapper.text()).not.toContain("Use a date like");
+
+        // One character off: the text stays as typed and an error shows. It is not turned into Now.
+        await goLive.setValue("Mar 3, 10:00 PH");
+        await settle();
+        expect(goLive.element.value).toBe("Mar 3, 10:00 PH");
+        expect(goLive.classes()).toContain("is-invalid");
+        expect(goLive.attributes("aria-invalid")).toBe("true");
+        expect(wrapper.text()).toContain("Use a date like Mar 3, 10:00.");
+        expect(button(wrapper, "Publish event").attributes("disabled")).toBeDefined();
+
+        await click(wrapper, "Save draft");
+        expect(toasts.success).not.toHaveBeenCalled();
+        expect(toasts.error).toHaveBeenCalledWith("Fix the date in Go live or Sales start first.");
+        expect((await stored("a4")).goLive ?? "now").toBe("now");
+
+        // Fixing the text clears the error and saving works.
+        await goLive.setValue("Mar 3, 10:00 PHT");
+        await settle();
+        expect(wrapper.text()).not.toContain("Use a date like");
+        expect(button(wrapper, "Publish event").attributes("disabled")).toBeUndefined();
+        await click(wrapper, "Save draft");
+        expect(toasts.success).toHaveBeenCalledWith("Draft saved");
+        expect((await stored("a4")).goLive).toMatch(/-03-03T10:00:00\+08:00$/);
+    });
+
+    it("SALES START with text that is not a date shows an error and is not saved as empty", async () => {
+        const { wrapper } = await edit("/admin/events/a4/publish");
+        const start = field(wrapper, "Sales start");
+        await start.setValue("Mar 3 10am");
+        await settle();
+        expect(start.element.value).toBe("Mar 3 10am");
+        expect(start.classes()).toContain("is-invalid");
+        expect(wrapper.text()).toContain("Use a date like Mar 3, 10:00.");
+        expect(button(wrapper, "Publish event").attributes("disabled")).toBeDefined();
+
+        const before = (await stored("a4")).salesStartAt;
+        await click(wrapper, "Save draft");
+        expect(toasts.error).toHaveBeenCalledWith("Fix the date in Go live or Sales start first.");
+        expect((await stored("a4")).salesStartAt).toBe(before);
+
+        // An empty field is fine: there is no sales start.
+        await start.setValue("");
+        await settle();
+        expect(wrapper.text()).not.toContain("Use a date like");
+        expect(button(wrapper, "Publish event").attributes("disabled")).toBeUndefined();
     });
 });
 

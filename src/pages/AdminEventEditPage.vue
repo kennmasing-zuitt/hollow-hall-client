@@ -52,6 +52,8 @@
     const tierErrors = ref({});
     const saving = ref(false);
     const publishProblems = ref([]);
+    // True while GO LIVE or SALES START holds text that is not a date (the Publish step sets it).
+    const datesInvalid = ref(false);
 
     // The step that holds the tiers; the "+ Add tier" link in the title row calls its add().
     const tiersStep = ref(null);
@@ -168,6 +170,10 @@
     // Saves the draft (PATCH; the status does not change). True when it was saved.
     async function save({ quiet = false } = {}) {
         if (saving.value) return false;
+        if (datesInvalid.value) {
+            notify().error("Fix the date in Go live or Sales start first.");
+            return false;
+        }
         if (!draft.value.title.trim()) {
             if (step.value === "details") {
                 detailErrors.value = { ...detailErrors.value, title: "Enter the event title." };
@@ -212,7 +218,7 @@
     }
 
     async function publish() {
-        if (!ready.value || saving.value) return;
+        if (!ready.value || saving.value || datesInvalid.value) return;
         publishProblems.value = [];
         // The server checks the saved event, so save what is on screen first.
         if (dirty.value && !(await save({ quiet: true }))) return;
@@ -319,6 +325,7 @@
                             :model-value="draft.visibility"
                             :link="publicLink"
                             @update:model-value="onVisibility"
+                            @update:invalid="datesInvalid = $event"
                         />
                         <PickOfWeekToggle
                             v-model="draft.pick"
@@ -347,7 +354,7 @@
                 :dirty="dirty"
                 :saving="saving"
                 :primary-label="primaryLabel"
-                :primary-disabled="step === 'publish' && !ready"
+                :primary-disabled="step === 'publish' && (!ready || datesInvalid)"
                 @save-draft="save()"
                 @primary="onPrimary"
             />

@@ -89,6 +89,28 @@ describe("EventStepNav", () => {
         expect(wrapper.findAll(".bi-check2")).toHaveLength(1);
     });
 
+    it("a finished step after the open one keeps its number, not a tick", async () => {
+        const all = { details: true, tickets: true, publish: true };
+        const onDetails = await show({ step: "details", done: all });
+        expect(onDetails.findAll(".bi-check2")).toHaveLength(0);
+        expect(onDetails.findAll(".step-number").map((e) => e.text())).toEqual(["01", "02", "03"]);
+
+        const onTickets = await show({ step: "tickets", done: all });
+        expect(onTickets.findAll(".step-link").map((l) => l.find(".bi-check2").exists())).toEqual([
+            true,
+            false,
+            false,
+        ]);
+        expect(onTickets.findAll(".step-number").map((e) => e.text())).toEqual(["", "02", "03"]);
+
+        const onPublish = await show({ step: "publish", done: all });
+        expect(onPublish.findAll(".step-link").map((l) => l.find(".bi-check2").exists())).toEqual([
+            true,
+            true,
+            false,
+        ]);
+    });
+
     it("has the short words for the small-screen tick strip and no Cancel event button", async () => {
         const wrapper = await show({ step: "publish", done: { details: true, tickets: true } });
         expect(wrapper.findAll(".step-short").map((e) => e.text())).toEqual([

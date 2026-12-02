@@ -20,8 +20,11 @@
 
     // "SAT, APR 18 · 18:00 PHT"
     const when = computed(() => (props.startsAt ? formatDateTime(props.startsAt) : ""));
-    // A finished step shows a green tick instead of its number, unless it is the open one.
-    const showTick = (key) => Boolean(props.done[key]) && key !== props.step;
+    // A finished step shows a green tick instead of its number, but only once it is behind the open one.
+    const showTick = (key) => {
+        const index = (name) => STEPS.findIndex((item) => item.key === name);
+        return Boolean(props.done[key]) && index(key) < index(props.step);
+    };
 </script>
 
 <template>
