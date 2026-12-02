@@ -128,8 +128,10 @@
     .is-error .photo-img {
         visibility: hidden;
     }
+    /* Grey, then a lift so the highlights reach the full red once the layers below multiply
+       it (Figma 61-1820 shows hot red highlights, not a dark wash). */
     .photo--duotone .photo-img {
-        filter: grayscale(1) contrast(1.1);
+        filter: grayscale(1) contrast(1.2) brightness(1.35);
     }
     .photo--mono .photo-img {
         filter: grayscale(1) contrast(0.84) brightness(1.02);

@@ -1,6 +1,6 @@
 <script setup>
     // A small label over a bright solid value (DESIGN.md "stat-block").
-    // `quiet` sets the value in mono instead, for long text such as a venue name.
+    // `quiet` sets the value in Instrument Sans instead, for long text such as a venue name.
     defineProps({
         label: { type: String, required: true },
         quiet: { type: Boolean, default: false },
@@ -27,8 +27,8 @@
         color: var(--ah-white);
     }
     .stat-value--quiet {
-        font: 400 0.8125rem/1.4 var(--ah-font-mono);
-        letter-spacing: 0.08em;
+        font: 400 1rem/1.4 var(--ah-font-sans);
+        text-transform: none;
         color: var(--ah-bone);
     }
 </style>
