@@ -13,7 +13,7 @@
 // exists. Admin events link to public mock events through `publicId`; new drafts have none, so
 // they cannot reach the public listing until the two stores merge (the EBS-14 gap above).
 import { matchesQuery, paginate } from "../utils/eventSearch.js";
-import { isReady, readyCheck } from "../utils/adminEvents.js";
+import { isReady, readyCheck, VISIBILITY_OPTIONS } from "../utils/adminEvents.js";
 import { daysFromNow } from "./events.js";
 import { getPhoto } from "./photos.js";
 
@@ -31,12 +31,20 @@ const tier = (id, name, type, price, quantity, sold, showDay, benefits = []) => 
     salesStartAt: daysFromNow(-10, "10:00"),
     salesEndAt: daysFromNow(showDay, "12:00"),
     benefits,
+    // TODO(EBS-21): the waitlist has no buyer side yet; this only saves the admin's choice.
+    waitlist: false,
 });
 
 // Five events like the Figma list: three on sale, one draft, one cancelled.
 function seed() {
     const now = new Date().toISOString();
-    const base = (fields) => ({ refundedCount: 0, createdAt: now, updatedAt: now, ...fields });
+    const base = (fields) => ({
+        refundedCount: 0,
+        visibility: "public",
+        createdAt: now,
+        updatedAt: now,
+        ...fields,
+    });
     return [
         base({
             id: "a1",
@@ -206,7 +214,10 @@ export function getAdminEvent(id) {
 }
 
 // The event that holds the highlight now, or undefined. Draft, past and cancelled never do.
-const currentPick = () => load().find((event) => event.pick && statusOf(event) === "on_sale");
+const currentPick = () =>
+    load().find(
+        (event) => event.pick && statusOf(event) === "on_sale" && event.visibility !== "unlisted",
+    );
 
 // GET /admin/events/pick: { event: { id, title } | null }.
 export function getAdminPick() {
@@ -217,6 +228,17 @@ export function getAdminPick() {
 // The public event id of the current pick, for the public listing. null when nobody is picked.
 export function pickedPublicId() {
     return currentPick()?.publicId ?? null;
+}
+
+// The public event ids the organiser set to Unlisted (EBS-21). The public listing hides them;
+// their own link still works.
+// TODO(EBS-21): `visibility` and its values are guesses until the backend exists.
+export function unlistedPublicIds() {
+    return new Set(
+        load()
+            .filter((event) => event.visibility === "unlisted" && event.publicId)
+            .map((event) => event.publicId),
+    );
 }
 
 // POST /admin/events: an empty draft, to be filled in step by step.
@@ -235,6 +257,7 @@ export function createAdminEvent() {
         status: "draft",
         publicId: null,
         pick: false,
+        visibility: "public",
         bookingCount: 0,
         refundedCount: 0,
         tiers: [],
@@ -261,6 +284,8 @@ function cleanTier(input, before) {
         salesStartAt: input.salesStartAt || null,
         salesEndAt: input.salesEndAt || null,
         benefits: Array.isArray(input.benefits) ? input.benefits.map(text).filter(Boolean) : [],
+        // TODO(EBS-21): the waitlist has no buyer side yet; this only saves the admin's choice.
+        waitlist: input.waitlist === true,
     };
 }
 
@@ -270,6 +295,13 @@ export function updateAdminEvent(id, body) {
     const event = find(id);
     if (!event) return notFound();
     const input = body ?? {};
+    const visibility = "visibility" in input ? input.visibility : (event.visibility ?? "public");
+    if ("visibility" in input && !VISIBILITY_OPTIONS.some((o) => o.value === input.visibility)) {
+        return [422, { errors: { visibility: "Choose Public or Unlisted." } }];
+    }
+    if (input.pick === true && visibility === "unlisted") {
+        return [409, { message: "An unlisted event cannot be the Pick of the week." }];
+    }
     if (input.pick === true && statusOf(event) !== "on_sale") {
         return [
             409,
@@ -301,7 +333,9 @@ export function updateAdminEvent(id, body) {
     }
 
     // One pick at a time: choosing this event takes the highlight from every other one.
-    if (input.pick === true) {
+    if (visibility === "unlisted") {
+        event.pick = false;
+    } else if (input.pick === true) {
         for (const other of load()) other.pick = other.id === event.id;
     } else if (input.pick === false) {
         event.pick = false;
@@ -315,6 +349,7 @@ export function updateAdminEvent(id, body) {
         ...("venue" in input ? { venue: text(input.venue) } : {}),
         ...("ageLimit" in input ? { ageLimit: text(input.ageLimit) } : {}),
         ...("photoId" in input ? { photoId: text(input.photoId) } : {}),
+        visibility,
         tiers,
         updatedAt: new Date().toISOString(),
     });

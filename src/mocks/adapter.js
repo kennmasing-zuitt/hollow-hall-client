@@ -14,9 +14,10 @@ import {
     pickedPublicId,
     publishAdminEvent,
     resetAdminEvents,
+    unlistedPublicIds,
     updateAdminEvent,
 } from "./adminEvents.js";
-import { getAdminBooking, listAdminBookings } from "./adminBookings.js";
+import { exportAdminBookings, getAdminBooking, listAdminBookings } from "./adminBookings.js";
 import { getBooking, listBookings, resetBookings } from "./bookings.js";
 import {
     createEnquiry,
@@ -77,8 +78,15 @@ const withPhoto = (event) => ({
 // The pick is the team's choice, made in the organiser pages (EBS-19), not a flag on the event.
 const withPick = (event) => ({ ...event, pick: event.id === pickedPublicId() });
 
+// Listings, search and Home leave out events the organiser set to Unlisted (EBS-21). Their own
+// link (/events/:id) still works.
+const listed = () => {
+    const hidden = unlistedPublicIds();
+    return mockEvents.filter((event) => !hidden.has(event.id));
+};
+
 const upcomingEvents = () =>
-    mockEvents
+    listed()
         .map(withPick)
         .filter((event) => new Date(event.startsAt).getTime() >= Date.now())
         .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
@@ -343,6 +351,14 @@ const routes = [
         admin: true,
         handle: ({ query }) => listAdminBookings(query),
     },
+    // The CSV of every booking that matches. Must stay before /admin/bookings/:ref (EBS-21).
+    {
+        method: "get",
+        path: /^\/admin\/bookings\/export$/,
+        auth: true,
+        admin: true,
+        handle: ({ query }) => exportAdminBookings(query),
+    },
     {
         method: "get",
         path: /^\/admin\/bookings\/([^/]+)$/,
@@ -383,7 +399,7 @@ const routes = [
         path: /^\/events\/search$/,
         handle: ({ query }) => {
             const result = paginate(
-                searchEvents(mockEvents.map(withPick), query, new Date()),
+                searchEvents(listed().map(withPick), query, new Date()),
                 query.page,
             );
             const venues = [...new Set(upcomingEvents().map((event) => event.venue))].sort();

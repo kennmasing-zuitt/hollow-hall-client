@@ -53,6 +53,20 @@ export const PICK_COPY = {
     replace: (title) => `When you save, ${title || "the current pick"} loses the highlight.`,
 };
 
+// Who can find the event (EBS-21). Unlisted: not in listings, search or Home; the link works.
+export const VISIBILITY_OPTIONS = [
+    { value: "public", label: "Public" },
+    { value: "unlisted", label: "Unlisted (link only)" },
+];
+
+export const VISIBILITY_COPY = {
+    label: "Visibility",
+    help: "Unlisted events do not show in listings, search or Home. Anyone with the link can book.",
+    linkLabel: "Link",
+    noPick: "Unlisted events cannot be the Pick of the week.",
+    unlisted: "Unlisted",
+};
+
 const PHT_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 export function statusLabel(status) {
@@ -125,6 +139,7 @@ export function newTier() {
         salesStartAt: null,
         salesEndAt: null,
         benefits: [],
+        waitlist: false,
     };
 }
 
@@ -147,7 +162,12 @@ export function toDraft(event) {
     return {
         ...detailsOf(event),
         pick: Boolean(event.pick),
-        tiers: (event.tiers ?? []).map((tier) => ({ ...tier, benefits: [...tier.benefits] })),
+        visibility: event.visibility === "unlisted" ? "unlisted" : "public",
+        tiers: (event.tiers ?? []).map((tier) => ({
+            ...tier,
+            benefits: [...tier.benefits],
+            waitlist: tier.waitlist === true,
+        })),
     };
 }
 
@@ -162,6 +182,7 @@ export function toPayload(draft) {
         ageLimit: draft.ageLimit,
         photoId: draft.photoId,
         pick: Boolean(draft.pick),
+        visibility: draft.visibility,
         tiers: draft.tiers,
     };
 }
