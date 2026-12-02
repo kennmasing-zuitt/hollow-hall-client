@@ -24,6 +24,16 @@
             default: null,
             validator: (value) => value === null || value === "top" || value === "bottom",
         },
+        // "left" puts the credit at the left edge instead of the right.
+        creditAlign: {
+            type: String,
+            default: "right",
+            validator: (value) => value === "left" || value === "right",
+        },
+        // Larger inset for the credit (40px sides, used by the wide sign-in panel).
+        creditInset: { type: Boolean, default: false },
+        // Leave "EDITED" out of the credit line.
+        hideEdited: { type: Boolean, default: false },
         ratio: { type: String, default: "3 / 2" },
     });
 
@@ -36,7 +46,7 @@
         return base;
     });
 
-    const creditText = computed(() => formatCredit(props.credit));
+    const creditText = computed(() => formatCredit(props.credit, { hideEdited: props.hideEdited }));
     const position = computed(
         () => props.creditPosition ?? (look.value === LOOKS.duotone ? "top" : "bottom"),
     );
@@ -99,7 +109,17 @@
         <div v-if="$slots.default" class="photo-content">
             <slot />
         </div>
-        <figcaption v-if="creditText" class="photo-credit" :class="`photo-credit--${position}`">
+        <figcaption
+            v-if="creditText"
+            class="photo-credit"
+            :class="[
+                `photo-credit--${position}`,
+                {
+                    'photo-credit--left': creditAlign === 'left',
+                    'photo-credit--inset': creditInset,
+                },
+            ]"
+        >
             {{ creditText }}
         </figcaption>
     </figure>
@@ -180,5 +200,19 @@
     }
     .photo-credit--bottom {
         bottom: 12px;
+    }
+    .photo-credit--left {
+        right: auto;
+        left: 12px;
+        text-align: left;
+    }
+    .photo-credit--inset {
+        left: 40px;
+        max-width: calc(100% - 80px);
+        font-size: 10px;
+        letter-spacing: 0.3em;
+    }
+    .photo-credit--inset.photo-credit--top {
+        top: 31px;
     }
 </style>

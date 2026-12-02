@@ -21,7 +21,7 @@ const NO_SESSION_REDIRECT = new Set([
 ]);
 
 // Mocks are on unless VITE_USE_MOCKS is "false".
-const useMocks = import.meta.env.VITE_USE_MOCKS !== "false";
+export const useMocks = import.meta.env.VITE_USE_MOCKS !== "false";
 
 export const api = axios.create({
     baseURL: import.meta.env.VITE_API_URL,

@@ -142,3 +142,29 @@ describe("EventPhoto hover", () => {
         expect(css).not.toMatch(/transition/);
     });
 });
+
+describe("EventPhoto credit options", () => {
+    it("keeps EDITED and the right-hand credit by default", () => {
+        const credit_ = photo({ credit }).get(".photo-credit");
+        expect(credit_.text()).toBe("PHOTO: MONKINVIDEOS · CC BY-SA 4.0 · EDITED");
+        expect(credit_.classes()).not.toContain("photo-credit--left");
+    });
+
+    it("hideEdited drops EDITED; creditAlign left and creditInset add their classes", () => {
+        const el = photo({
+            credit,
+            hideEdited: true,
+            creditAlign: "left",
+            creditInset: true,
+            creditPosition: "top",
+        }).get(".photo-credit");
+        expect(el.text()).toBe("PHOTO: MONKINVIDEOS · CC BY-SA 4.0");
+        expect(el.classes()).toEqual(
+            expect.arrayContaining([
+                "photo-credit--left",
+                "photo-credit--inset",
+                "photo-credit--top",
+            ]),
+        );
+    });
+});
