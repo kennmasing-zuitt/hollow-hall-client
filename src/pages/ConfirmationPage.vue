@@ -69,7 +69,11 @@
                 <p class="confirmation-email" data-test="confirmation-email">
                     Ticket sent to {{ booking.email }}
                     <!-- TODO(EBS-41): changing the address should also resend the ticket; needs the API. -->
-                    <RouterLink class="label confirmation-change" to="/account/profile">
+                    <RouterLink
+                        class="label confirmation-change"
+                        to="/account/profile"
+                        aria-label="Change email address"
+                    >
                         Change
                     </RouterLink>
                 </p>
@@ -249,10 +253,13 @@
         .confirmation-cta {
             width: 100%;
         }
-        /* Figma 43-1125: the lines run wider than the page margin (x 10 to 380). */
+        /* Figma 43-1125: these lines run wider than the page margin (x 10 to 380). They use that
+           width but may still wrap, so a long address or act name never widens the page. */
         .confirmation-body--confirmed > .confirmation-email,
-        .confirmation-receipt .confirmation-quiet {
-            white-space: nowrap;
+        .confirmation-receipt {
+            align-self: stretch;
+            margin-inline: -14px;
+            overflow-wrap: anywhere;
         }
     }
 </style>

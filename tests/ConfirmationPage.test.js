@@ -4,6 +4,8 @@ import { api } from "../src/api.js";
 import * as notifyModule from "../src/notify.js";
 import { createBooking } from "../src/mocks/bookings.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import ConfirmationPage from "../src/pages/ConfirmationPage.vue";
 import { POLL_MS, MAX_POLLS } from "../src/utils/useBookingPoll.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
@@ -97,6 +99,7 @@ describe("ConfirmationPage: confirmed booking", () => {
         expect(line.text()).toContain(`Ticket sent to ${mockUsers[0].email}`);
         const change = line.get("a");
         expect(change.text()).toBe("Change");
+        expect(change.attributes("aria-label")).toBe("Change email address");
         expect(change.attributes("href")).toBe("/account/profile");
     });
 
@@ -302,5 +305,29 @@ describe("ConfirmationPage: a refresh", () => {
         vi.setSystemTime(new Date(START.getTime() + 7000));
         const third = await open(PENDING);
         expect(third.text()).toContain("Booking confirmed");
+    });
+});
+
+describe("ConfirmationPage: long text at 390 (EBS-41)", () => {
+    // jsdom has no layout, so this reads the styles: nothing may force one line, and the
+    // lines that use the wider Figma width must still be allowed to break.
+    const source = (file) => readFileSync(join(import.meta.dirname, "../src", file), "utf8");
+
+    it("never forces a single line on the stat values, email line or receipt lines", () => {
+        for (const file of [
+            "pages/ConfirmationPage.vue",
+            "components/confirmation/BookingFacts.vue",
+        ]) {
+            expect(source(file)).not.toMatch(/white-space:\s*nowrap/);
+        }
+    });
+
+    it("lets long values break", () => {
+        expect(source("components/confirmation/BookingFacts.vue")).toMatch(
+            /\.stat-value\)\s*\{\s*overflow-wrap: anywhere/,
+        );
+        expect(source("pages/ConfirmationPage.vue")).toMatch(
+            /\.confirmation-receipt \{[^}]*overflow-wrap: anywhere/,
+        );
     });
 });

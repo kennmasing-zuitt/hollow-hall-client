@@ -53,9 +53,14 @@
             align-items: flex-start;
             align-self: stretch;
             gap: 19px;
+            /* The Figma sample "SB19 · WAKAS AT SIMULA" is 344px wide, a little over the 342px
+               between the page margins, so the blocks may reach 8px into the right margin.
+               Longer values wrap. */
+            margin-right: -8px;
         }
+        /* Long act and title names wrap instead of running off the page. */
         .booking-facts :deep(.stat-value) {
-            white-space: nowrap;
+            overflow-wrap: anywhere;
         }
     }
 </style>

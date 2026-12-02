@@ -37,6 +37,16 @@
     let requestId = 0;
     let alive = true;
 
+    // A link such as /events/1#getting-here arrives while the page is still loading, so the
+    // router finds no element to scroll to. Scroll once the sections are on the page.
+    async function scrollToHash() {
+        const id = route.hash.slice(1);
+        if (!id) return;
+        await nextTick();
+        if (!alive) return;
+        document.getElementById(id)?.scrollIntoView?.();
+    }
+
     async function load() {
         const id = ++requestId;
         status.value = "loading";
@@ -48,6 +58,7 @@
             event.value = data;
             quantities.value = defaultQuantities(data);
             status.value = "ready";
+            await scrollToHash();
         } catch (error) {
             if (!alive || id !== requestId) return;
             notFound.value = error.response?.status === 404;
