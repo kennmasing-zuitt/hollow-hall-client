@@ -223,11 +223,62 @@ const SEEDS = [
         guest("Hanna Lopez", "hanna.lopez@example.com"),
         45,
     ],
+    // Cancelled bookings for the organiser Refunds page (EBS-23): the other refund reasons.
+    // See SEED_REFUNDS for how each refund reads.
+    [
+        "HB-261127-1033",
+        "4",
+        "ga",
+        2,
+        "cancelled",
+        "1033 1127",
+        guest("Rhea Bondoc", "rhea.bondoc@example.com"),
+        5,
+    ],
+    [
+        "HB-261123-0921",
+        "5",
+        "ga",
+        1,
+        "cancelled",
+        "0921 1123",
+        guest("Ken Ramos", "ken.ramos@example.com"),
+        9,
+    ],
+    [
+        "HB-261120-0868",
+        "3",
+        "ga",
+        2,
+        "cancelled",
+        "0868 1120",
+        guest("Sofia Lacson", "sofia.lacson@example.com"),
+        12,
+    ],
+    [
+        "HB-261114-0779",
+        "6",
+        "ga",
+        1,
+        "cancelled",
+        "0779 1114",
+        guest("Luis Pangilinan", "luis.p@example.com"),
+        18,
+    ],
 ];
 
-// How a cancelled seed's refund reads. Any cancelled seed not listed here is refunded.
-// A pending seed starts its clock on the first read, like a pending booking does.
-const SEED_REFUNDS = { "HB-260418-0611": "failed", "HB-260418-0612": "pending" };
+// How a cancelled seed's refund reads: { status, reason }. Any cancelled seed not listed here is
+// refunded, and the reason is buyer_cancel. A pending seed starts its clock on the first read,
+// like a pending booking does. The event_cancelled and late_payment ones (EBS-23) stand in for
+// flows that are not built yet.
+const SEED_REFUNDS = {
+    "HB-260418-0611": { status: "failed" },
+    "HB-260418-0612": { status: "pending" },
+    "HB-261127-1033": { status: "refunded", reason: "event_cancelled" },
+    "HB-261123-0921": { status: "failed", reason: "event_cancelled" },
+    "HB-261120-0868": { status: "pending", reason: "late_payment" },
+    "HB-261114-0779": { status: "failed", reason: "late_payment" },
+};
 
 function paymentRef() {
     const digits = String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
@@ -247,6 +298,7 @@ function build({
     createdAt,
     payRef = paymentRef(),
     refundStatus = null, // seeds only: how a cancelled booking's refund reads
+    refundReason = "buyer_cancel", // buyer_cancel | event_cancelled | late_payment (EBS-23)
     failRefund = false,
 }) {
     const user = mockUsers.find((u) => u.id === userId);
@@ -286,7 +338,13 @@ function build({
         // A free booking has nothing to refund, so it has no refund at all.
         refund:
             cancelled && total > 0
-                ? { status: refundStatus ?? "refunded", amount: total, updatedAt: createdAt }
+                ? {
+                      status: refundStatus ?? "refunded",
+                      amount: total,
+                      reason: refundReason,
+                      updatedAt: createdAt,
+                      attempts: 1,
+                  }
                 : null,
         refundAt: null,
         failRefund,
@@ -307,7 +365,8 @@ function seed() {
             qty,
             status,
             payRef,
-            refundStatus: SEED_REFUNDS[ref],
+            refundStatus: SEED_REFUNDS[ref]?.status,
+            refundReason: SEED_REFUNDS[ref]?.reason,
             // A pending seed starts its clock on the first read (see present()).
             confirmAt: null,
             createdAt: new Date(
@@ -452,10 +511,51 @@ export function cancelBooking(ref, user) {
     booking.cancelledAt = at;
     // Nothing was paid for a free booking, so there is nothing to refund.
     booking.refund =
-        booking.total > 0 ? { status: "pending", amount: booking.total, updatedAt: at } : null;
+        booking.total > 0
+            ? {
+                  status: "pending",
+                  amount: booking.total,
+                  reason: "buyer_cancel",
+                  updatedAt: at,
+                  attempts: 1,
+              }
+            : null;
     booking.refundAt = booking.refund ? now + REFUND_MS : null;
     save();
     return [200, { booking: present(booking) }];
+}
+
+// Retries a failed refund (EBS-23, organiser). Any body is ignored by the caller: the server
+// always retries exactly `refund.amount`, and never more than was paid. The refund goes back to
+// pending and settles on the provider clock (settleRefund), like the first try.
+// 404 unknown booking or no refund, 409 not_failed, 409 over_paid.
+// TODO(EBS-23): path, field names and error codes are guesses until the backend exists.
+export function retryRefund(ref) {
+    const booking = load().find((b) => b.ref === ref);
+    if (!booking?.refund) return [404, { message: "Refund not found." }];
+    settleRefund(booking, false); // applies a result that is already due
+    if (booking.refund.status !== "failed") {
+        return [409, { code: "not_failed", message: "Only a failed refund can be retried." }];
+    }
+    if (booking.refund.amount > booking.total) {
+        return [
+            409,
+            {
+                code: "over_paid",
+                message: "This refund is more than the amount paid, so it cannot be retried.",
+            },
+        ];
+    }
+    booking.refund = {
+        ...booking.refund,
+        status: "pending",
+        attempts: (booking.refund.attempts ?? 1) + 1,
+        updatedAt: new Date().toISOString(),
+    };
+    booking.refundAt = Date.now() + REFUND_MS;
+    booking.failRefund = false; // failNextRefund() can set it again
+    save();
+    return [200, { booking: present(booking, false) }];
 }
 
 // Not an endpoint. Test hook: the refund of this booking will fail when it settles.
