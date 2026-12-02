@@ -1,10 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { activeFilterCount, parseListingQuery, toListingQuery } from "../src/utils/listingQuery.js";
+import {
+    activeFilterCount,
+    parseListingQuery,
+    toListingQuery,
+    toSearchParams,
+} from "../src/utils/listingQuery.js";
 
-const empty = { q: "", when: "", date: "", venue: "", page: 1 };
+// What an empty URL means: THIS WEEK, Metro Manila, soonest first.
+const empty = {
+    q: "",
+    when: "week",
+    date: "",
+    venue: "",
+    price: "",
+    category: "",
+    area: "metro-manila",
+    sort: "soonest",
+    page: 1,
+};
 
 describe("parseListingQuery", () => {
-    it("gives defaults for an empty query", () => {
+    it("gives defaults for an empty query: THIS WEEK is on", () => {
         expect(parseListingQuery({})).toEqual(empty);
         expect(parseListingQuery()).toEqual(empty);
     });
@@ -16,23 +32,49 @@ describe("parseListingQuery", () => {
                 when: "date",
                 date: "2026-12-05",
                 venue: "Main Hall",
+                price: "free",
+                category: "OPM",
+                area: "any",
+                sort: "price",
                 page: "3",
             }),
-        ).toEqual({ q: "ben", when: "date", date: "2026-12-05", venue: "Main Hall", page: 3 });
+        ).toEqual({
+            q: "ben",
+            when: "date",
+            date: "2026-12-05",
+            venue: "Main Hall",
+            price: "free",
+            category: "OPM",
+            area: "any",
+            sort: "price",
+            page: 3,
+        });
+    });
+
+    it("reads when=any as every date", () => {
+        expect(parseListingQuery({ when: "any" }).when).toBe("any");
     });
 
     it("drops junk values", () => {
         expect(
-            parseListingQuery({ when: "yesterday", date: "2026-02-31", page: "-4", q: ["a", "b"] }),
+            parseListingQuery({
+                when: "yesterday",
+                date: "2026-02-31",
+                page: "-4",
+                q: ["a", "b"],
+                price: "cheap",
+                area: "mars",
+                sort: "random",
+            }),
         ).toEqual({ ...empty, q: "a" });
         expect(parseListingQuery({ page: "2.5" }).page).toBe(1);
         expect(parseListingQuery({ page: "abc" }).page).toBe(1);
     });
 
     it("ignores a date unless When is Pick a date", () => {
-        expect(parseListingQuery({ when: "week", date: "2026-12-05" })).toEqual({
+        expect(parseListingQuery({ when: "month", date: "2026-12-05" })).toEqual({
             ...empty,
-            when: "week",
+            when: "month",
         });
     });
 
@@ -42,9 +84,22 @@ describe("parseListingQuery", () => {
 });
 
 describe("toListingQuery", () => {
-    it("leaves out empty values and page 1", () => {
+    it("leaves out defaults, empty values and page 1", () => {
         expect(toListingQuery(empty)).toEqual({});
         expect(toListingQuery({ ...empty, q: "ben", page: 1 })).toEqual({ q: "ben" });
+    });
+
+    it("writes every date as when=any, and the other choices by name", () => {
+        expect(toListingQuery({ ...empty, when: "any" })).toEqual({ when: "any" });
+        expect(
+            toListingQuery({
+                ...empty,
+                price: "free",
+                category: "OPM",
+                sort: "latest",
+                area: "any",
+            }),
+        ).toEqual({ price: "free", category: "OPM", sort: "latest", area: "any" });
     });
 
     it("writes the page as text from page 2", () => {
@@ -55,9 +110,11 @@ describe("toListingQuery", () => {
         const states = [
             empty,
             { ...empty, q: "hollow" },
-            { ...empty, when: "week", venue: "The Basement, Manila", page: 2 },
+            { ...empty, when: "any" },
+            { ...empty, when: "month", venue: "The Basement, Manila", page: 2 },
             { ...empty, when: "date", date: "2026-12-05", q: "ben", page: 4 },
             { ...empty, when: "date" },
+            { ...empty, price: "3000-plus", category: "P-Pop", sort: "price", area: "any" },
         ];
         for (const state of states) {
             expect(parseListingQuery(toListingQuery(state))).toEqual(state);
@@ -65,10 +122,22 @@ describe("toListingQuery", () => {
     });
 });
 
+describe("toSearchParams", () => {
+    it("always spells out when, even for the default week", () => {
+        expect(toSearchParams({})).toEqual({ when: "week" });
+        expect(toSearchParams({ when: "any", price: "free" })).toEqual({
+            when: "any",
+            price: "free",
+        });
+    });
+});
+
 describe("activeFilterCount", () => {
-    it("counts When and Venue only", () => {
-        expect(activeFilterCount(empty)).toBe(0);
-        expect(activeFilterCount({ ...empty, q: "x", page: 3 })).toBe(0);
-        expect(activeFilterCount({ ...empty, when: "today", venue: "A" })).toBe(2);
+    it("counts THIS WEEK and the area (both on by default), price, category and venue", () => {
+        expect(activeFilterCount(empty)).toBe(2);
+        expect(activeFilterCount({ ...empty, q: "x", page: 3, sort: "latest" })).toBe(2);
+        expect(activeFilterCount({ ...empty, when: "any", area: "any" })).toBe(0);
+        expect(activeFilterCount({ ...empty, when: "today", venue: "A" })).toBe(3);
+        expect(activeFilterCount({ ...empty, price: "free", category: "OPM" })).toBe(4);
     });
 });
