@@ -129,6 +129,9 @@ export function createPayment(holdId, body, user) {
         return [410, { message: "The hold has ended." }];
     }
     if (status === "paid") return [409, { message: "These tickets are already paid for." }];
+    if (!hold.qty || !hold.items?.length) {
+        return [422, { message: "Choose at least one ticket.", errors: { qty: "Required." } }];
+    }
     if (load().some((p) => p.holdId === hold.id && p.status === "processing")) {
         return [409, { message: "A payment is already in progress." }];
     }

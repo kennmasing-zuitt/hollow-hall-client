@@ -29,12 +29,16 @@
         <div class="picker-row" data-test="picker-date">
             <span class="label picker-name">Date</span>
             <span class="mono picker-value">{{ date }}</span>
-            <RouterLink class="label picker-change" :to="back">Change</RouterLink>
+            <RouterLink class="label picker-change" :to="back" aria-label="Change date">
+                Change
+            </RouterLink>
         </div>
         <div class="picker-row" data-test="picker-time">
             <span class="label picker-name">Time</span>
             <span class="mono picker-value">{{ time }}</span>
-            <RouterLink class="label picker-change" :to="back">Change</RouterLink>
+            <RouterLink class="label picker-change" :to="back" aria-label="Change time">
+                Change
+            </RouterLink>
         </div>
 
         <h2 class="label picker-heading">Tickets /</h2>

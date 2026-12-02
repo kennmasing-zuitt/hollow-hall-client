@@ -97,6 +97,13 @@
             } else if (data.status === "paid") {
                 problem.value = "These tickets are already paid for.";
                 state.value = "unavailable";
+            } else if (!data.qty) {
+                // Nothing chosen (all steppers at 0): back to Checkout, not a Pay button.
+                await router.replace({
+                    name: "Checkout",
+                    params: { id: eventId.value },
+                    query: { hold: data.id },
+                });
             } else {
                 state.value = data.status === "expired" ? "expired" : "ready";
             }

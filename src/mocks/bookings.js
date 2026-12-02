@@ -293,6 +293,8 @@ function build({
     event,
     tier,
     qty,
+    total = tier.price * qty, // a booking made from a hold takes the hold's total
+    items = null, // a booking made from a hold keeps the tiers it was paid for
     status,
     confirmAt,
     createdAt,
@@ -304,7 +306,6 @@ function build({
     const user = mockUsers.find((u) => u.id === userId);
     const confirmed = status === "confirmed";
     const cancelled = status === "cancelled";
-    const total = tier.price * qty;
     return {
         ref,
         userId,
@@ -324,6 +325,7 @@ function build({
         },
         qty,
         total,
+        ...(items ? { items } : {}),
         payment: {
             method: "GCash",
             ref: payRef,
@@ -587,6 +589,11 @@ export function createBooking({
         event,
         tier,
         qty: hold.qty,
+        // The amount paid, the booking total and any refund are the same number, also when the
+        // hold has several tiers. TODO(EBS-39): the booking pages still show the first tier only
+        // (`tier`); `items` has every tier for when they show them all.
+        total: hold.total,
+        items: hold.items ?? null,
         status,
         confirmAt: status === "pending" ? now + confirmInMs : null,
         createdAt: new Date(now).toISOString(),
