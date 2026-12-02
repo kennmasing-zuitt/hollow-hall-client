@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+    ACCOUNT_LINKS,
+    PROFILE_FIELDS,
     formatMemberSince,
     fullNameOf,
     initialsOf,
@@ -93,5 +95,23 @@ describe("profile helpers", () => {
         expect(formatMemberSince("2026-11-30T17:00:00Z")).toBe("DEC 2026");
         expect(formatMemberSince("2026-11-30T15:59:00Z")).toBe("NOV 2026");
         expect(formatMemberSince("nope")).toBe("");
+    });
+});
+
+describe("account menu data", () => {
+    it("has four links in order and no email field", () => {
+        expect(ACCOUNT_LINKS.map((l) => l.label)).toEqual([
+            "Profile",
+            "Sign-in and security",
+            "Payment methods",
+            "Notifications",
+        ]);
+        expect(PROFILE_FIELDS.map((f) => f.key)).toEqual([
+            "firstName",
+            "lastName",
+            "mobile",
+            "city",
+        ]);
+        expect(normalizeProfile({ ...ana, email: "x@y.z" })).not.toHaveProperty("email");
     });
 });

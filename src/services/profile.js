@@ -14,3 +14,12 @@ export async function updateProfile(values) {
     const { data } = await api.patch("/account/profile", values);
     return data;
 }
+
+// Uploads the profile photo (a File) as multipart form data.
+// TODO(EBS-n): photo storage. The mock server accepts the file and keeps nothing.
+export async function uploadPhoto(file) {
+    const form = new FormData();
+    form.append("photo", file);
+    const { data } = await api.post("/account/profile/photo", form);
+    return data;
+}

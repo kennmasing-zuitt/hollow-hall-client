@@ -223,6 +223,13 @@ const routes = [
             return [200, { profile: toProfile(user), user: toPublicUser(user) }];
         },
     },
+    // TODO(EBS-n): photo storage. The mock says yes and stores no image.
+    {
+        method: "post",
+        path: /^\/account\/profile\/photo$/,
+        auth: true,
+        handle: () => [200, { ok: true }],
+    },
     // Checkout holds (EBS-10). The deadline and the total are worked out in mocks/holds.js.
     // TODO(EBS-10): paths and shapes are guesses until the backend exists.
     {

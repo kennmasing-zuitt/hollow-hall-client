@@ -70,6 +70,26 @@ export const routes = [
         component: ProfilePage,
         meta: { title: "Profile", requiresAuth: true },
     },
+    // Account pages with no content yet (EBS-38). They show the "coming soon" page.
+    // TODO(EBS-n): replace each placeholder when its page and backend exist.
+    {
+        path: "/account/security",
+        name: "AccountSecurity",
+        component: PlaceholderPage,
+        meta: { title: "Sign-in and security", requiresAuth: true },
+    },
+    {
+        path: "/account/payment-methods",
+        name: "AccountPaymentMethods",
+        component: PlaceholderPage,
+        meta: { title: "Payment methods", requiresAuth: true },
+    },
+    {
+        path: "/account/notifications",
+        name: "AccountNotifications",
+        component: PlaceholderPage,
+        meta: { title: "Notifications", requiresAuth: true },
+    },
     {
         path: "/my-bookings",
         name: "MyBookings",
