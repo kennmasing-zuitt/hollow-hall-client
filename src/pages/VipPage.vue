@@ -6,7 +6,6 @@
     import VipGate from "../components/vip/VipGate.vue";
     import VipHero from "../components/vip/VipHero.vue";
     import VipStory from "../components/vip/VipStory.vue";
-    import VipTierCard from "../components/vip/VipTierCard.vue";
     import { formatDate } from "../utils/format.js";
     import { isSelectable } from "../utils/booking.js";
     import { defaultVipTierId, tierLine, vipTiers } from "../utils/vip.js";
@@ -14,7 +13,8 @@
 
     const router = useRouter();
 
-    // The chosen VIP tier. When none is on sale the first one is shown, with Book disabled.
+    // The VIP tier Book VIP uses and the price block shows (no picker on the page since the Figma
+    // match, EBS-36). When none is on sale the first one is shown, with Book disabled.
     const tierId = ref("");
     const { status, notFound, event, load } = useVipEvent("VipEvent", (data) => {
         tierId.value = defaultVipTierId(data) || (vipTiers(data)[0]?.id ?? "");
@@ -82,20 +82,7 @@
                 <VipStory :steps="event.vipStory" />
             </section>
 
-            <section class="vip-section" aria-labelledby="vip-tiers-heading">
-                <h2 id="vip-tiers-heading" class="label vip-label vip-heading">Pick a tier /</h2>
-                <div class="vip-tiers" role="radiogroup" aria-labelledby="vip-tiers-heading">
-                    <VipTierCard
-                        v-for="(t, index) in tiers"
-                        :key="t.id"
-                        v-model="tierId"
-                        :tier="t"
-                        :number="index + 1"
-                    />
-                </div>
-            </section>
-
-            <div class="vip-section">
+            <div class="vip-section vip-section--compare">
                 <VipCompare :event="event" :tier="tier" />
             </div>
         </VipGate>
@@ -148,16 +135,14 @@
     .vip-section--night {
         margin-top: 155px;
     }
+    .vip-section--compare {
+        margin-top: 160px;
+    }
     .vip-heading {
         margin: 0 0 32px;
     }
     .vip-heading--night {
         margin-bottom: 120px;
-    }
-    .vip-tiers {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        gap: 24px;
     }
     @media (max-width: 767.98px) {
         .vip-page {
@@ -181,6 +166,9 @@
         }
         .vip-section--night {
             margin-top: 80px;
+        }
+        .vip-section--compare {
+            margin-top: 96px;
         }
     }
 </style>

@@ -6,7 +6,7 @@ import VipPage from "../src/pages/VipPage.vue";
 import { formatDate, formatPrice } from "../src/utils/format.js";
 import { vipTiers } from "../src/utils/vip.js";
 import { mountAt } from "./helpers.js";
-import { useVipPageTest, withLounge } from "./vipHelpers.js";
+import { useVipPageTest } from "./vipHelpers.js";
 
 const mountVip = useVipPageTest(VipPage, (id) => `/events/${id}/vip`);
 const event1 = mockEvents.find((e) => e.id === "1");
@@ -21,35 +21,27 @@ describe("VipPage content", () => {
         wrapper.unmount();
     });
 
-    it("shows every VIP tier with name, full price, description and each benefit as text", async () => {
+    it("has no Pick a tier block or tier cards", async () => {
         const { wrapper } = await mountVip();
-        const cards = wrapper.findAll("[data-test=vip-tier]");
-        expect(cards).toHaveLength(vipTiers(event1).length);
-        vipTiers(event1).forEach((tier, index) => {
-            const text = cards[index].text();
-            expect(text).toContain(tier.name);
-            expect(text).toContain(formatPrice(tier.price));
-            expect(text).toContain("Includes general admission");
-            expect(text).toContain(tier.description);
-            const items = cards[index].findAll("li").map((li) => li.text());
-            expect(items).toEqual(tier.benefits);
-            for (const item of items) expect(item.length).toBeGreaterThan(0);
-        });
+        expect(wrapper.text()).not.toMatch(/pick a tier/i);
+        expect(wrapper.find("[data-test=vip-tier]").exists()).toBe(false);
+        expect(wrapper.find("input[type=radio]").exists()).toBe(false);
     });
 
-    it("the comparison lists GA and VIP rows", async () => {
+    it("the comparison lists GA, VIP standing and Gold, with no request row", async () => {
         const { wrapper } = await mountVip();
         const compare = wrapper.get("#compare");
-        const rows = compare.findAll(".vip-compare-row");
-        expect(rows.map((r) => r.attributes("data-kind")).slice(0, 2)).toEqual(["ga", "vip"]);
+        expect(compare.get("h2").text()).toBe("Three ways in /");
+        expect(compare.get("h2").classes()).not.toContain("vip-label");
+        const rows = compare.findAll(".vip-row");
+        expect(rows.map((r) => r.attributes("data-kind"))).toEqual(["ga", "vip", "other"]);
         expect(rows[0].text()).toContain(formatPrice(2500));
-        expect(rows[0].text()).toContain("Admission only");
+        expect(rows[0].text()).toContain("TIER 2");
         expect(rows[1].text()).toContain(formatPrice(12500));
-        expect(rows[1].text()).toContain("Front pit standing");
-        expect(compare.text()).toContain("On request");
-        const request = compare.get("[data-kind=request]");
-        expect(request.get("a").attributes("href")).toBe("/events/1/enquire/skybox");
-        expect(request.text()).not.toMatch(/₱/);
+        expect(rows[1].text()).toContain("Front pit · Gate 1");
+        expect(compare.text()).not.toContain("On request");
+        expect(compare.find("[data-kind=request]").exists()).toBe(false);
+        expect(compare.find(".ghost").exists()).toBe(false);
     });
 
     it("shows the story and the wristband lists", async () => {
@@ -58,12 +50,18 @@ describe("VipPage content", () => {
         expect(wrapper.text()).toContain("14:00 PHT");
         expect(wrapper.text()).toContain("In the VIP wristband /");
         expect(wrapper.text()).toContain("Not included /");
+        expect(wrapper.findAll("[data-test=vip-included]")).toHaveLength(
+            vipTiers(event1)[0].benefits.length,
+        );
+        const notIncluded = wrapper.findAll("[data-test=vip-not-included]");
+        expect(notIncluded).toHaveLength(event1.vipNotIncluded.length);
+        expect(notIncluded[1].text()).toBe("A seat");
     });
 
     it("hides the story for an event without one", async () => {
         const { wrapper } = await mountVip("/events/2/vip");
         expect(wrapper.find(".vip-story").exists()).toBe(false);
-        expect(wrapper.findAll("[data-test=vip-tier]")).toHaveLength(1);
+        expect(wrapper.find("[data-test=vip-tier]").exists()).toBe(false);
     });
 });
 
@@ -138,27 +136,8 @@ describe("VipPage booking", () => {
         expect(route.query.tier).toBe("vip");
     });
 
-    it("the sold-out VIP tier cannot be picked", async () => {
-        vi.spyOn(api, "get").mockResolvedValue({ data: withLounge(event1, { soldOut: true }) });
-        const { wrapper } = await mountVip();
-        const radios = wrapper.findAll("input[type=radio]");
-        expect(radios[0].element.checked).toBe(true);
-        expect(radios[1].attributes("disabled")).toBeDefined();
-        expect(wrapper.findAll(".chip-sold-out")).toHaveLength(1);
-    });
-
-    it("picking another VIP tier changes the tier sent on", async () => {
-        vi.spyOn(api, "get").mockResolvedValue({ data: withLounge(event1) });
-        const { wrapper, router } = await mountVip();
-        await wrapper.findAll("input[type=radio]")[1].setValue(true);
-        await wrapper.get("[data-test=vip-book]").trigger("click");
-        await flushPromises();
-        expect(router.currentRoute.value.query.tier).toBe("vip-lounge");
-    });
-
-    it("when every VIP tier is sold out, the cards show and Book is disabled", async () => {
+    it("when every VIP tier is sold out, Book is disabled", async () => {
         const { wrapper, router } = await mountVip("/events/10/vip");
-        expect(wrapper.findAll("[data-test=vip-tier]")).toHaveLength(1);
         const book = wrapper.get("[data-test=vip-book]");
         expect(book.text()).toBe("Sold out");
         expect(book.attributes("disabled")).toBeDefined();
