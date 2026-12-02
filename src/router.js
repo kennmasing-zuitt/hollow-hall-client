@@ -17,6 +17,7 @@ import HomePage from "./pages/HomePage.vue";
 import MyBookingsPage from "./pages/MyBookingsPage.vue";
 import NoAccessPage from "./pages/NoAccessPage.vue";
 import PaymentPage from "./pages/PaymentPage.vue";
+import PlaceholderPage from "./pages/PlaceholderPage.vue";
 import ProfilePage from "./pages/ProfilePage.vue";
 import SignInPage from "./pages/SignInPage.vue";
 import VipIndexPage from "./pages/VipIndexPage.vue";
@@ -136,6 +137,32 @@ export const routes = [
         name: "AdminRefunds",
         component: AdminRefundsPage,
         meta: adminMeta("Refunds"),
+    },
+    // Header links with no page yet (EBS-25). They show the "coming soon" page.
+    // TODO(EBS-n): replace each placeholder when its page and backend exist.
+    {
+        path: "/venues",
+        name: "Venues",
+        component: PlaceholderPage,
+        meta: { title: "Venues" },
+    },
+    {
+        path: "/artists",
+        name: "Artists",
+        component: PlaceholderPage,
+        meta: { title: "Artists" },
+    },
+    {
+        path: "/gift-cards",
+        name: "GiftCards",
+        component: PlaceholderPage,
+        meta: { title: "Gift cards" },
+    },
+    {
+        path: "/cart",
+        name: "Cart",
+        component: PlaceholderPage,
+        meta: { title: "Cart" },
     },
     { path: "/sign-in", name: "SignIn", component: SignInPage, meta: { title: "Sign in" } },
     { path: "/no-access", name: "NoAccess", component: NoAccessPage, meta: { title: "No access" } },

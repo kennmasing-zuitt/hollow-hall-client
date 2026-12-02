@@ -119,7 +119,7 @@ describe("mock register and lookup", () => {
         );
 
     it("POST /auth/lookup says whether an account exists", async () => {
-        const known = await api.post("/auth/lookup", { email: " Ana.Reyes@example.com " });
+        const known = await api.post("/auth/lookup", { email: " Kenneth.Masing@example.com " });
         expect(known.data).toEqual({ exists: true });
         const unknown = await api.post("/auth/lookup", { email: fresh.email });
         expect(unknown.data).toEqual({ exists: false });
@@ -204,18 +204,18 @@ describe("mock account profile", () => {
     it("PATCH answers 422 for bad fields and saves good ones", async () => {
         await api.post("/auth/sign-in", credentials);
         await expect(
-            api.patch("/account/profile", { firstName: "", lastName: "Reyes", mobile: "1" }),
+            api.patch("/account/profile", { firstName: "", lastName: "Masing", mobile: "1" }),
         ).rejects.toMatchObject({
             response: { status: 422, data: { errors: { firstName: expect.any(String) } } },
         });
         const { data } = await api.patch("/account/profile", {
             firstName: "Anna",
-            lastName: "Reyes",
+            lastName: "Masing",
             mobile: "",
             city: "Pasig",
         });
         expect(data.profile).toMatchObject({ firstName: "Anna", city: "Pasig" });
-        expect(data.user.name).toBe("Anna Reyes");
+        expect(data.user.name).toBe("Anna Masing");
         expect(data.user.password).toBeUndefined();
         const again = await api.get("/account/profile");
         expect(again.data.profile.city).toBe("Pasig");

@@ -45,7 +45,7 @@ describe("GET /admin/bookings", () => {
         expect(times).toEqual([...times].sort((a, b) => b - a));
         // The admin's own booking and the customer's are both there.
         expect(all.map((item) => item.email)).toContain("admin@example.com");
-        expect(all.map((item) => item.email)).toContain("ana.reyes@example.com");
+        expect(all.map((item) => item.email)).toContain("kenneth.masing@example.com");
     });
 
     it("keeps the page inside the range", async () => {
@@ -150,8 +150,8 @@ describe("GET /admin/bookings/:ref", () => {
         const { data } = await api.get("/admin/bookings/HB-260418-0731");
         expect(data.booking).toMatchObject({
             ref: "HB-260418-0731",
-            name: "Ana Reyes",
-            email: "ana.reyes@example.com",
+            name: "Kenneth Masing",
+            email: "kenneth.masing@example.com",
         });
     });
 
