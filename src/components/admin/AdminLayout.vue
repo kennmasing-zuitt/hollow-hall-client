@@ -28,6 +28,9 @@
                 <RouterLink class="label admin-link" :to="{ name: 'AdminBookings' }">
                     Bookings
                 </RouterLink>
+                <RouterLink class="label admin-link" :to="{ name: 'AdminRefunds' }">
+                    Refunds
+                </RouterLink>
                 <RouterLink class="label admin-link" :to="{ name: 'AdminEnquiries' }">
                     Enquiries
                     <span v-if="newEnquiries" class="mono admin-count" data-test="new-count">
