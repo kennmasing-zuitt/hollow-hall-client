@@ -14,8 +14,18 @@
     import EmptyState from "../components/state/EmptyState.vue";
     import ErrorState from "../components/state/ErrorState.vue";
     import LoadingState from "../components/state/LoadingState.vue";
-    import { fetchAdminBooking, listAdminBookings } from "../services/adminBookings.js";
-    import { parseBookingsQuery, toBookingsQuery } from "../utils/adminBookings.js";
+    import { notify } from "../notify.js";
+    import {
+        exportAdminBookings,
+        fetchAdminBooking,
+        listAdminBookings,
+    } from "../services/adminBookings.js";
+    import {
+        bookingsCsvFilename,
+        parseBookingsQuery,
+        toBookingsQuery,
+    } from "../utils/adminBookings.js";
+    import { downloadText } from "../utils/download.js";
     import { useMediaQuery } from "../utils/useMediaQuery.js";
 
     const SEARCH_DELAY_MS = 300;
@@ -128,6 +138,32 @@
             : "No booking matches these filters. Try another date or status.",
     );
 
+    // ---- Export ------------------------------------------------------------------------
+
+    // The CSV holds every booking that matches the search and filters, not only this page. The
+    // search text is the live text in the box, so the file matches what the organiser typed.
+    const exporting = ref(false);
+    async function exportCsv() {
+        if (exporting.value) return;
+        exporting.value = true;
+        try {
+            const wanted = toBookingsQuery({
+                ...state.value,
+                q: searchText.value,
+                page: 1,
+            });
+            const csv = await exportAdminBookings(wanted);
+            if (!alive) return;
+            downloadText(bookingsCsvFilename(), csv);
+            notify().success("CSV downloaded");
+        } catch {
+            if (alive) notify().error("We could not export the bookings. Try again.");
+        } finally {
+            exporting.value = false;
+        }
+    }
+    const canExport = computed(() => status.value === "ready" && result.value.total > 0);
+
     // ---- One booking -------------------------------------------------------------------
 
     const isNarrow = useMediaQuery("(max-width: 767.98px)");
@@ -226,7 +262,18 @@
                     :filters="state"
                     :events="result.events"
                     @change="setFilter"
-                />
+                >
+                    <button
+                        type="button"
+                        class="btn btn-outline"
+                        data-test="export-csv"
+                        :disabled="exporting || !canExport"
+                        :aria-busy="exporting ? 'true' : undefined"
+                        @click="exportCsv"
+                    >
+                        {{ exporting ? "Exporting…" : "Export CSV" }}
+                    </button>
+                </AdminBookingFilters>
 
                 <p class="mono bookings-count" data-test="bookings-count" aria-live="polite">
                     {{ count }}

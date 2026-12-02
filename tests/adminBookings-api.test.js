@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
+import { CSV_COLUMNS } from "../src/utils/adminBookings.js";
 import { resetEnvironment } from "./helpers.js";
 
 const signIn = (user) => api.post("/auth/sign-in", { email: user.email, password: MOCK_PASSWORD });
@@ -156,5 +157,63 @@ describe("GET /admin/bookings/:ref", () => {
         await signInAdmin();
         const res = await api.get("/admin/bookings/HB-000000-0000", { validateStatus: () => true });
         expect(res.status).toBe(404);
+    });
+});
+
+describe("GET /admin/bookings/export (EBS-21)", () => {
+    const exportCsv = (params = {}) =>
+        api.get("/admin/bookings/export", { params, validateStatus: () => true });
+    // The booking rows, without the header.
+    const dataRows = (response) => response.data.trim().split("\r\n").slice(1);
+
+    it("answers 401 when signed out and 403 to a customer", async () => {
+        expect((await exportCsv()).status).toBe(401);
+        await signIn(mockUsers[0]);
+        expect((await exportCsv()).status).toBe(403);
+    });
+
+    it("returns every booking, not one page", async () => {
+        await signInAdmin();
+        const response = await exportCsv();
+        expect(response.status).toBe(200);
+        expect(dataRows(response).length).toBe((await list()).total);
+        expect(dataRows(response).length).toBeGreaterThan(12);
+        expect(response.data.split("\r\n")[0]).toBe(CSV_COLUMNS.join(","));
+    });
+
+    it("follows the search and the filters", async () => {
+        await signInAdmin();
+        const found = await exportCsv({ q: "hb-261202-1204" });
+        expect(dataRows(found)).toHaveLength(1);
+        expect(found.data).toContain("HB-261202-1204");
+
+        const failed = await exportCsv({ status: "failed" });
+        const expected = (await list({ status: "failed" })).total;
+        expect(dataRows(failed)).toHaveLength(expected);
+        expect(dataRows(failed).every((row) => row.includes(",Failed,"))).toBe(true);
+
+        const event = await exportCsv({ event: "4" });
+        expect(dataRows(event)).toHaveLength((await list({ event: "4" })).total);
+
+        expect(dataRows(await exportCsv({ date: "today" }))).toHaveLength(
+            (await list({ date: "today" })).total,
+        );
+        expect(dataRows(await exportCsv({ q: "nobody@nowhere" }))).toHaveLength(0);
+    });
+
+    it("has no payment details, user ids, passwords or tokens", async () => {
+        await signInAdmin();
+        const { data } = await exportCsv();
+        expect(data).not.toContain("GCash");
+        expect(data).not.toContain("1204 1202");
+        expect(data.toLowerCase()).not.toContain("password");
+        expect(data.toLowerCase()).not.toContain("token");
+        expect(data).not.toMatch(/guest-\d/);
+    });
+
+    it("does not clash with the booking details route", async () => {
+        await signInAdmin();
+        const one = await api.get("/admin/bookings/HB-260418-0731", { validateStatus: () => true });
+        expect(one.status).toBe(200);
     });
 });

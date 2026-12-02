@@ -185,3 +185,53 @@ describe("admin events API: create, save, publish, cancel", () => {
         expect(data.event.status).toBe("on_sale");
     });
 });
+
+describe("admin events API: waitlist and visibility (EBS-21)", () => {
+    beforeEach(() => signIn(admin));
+    const patch = (id, body) =>
+        api.patch(`/admin/events/${id}`, body, { validateStatus: () => true });
+
+    it("seeds public events and tiers without a waitlist", async () => {
+        const { data } = await api.get("/admin/events/a1");
+        expect(data.event.visibility).toBe("public");
+        expect(data.event.tiers.every((tier) => tier.waitlist === false)).toBe(true);
+    });
+
+    it("saves a tier waitlist and returns it again", async () => {
+        const { data } = await api.get("/admin/events/a1");
+        const tiers = data.event.tiers.map((tier, i) => ({ ...tier, waitlist: i === 0 }));
+        const saved = await patch("a1", { tiers });
+        expect(saved.status).toBe(200);
+        expect(saved.data.event.tiers.map((t) => t.waitlist)).toEqual([true, false]);
+        const read = await api.get("/admin/events/a1");
+        expect(read.data.event.tiers.map((t) => t.waitlist)).toEqual([true, false]);
+    });
+
+    it("saves Unlisted and Public", async () => {
+        expect((await patch("a1", { visibility: "unlisted" })).data.event.visibility).toBe(
+            "unlisted",
+        );
+        expect((await api.get("/admin/events/a1")).data.event.visibility).toBe("unlisted");
+        expect((await patch("a1", { visibility: "public" })).data.event.visibility).toBe("public");
+    });
+
+    it("answers 422 to any other visibility", async () => {
+        const response = await patch("a1", { visibility: "secret" });
+        expect(response.status).toBe(422);
+        expect(response.data.errors.visibility).toBeTruthy();
+        expect((await api.get("/admin/events/a1")).data.event.visibility).toBe("public");
+    });
+
+    it("answers 409 when an unlisted event is asked to be the pick", async () => {
+        expect((await patch("a1", { visibility: "unlisted", pick: true })).status).toBe(409);
+        await patch("a1", { visibility: "unlisted" });
+        expect((await patch("a1", { pick: true })).status).toBe(409);
+    });
+
+    it("an event that becomes unlisted loses the pick", async () => {
+        expect((await api.get("/admin/events/a2")).data.event.pick).toBe(true);
+        await patch("a2", { visibility: "unlisted" });
+        expect((await api.get("/admin/events/a2")).data.event.pick).toBe(false);
+        expect((await api.get("/admin/events/pick")).data.event).toBeNull();
+    });
+});

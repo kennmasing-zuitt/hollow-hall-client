@@ -5,6 +5,7 @@ import {
     fromPht,
     isReady,
     newTier,
+    VISIBILITY_OPTIONS,
     parseAdminQuery,
     readyCheck,
     soldLabel,
@@ -38,6 +39,7 @@ const tier = (extra = {}) => ({
     salesStartAt: "2026-03-01T10:00:00+08:00",
     salesEndAt: "2026-04-17T12:00:00+08:00",
     benefits: [],
+    waitlist: false,
     ...extra,
 });
 
@@ -233,5 +235,36 @@ describe("list address", () => {
         });
         expect(toAdminQuery({ q: "", status: "on_sale", page: 1 })).toEqual({ status: "on_sale" });
         expect(toAdminQuery({ q: "bini", page: 2 })).toEqual({ q: "bini", page: "2" });
+    });
+});
+
+describe("visibility and waitlist (EBS-21)", () => {
+    it("offers Public and Unlisted (link only)", () => {
+        expect(VISIBILITY_OPTIONS.map((o) => [o.value, o.label])).toEqual([
+            ["public", "Public"],
+            ["unlisted", "Unlisted (link only)"],
+        ]);
+    });
+
+    it("a new tier has the waitlist off", () => {
+        expect(newTier().waitlist).toBe(false);
+    });
+
+    it("toDraft defaults to public and keeps the waitlist", () => {
+        expect(toDraft(readyEvent()).visibility).toBe("public");
+        const draft = toDraft(
+            readyEvent({ visibility: "unlisted", tiers: [tier({ waitlist: true })] }),
+        );
+        expect(draft.visibility).toBe("unlisted");
+        expect(draft.tiers[0].waitlist).toBe(true);
+        expect(toDraft(readyEvent({ visibility: "junk" })).visibility).toBe("public");
+    });
+
+    it("toPayload sends the visibility and the waitlist", () => {
+        const payload = toPayload(
+            toDraft(readyEvent({ visibility: "unlisted", tiers: [tier({ waitlist: true })] })),
+        );
+        expect(payload.visibility).toBe("unlisted");
+        expect(payload.tiers[0].waitlist).toBe(true);
     });
 });

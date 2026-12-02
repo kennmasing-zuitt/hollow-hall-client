@@ -3,7 +3,7 @@
     // choice and is never shown as a paid placement. Saving is done by the page, with the draft.
     import { computed, useId } from "vue";
     import EventPhoto from "../media/EventPhoto.vue";
-    import { canBePicked, PICK_COPY } from "../../utils/adminEvents.js";
+    import { canBePicked, PICK_COPY, VISIBILITY_COPY } from "../../utils/adminEvents.js";
 
     const props = defineProps({
         modelValue: { type: Boolean, default: false },
@@ -15,13 +15,16 @@
         // false when the current pick could not be loaded
         pickKnown: { type: Boolean, default: true },
         eventId: { type: String, default: "" },
+        // The event is Unlisted (EBS-21): it cannot have the highlight.
+        unlisted: { type: Boolean, default: false },
     });
     const emit = defineEmits(["update:modelValue"]);
 
     const id = useId();
-    const allowed = computed(() => canBePicked(props.status));
+    const allowed = computed(() => canBePicked(props.status) && !props.unlisted);
     const reason = computed(() => {
         if (allowed.value) return "";
+        if (props.unlisted) return VISIBILITY_COPY.noPick;
         return props.status === "draft" ? PICK_COPY.draft : PICK_COPY.closed;
     });
     const isCurrent = computed(

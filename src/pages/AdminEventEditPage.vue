@@ -11,6 +11,7 @@
     import EventTiersStep from "../components/admin/EventTiersStep.vue";
     import PickOfWeekToggle from "../components/admin/PickOfWeekToggle.vue";
     import PublishChecklist from "../components/admin/PublishChecklist.vue";
+    import VisibilityChoice from "../components/admin/VisibilityChoice.vue";
     import EmptyState from "../components/state/EmptyState.vue";
     import ErrorState from "../components/state/ErrorState.vue";
     import LoadingState from "../components/state/LoadingState.vue";
@@ -143,6 +144,27 @@
         draft.value = { ...draft.value, tiers };
         publishProblems.value = [];
     }
+
+    // Unlisted events cannot have the Pick of the week, so choosing Unlisted turns it off.
+    function onVisibility(visibility) {
+        draft.value = {
+            ...draft.value,
+            visibility,
+            pick: visibility === "unlisted" ? false : draft.value.pick,
+        };
+        publishProblems.value = [];
+    }
+
+    // The address anyone can open, shown for an unlisted event. Only events that already have a
+    // public id have one (new drafts do not, until the admin and public stores merge: EBS-14).
+    const publicLink = computed(() => {
+        const id = event.value?.publicId;
+        if (!id) return "";
+        return new URL(
+            router.resolve({ name: "EventDetail", params: { id } }).href,
+            window.location.origin,
+        ).href;
+    });
 
     // ---- Saving ----
 
@@ -307,8 +329,14 @@
                     />
                     <template v-else>
                         <PublishChecklist :items="readyItems" :status="event.status" />
+                        <VisibilityChoice
+                            :model-value="draft.visibility"
+                            :link="publicLink"
+                            @update:model-value="onVisibility"
+                        />
                         <PickOfWeekToggle
                             v-model="draft.pick"
+                            :unlisted="draft.visibility === 'unlisted'"
                             :status="event.status"
                             :photo="event.photo"
                             :current-pick="currentPick"

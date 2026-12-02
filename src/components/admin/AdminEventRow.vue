@@ -4,7 +4,13 @@
     import { RouterLink } from "vue-router";
     import EventPhoto from "../media/EventPhoto.vue";
     import { formatDate, formatTime } from "../../utils/format.js";
-    import { formatGross, PICK_COPY, soldLabel, statusLabel } from "../../utils/adminEvents.js";
+    import {
+        formatGross,
+        PICK_COPY,
+        soldLabel,
+        statusLabel,
+        VISIBILITY_COPY,
+    } from "../../utils/adminEvents.js";
 
     const props = defineProps({
         event: { type: Object, required: true },
@@ -53,6 +59,12 @@
         <p class="label row-status" :class="`is-${event.status}`" data-test="row-status">
             <span class="row-dot" aria-hidden="true" />
             {{ statusLabel(event.status) }}
+            <span
+                v-if="event.visibility === 'unlisted'"
+                class="row-pick"
+                data-test="row-unlisted"
+                >{{ VISIBILITY_COPY.unlisted }}</span
+            >
             <span v-if="event.pick" class="row-pick" data-test="row-pick">{{
                 PICK_COPY.label
             }}</span>

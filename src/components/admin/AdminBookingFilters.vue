@@ -1,6 +1,7 @@
 <script setup>
     // The search box and the Event, Date and Status filters. The page owns the state:
-    // this only shows it and reports what the organiser changed.
+    // this only shows it and reports what the organiser changed. The default slot sits beside
+    // the search box (the page puts the Export CSV button there).
     import { DATE_FILTERS, STATUS_FILTERS } from "../../utils/adminBookings.js";
 
     defineProps({
@@ -16,17 +17,20 @@
 
 <template>
     <div class="bookings-filters">
-        <div class="filters-search">
-            <label class="visually-hidden" for="bookings-search">Search bookings</label>
-            <input
-                id="bookings-search"
-                class="form-control"
-                type="search"
-                :value="search"
-                placeholder="Search booking no., email or name"
-                autocomplete="off"
-                @input="$emit('update:search', $event.target.value)"
-            />
+        <div class="filters-top">
+            <div class="filters-search">
+                <label class="visually-hidden" for="bookings-search">Search bookings</label>
+                <input
+                    id="bookings-search"
+                    class="form-control"
+                    type="search"
+                    :value="search"
+                    placeholder="Search booking no., email or name"
+                    autocomplete="off"
+                    @input="$emit('update:search', $event.target.value)"
+                />
+            </div>
+            <div v-if="$slots.default" class="filters-action"><slot /></div>
         </div>
         <div class="filters-selects">
             <div class="filters-group">
@@ -79,8 +83,18 @@
         flex-direction: column;
         gap: 24px;
     }
+    .filters-top {
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+    }
     .filters-search {
+        flex: 1 1 auto;
         max-width: 640px;
+    }
+    .filters-action {
+        flex: none;
+        margin-left: auto;
     }
     .filters-selects {
         display: flex;
@@ -111,6 +125,17 @@
         box-shadow: none;
     }
     @media (max-width: 767.98px) {
+        .filters-top {
+            flex-direction: column;
+            align-items: stretch;
+        }
+        .filters-action {
+            margin-left: 0;
+        }
+        .filters-action :deep(.btn) {
+            width: 100%;
+            justify-content: center;
+        }
         .filters-group {
             flex: 1 1 100%;
         }

@@ -416,3 +416,63 @@ describe("Admin event editor: Pick of the week", () => {
         );
     });
 });
+
+describe("Admin event editor: waitlist and visibility (EBS-21)", () => {
+    it("the tier switch sets the waitlist and Save draft keeps it", async () => {
+        const patch = vi.spyOn(api, "patch");
+        const { wrapper } = await edit("/admin/events/a1/tickets");
+        await wrapper.findAll("[data-test=tier] .tier-toggle")[0].trigger("click");
+
+        const sw = wrapper.get("[data-test=waitlist-switch]");
+        expect(wrapper.text()).toContain("Open a waitlist when sold out");
+        expect(wrapper.text()).toContain("Buyers can join a list when this tier sells out.");
+        expect(sw.element.checked).toBe(false);
+        expect(sw.attributes("role")).toBe("switch");
+
+        await sw.setValue(true);
+        expect(wrapper.get("[data-test=tier]").text()).toContain("Waitlist on");
+        await click(wrapper, "Save draft");
+
+        expect(patch.mock.calls.at(-1)[1].tiers[0].waitlist).toBe(true);
+        expect((await stored("a1")).tiers[0].waitlist).toBe(true);
+        expect((await stored("a1")).tiers[1].waitlist).toBe(false);
+    });
+
+    it("choosing Unlisted on the publish step is saved with the draft", async () => {
+        const patch = vi.spyOn(api, "patch");
+        const { wrapper } = await edit("/admin/events/a1/publish");
+        const pressed = (name) =>
+            wrapper.get(`[data-test=visibility-${name}]`).attributes("aria-pressed");
+        expect(wrapper.text()).toContain("Visibility /");
+        expect(pressed("public")).toBe("true");
+        expect(pressed("unlisted")).toBe("false");
+        expect(wrapper.text()).toContain("Public");
+        expect(wrapper.text()).toContain("Unlisted (link only)");
+
+        await wrapper.get("[data-test=visibility-unlisted]").trigger("click");
+        expect(pressed("unlisted")).toBe("true");
+        expect(wrapper.text()).toContain("Unsaved changes");
+        expect(wrapper.get("[data-test=visibility-link]").text()).toContain("/events/1");
+        expect(patch).not.toHaveBeenCalled();
+
+        await click(wrapper, "Save draft");
+        expect(patch.mock.calls.at(-1)[1].visibility).toBe("unlisted");
+        expect((await stored("a1")).visibility).toBe("unlisted");
+    });
+
+    it("an unlisted event cannot be the pick: the switch is off and says why", async () => {
+        const { wrapper } = await edit("/admin/events/a2/publish");
+        expect(wrapper.get("[data-test=pick-switch]").element.checked).toBe(true);
+
+        await wrapper.get("[data-test=visibility-unlisted]").trigger("click");
+        expect(wrapper.get("[data-test=pick-switch]").element.checked).toBe(false);
+        expect(wrapper.get("[data-test=pick-switch]").attributes("disabled")).toBeDefined();
+        expect(wrapper.get("[data-test=pick-reason]").text()).toBe(
+            "Unlisted events cannot be the Pick of the week.",
+        );
+
+        await click(wrapper, "Save draft");
+        expect((await stored("a2")).visibility).toBe("unlisted");
+        expect((await stored("a2")).pick).toBe(false);
+    });
+});

@@ -30,6 +30,7 @@
         if (tier.benefits.length) {
             parts.push(`${tier.benefits.length} ${tier.benefits.length === 1 ? "perk" : "perks"}`);
         }
+        if (tier.waitlist) parts.push("Waitlist on");
         return parts.join(" · ") || "Not filled in yet";
     });
 
@@ -193,6 +194,28 @@
                 @update:model-value="update('benefits', $event)"
             />
 
+            <!-- TODO(EBS-21): buyers cannot join a waitlist yet; this saves the admin's choice. -->
+            <div class="tier-waitlist">
+                <label class="tier-waitlist-name" :for="key('waitlist')">
+                    Open a waitlist when sold out
+                </label>
+                <div class="form-check form-switch tier-waitlist-switch">
+                    <input
+                        :id="key('waitlist')"
+                        class="form-check-input"
+                        type="checkbox"
+                        role="switch"
+                        :checked="modelValue.waitlist === true"
+                        :aria-describedby="`${key('waitlist')}-hint`"
+                        data-test="waitlist-switch"
+                        @change="update('waitlist', $event.target.checked)"
+                    />
+                </div>
+                <p :id="`${key('waitlist')}-hint`" class="tier-waitlist-hint">
+                    Buyers can join a list when this tier sells out.
+                </p>
+            </div>
+
             <div class="tier-actions">
                 <button
                     type="button"
@@ -265,6 +288,41 @@
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 16px;
+    }
+    .tier-waitlist {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 4px 24px;
+        margin-bottom: 24px;
+    }
+    .tier-waitlist-name {
+        color: var(--ah-bone);
+        font: 500 1rem/1.3 var(--ah-font-sans);
+    }
+    .tier-waitlist-hint {
+        grid-column: 1;
+        margin: 0;
+        color: var(--ah-ash);
+        font-size: 0.875rem;
+    }
+    .tier-waitlist-switch {
+        grid-row: 1 / span 2;
+        grid-column: 2;
+        margin: 0;
+        min-height: 0;
+    }
+    .tier-waitlist-switch .form-check-input {
+        width: 3rem;
+        height: 1.5rem;
+        margin: 0;
+        border-color: var(--ah-rule);
+        background-color: var(--ah-stage);
+        cursor: pointer;
+    }
+    .tier-waitlist-switch .form-check-input:checked {
+        border-color: var(--ah-signal);
+        background-color: var(--ah-signal);
     }
     .tier-actions {
         display: flex;
