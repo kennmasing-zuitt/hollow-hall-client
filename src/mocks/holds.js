@@ -46,7 +46,7 @@ const newId = () =>
     `hold_${(globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36)).slice(0, 8)}`;
 
 // What a tier gives you. VIP: its benefits plus general admission.
-function inclusionsOf(tier) {
+export function inclusionsOf(tier) {
     if (tier.inclusions) return tier.inclusions;
     if (!tier.vip) return [];
     return [

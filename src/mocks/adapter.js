@@ -5,6 +5,7 @@
 // TODO(EBS-3): endpoint paths, the CSRF header name and response shapes are
 // guesses until the backend exists. Update here and in api.js together.
 import { AxiosError } from "axios";
+import { getBooking, resetBookings } from "./bookings.js";
 import { mockEvents } from "./events.js";
 import { createHold, getHold, releaseHold, resetHolds } from "./holds.js";
 import { validateEmail, validateName, validatePassword } from "../utils/authForm.js";
@@ -31,6 +32,7 @@ export function resetMockServer() {
     server.csrf = null;
     server.users = mockUsers.map((user) => ({ ...user }));
     resetHolds();
+    resetBookings();
 }
 
 // Pretend the session cookie ran out. The next protected call answers 401.
@@ -205,6 +207,14 @@ const routes = [
             expireMockSession();
             return [200, { ok: true }];
         },
+    },
+    // One booking, for the Confirmation page (EBS-11). Its status comes from mocks/bookings.js.
+    // TODO(EBS-11): path and shape are guesses until the backend exists.
+    {
+        method: "get",
+        path: /^\/bookings\/([^/]+)$/,
+        auth: true,
+        handle: ({ params }) => getBooking(decodeURIComponent(params[0]), currentUser()),
     },
     // Stand-in for "my bookings": any call that needs a session.
     { method: "get", path: /^\/bookings$/, auth: true, handle: () => [200, []] },

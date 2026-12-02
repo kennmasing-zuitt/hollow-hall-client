@@ -1,0 +1,10 @@
+// Booking requests. Everything goes through the single API client.
+import { api } from "../api.js";
+
+// The booking as the server reports it now. `status` is "pending" (payment being checked),
+// "confirmed" or "failed". Rejects with 404 when there is no such booking for this user.
+// TODO(EBS-11): the path and the booking shape are guesses until the backend exists.
+export async function fetchBooking(ref) {
+    const { data } = await api.get(`/bookings/${encodeURIComponent(ref)}`);
+    return data.booking;
+}

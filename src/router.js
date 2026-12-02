@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import AccountPage from "./pages/AccountPage.vue";
 import CheckoutPage from "./pages/CheckoutPage.vue";
+import ConfirmationPage from "./pages/ConfirmationPage.vue";
 import ErrorPage from "./pages/ErrorPage.vue";
 import EventDetailPage from "./pages/EventDetailPage.vue";
 import EventsPage from "./pages/EventsPage.vue";
@@ -83,6 +84,14 @@ export const routes = [
         name: "CheckoutPayment",
         component: PlaceholderPage,
         meta: { title: "Payment", requiresAuth: true },
+    },
+    {
+        // The page after payment. It reads the booking from the server by ref.
+        // TODO(EBS-20): the payment step redirects here with the new ref.
+        path: "/bookings/:ref/confirmation",
+        name: "BookingConfirmation",
+        component: ConfirmationPage,
+        meta: { title: "Confirmation", requiresAuth: true },
     },
     ...devRoutes,
     { path: "/:pathMatch(.*)*", name: "Error", component: ErrorPage },
