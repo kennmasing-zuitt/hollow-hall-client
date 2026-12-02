@@ -4,7 +4,8 @@
 
     // One quantity: `min` (1 by default) to `max`, and never above `ceiling` (6 tickets by
     // default; the Skybox party size raises it to the box size). `label` and `noun` name it for
-    // screen readers. size="sm" is the 118 x 38 stepper in the event page ticket rows.
+    // screen readers. size="sm" is the 118 x 38 stepper in the event page ticket rows; size="vip"
+    // is the 118 x 40 one on the VIP tickets page.
     const props = defineProps({
         modelValue: { type: Number, required: true },
         min: { type: Number, default: MIN_QTY },
@@ -27,7 +28,12 @@
 </script>
 
 <template>
-    <div class="stepper" :class="{ 'stepper--sm': size === 'sm' }" role="group" :aria-label="label">
+    <div
+        class="stepper"
+        :class="{ 'stepper--sm': size === 'sm', 'stepper--vip': size === 'vip' }"
+        role="group"
+        :aria-label="label"
+    >
         <button
             type="button"
             class="stepper-btn"
@@ -82,20 +88,29 @@
         color: var(--ah-white);
         font-size: 1rem;
     }
-    /* Figma 39-644: 118 x 38, cells 38 wide with a hairline between them. */
-    .stepper--sm {
+    /* Figma 39-644: 118 x 38, cells 38 wide with a hairline between them. VIP (97-2846): 118 x 40. */
+    .stepper--sm,
+    .stepper--vip {
         box-sizing: border-box;
         width: 118px;
         height: 38px;
         background: var(--ah-ink);
     }
-    .stepper--sm .stepper-btn {
+    .stepper--vip {
+        height: 40px;
+    }
+    .stepper--sm .stepper-btn,
+    .stepper--vip .stepper-btn {
         flex: none;
         width: 38px;
         height: 36px;
         font-size: 1rem;
     }
-    .stepper--sm .stepper-value {
+    .stepper--vip .stepper-btn {
+        height: 38px;
+    }
+    .stepper--sm .stepper-value,
+    .stepper--vip .stepper-value {
         flex: 1;
         min-width: 0;
         font-size: 0.875rem;
