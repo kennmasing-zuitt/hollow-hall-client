@@ -139,9 +139,9 @@
         <template v-else-if="event">
             <EventPoster :event="event" />
 
-            <div class="row g-5 event-body">
-                <div class="col-12 col-lg-5 order-lg-2">
-                    <div class="event-side">
+            <div class="event-body">
+                <div class="event-side-col">
+                    <div id="tickets" class="event-side" tabindex="-1">
                         <EmptyState
                             v-if="cancelled"
                             title="This event was cancelled"
@@ -169,7 +169,7 @@
                     </div>
                 </div>
 
-                <div class="col-12 col-lg-7 order-lg-1">
+                <div class="event-main">
                     <section v-if="event.acts?.length" class="event-section">
                         <h2 class="label event-heading">Lineup /</h2>
                         <ul class="display event-acts">
@@ -217,7 +217,7 @@
 
 <style scoped>
     .event-page {
-        padding: 16px 0 128px;
+        padding: 0 0 128px;
     }
     .event-state {
         padding: 96px 0;
@@ -228,12 +228,37 @@
     .event-vip {
         margin-top: 24px;
     }
+    /* Figma 39-644: content 616px (x 64-680), panel 600px (x 776-1376), 96px between. */
     .event-body {
-        margin-top: 64px;
+        margin-top: 121px;
     }
     .event-side {
-        position: sticky;
-        top: 96px;
+        outline: none;
+    }
+    @media (min-width: 992px) {
+        .event-body {
+            display: grid;
+            grid-template-columns: minmax(0, 616fr) minmax(0, 600fr);
+            column-gap: clamp(32px, 6.6vw, 96px);
+        }
+        .event-main {
+            grid-column: 1;
+            grid-row: 1;
+        }
+        .event-side-col {
+            grid-column: 2;
+            grid-row: 1;
+        }
+        .event-side {
+            position: sticky;
+            top: 96px;
+        }
+    }
+    @media (min-width: 1312px) {
+        .event-body {
+            grid-template-columns: 616px 600px;
+            column-gap: 96px;
+        }
     }
     .event-section {
         margin-bottom: 64px;
@@ -282,17 +307,12 @@
         margin: 0;
         color: var(--ah-ash);
     }
-    @media (max-width: 991.98px) {
-        .event-side {
-            position: static;
-        }
-    }
     @media (max-width: 767.98px) {
         .event-page {
             padding: 0 0 64px;
         }
         .event-body {
-            margin-top: 40px;
+            margin-top: 46px;
         }
         .event-section {
             margin-bottom: 48px;

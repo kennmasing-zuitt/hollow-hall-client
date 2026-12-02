@@ -1,11 +1,14 @@
-import { flushPromises } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import EventDetailPage from "../src/pages/EventDetailPage.vue";
 import { useAuthStore } from "../src/stores/auth.js";
-import { formatDate, formatPrice, formatTime } from "../src/utils/format.js";
+import EventPoster from "../src/components/event/EventPoster.vue";
+import { formatPrice, formatSubBarDate, formatTime } from "../src/utils/format.js";
 import { mountAt, resetEnvironment } from "./helpers.js";
 
 beforeEach(resetEnvironment);
@@ -40,9 +43,9 @@ describe("EventDetailPage content", () => {
         const { wrapper } = await mountEvent();
         expect(wrapper.find(".poster .photo--duotone").exists()).toBe(true);
         expect(wrapper.get("h1").text()).toBe(event1.title);
-        const strip = wrapper.get(".poster-strip").text();
-        expect(strip).toContain(formatDate(event1.startsAt));
-        expect(strip).toContain(event1.venue);
+        const bar = wrapper.get(".poster-bar").text();
+        expect(bar).toContain(formatSubBarDate(event1.startsAt));
+        expect(bar).toContain(event1.venue);
     });
 
     it("shows acts, description, venue and facts as text, with gates and show in PHT", async () => {
@@ -238,5 +241,91 @@ describe("EventDetailPage other states", () => {
         await router.push("/events/2");
         await flushPromises();
         expect(wrapper.get("h1").text()).toBe("BINI");
+    });
+});
+
+const flat = (text) => text.replace(/\s+/g, " ").trim();
+const source = (file) => readFileSync(join(import.meta.dirname, "../src", file), "utf8");
+
+describe("EventDetailPage hero (EBS-31)", () => {
+    it("sub-bar shows the dotted date, gates in PHT and the full venue", async () => {
+        const { wrapper } = await mountEvent();
+        const bar = flat(wrapper.get(".poster-bar").text()).toLowerCase();
+        expect(bar).toContain(formatSubBarDate(event1.startsAt).toLowerCase());
+        expect(bar).toContain("gates 15:00 pht");
+        expect(bar).toContain(event1.venue.toLowerCase());
+        expect(flat(wrapper.get(".poster-info").text())).not.toMatch(/·$/);
+    });
+
+    it("shows the organiser on the right when the event has one, and nothing when not", async () => {
+        const { wrapper } = await mountEvent("1");
+        expect(wrapper.get(".poster-organiser").text().toUpperCase()).toBe(
+            "LIVE NATION PH × 1Z ENTERTAINMENT",
+        );
+        const other = await mountEvent("3");
+        expect(other.wrapper.find(".poster-organiser").exists()).toBe(false);
+    });
+
+    it("leaves out the gates and its dot when there is no doors time", () => {
+        const wrapper = mount(EventPoster, {
+            props: { event: { ...event1, doorsAt: undefined, organiser: undefined } },
+        });
+        const text = flat(wrapper.get(".poster-bar").text());
+        expect(text.toLowerCase()).not.toContain("gates");
+        expect(text).not.toMatch(/^·|·\s*·|·$/);
+        expect(text).toContain(event1.venue);
+    });
+
+    it("sets the title hollow on two lines, the h1 text stays whole", async () => {
+        const { wrapper } = await mountEvent();
+        const title = wrapper.get("h1");
+        expect(title.classes()).toContain("hollow");
+        expect(title.findAll(".poster-line").map((line) => line.text())).toEqual([
+            "WAKAS AT",
+            "SIMULA",
+        ]);
+        expect(title.text()).toBe("WAKAS AT SIMULA");
+    });
+
+    it("a one-word title is one line", async () => {
+        const { wrapper } = await mountEvent("3");
+        expect(wrapper.findAll("h1 .poster-line")).toHaveLength(1);
+    });
+
+    it("credit sits bottom-right in the image with the full text", async () => {
+        const { wrapper } = await mountEvent();
+        const credit = wrapper.get(".poster .photo-credit");
+        expect(credit.classes()).toContain("photo-credit--bottom");
+        expect(credit.text().toUpperCase()).toBe("PHOTO: APRIENNE JC · CC BY 2.0 · EDITED");
+    });
+
+    it("CHOOSE TICKETS scrolls to the ticket panel", async () => {
+        const scrollIntoView = vi.fn();
+        Element.prototype.scrollIntoView = scrollIntoView;
+        // The test app is not attached to the document, so put a stand-in panel there.
+        const panel = document.body.appendChild(document.createElement("div"));
+        panel.id = "tickets";
+        const { wrapper } = await mountEvent("1");
+        const link = wrapper.get(".poster-choose");
+        expect(link.attributes("href")).toBe("#tickets");
+        expect(wrapper.find("#tickets").exists()).toBe(true);
+        await link.trigger("click");
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(scrollIntoView.mock.contexts[0]).toBe(panel);
+        panel.remove();
+        delete Element.prototype.scrollIntoView;
+    });
+
+    it("a cancelled event has no CHOOSE TICKETS link but still says cancelled", async () => {
+        const { wrapper } = await mountEvent("9");
+        expect(wrapper.find(".poster-choose").exists()).toBe(false);
+        expect(wrapper.get(".poster-bar").text()).toContain("Cancelled");
+    });
+
+    it("CSS holds the Figma sizes: 616 / 96 / 600 columns and a 66px sub-bar", () => {
+        const page = source("pages/EventDetailPage.vue");
+        expect(page).toMatch(/grid-template-columns: 616px 600px/);
+        expect(page).toMatch(/column-gap: 96px/);
+        expect(source("components/event/EventPoster.vue")).toMatch(/height: 66px/);
     });
 });
