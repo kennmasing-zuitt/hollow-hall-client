@@ -154,7 +154,7 @@ describe("admin events API: create, save, publish, cancel", () => {
             .catch((e) => e.response);
         expect(res.status).toBe(422);
         expect(res.data.problems.length).toBeGreaterThan(0);
-        expect(res.data.problems).toContain("Cover photo chosen");
+        expect(res.data.problems).toContain("Cover photo and credit");
         const read = await api.get(`/admin/events/${data.event.id}`);
         expect(read.data.event.status).toBe("draft");
     });
@@ -186,15 +186,110 @@ describe("admin events API: create, save, publish, cancel", () => {
     });
 });
 
+describe("admin events API: the Figma sample (EBS-45)", () => {
+    beforeEach(() => signIn(admin));
+    const patch = (id, body) =>
+        api.patch(`/admin/events/${id}`, body, { validateStatus: () => true });
+
+    it("seeds a1 with four tiers: Gold sold out and a Skybox you enquire about", async () => {
+        const { data } = await api.get("/admin/events/a1");
+        const tiers = data.event.tiers;
+        expect(tiers.map((t) => [t.name, t.type])).toEqual([
+            ["General admission", "ga"],
+            ["VIP standing", "vip"],
+            ["Gold", "vip"],
+            ["Skybox", "enquire"],
+        ]);
+        expect(tiers[0]).toMatchObject({ price: 2500, quantity: 20000, sold: 14212 });
+        expect(tiers[1]).toMatchObject({
+            price: 12500,
+            quantity: 1500,
+            sold: 1462,
+            ageRule: "7 and up · Under 12 with adult",
+            releaseLabel: "Tier 1",
+        });
+        expect(tiers[1].benefits).toEqual([
+            "Front pit",
+            "Gate 1 lane",
+            "VIP bar",
+            "Soundcheck",
+            "Merch pack",
+        ]);
+        expect(tiers[2]).toMatchObject({ price: 7800, quantity: 3494, sold: 3494 });
+        expect(tiers[3]).toMatchObject({ price: null, quantity: null, boxes: 6, enquiries: 3 });
+        expect(tiers[3].booked).toBe(4);
+        expect(data.event).toMatchObject({
+            headliner: "SB19",
+            presentedBy: "Live Nation PH × 1Z Entertainment",
+            weather: "Open-air",
+            acts: ["Pablo", "Josh", "Stell", "Ken", "Justin"],
+            goodToKnow: { idRequired: false, filmed: true, parking: true, pwd: true },
+        });
+    });
+
+    it("keeps the Events list numbers for a1 (list totals, not the tier sums)", async () => {
+        const { data } = await api.get("/admin/events/a1");
+        expect(data.event).toMatchObject({ sold: 18420, capacity: 25000 });
+    });
+
+    it("saves the new event fields and returns them", async () => {
+        const goodToKnow = { idRequired: true, filmed: false, parking: false, pwd: true };
+        const saved = await patch("a4", {
+            headliner: "Hollow Band",
+            presentedBy: "Hollow Hall",
+            description: "A night in the basement.",
+            weather: "Indoor",
+            goodToKnow,
+            photoCredit: "Someone · CC BY 2.0",
+            goLive: "2026-12-20T10:00:00+08:00",
+            salesStartAt: "2026-12-10T10:00:00+08:00",
+        });
+        expect(saved.status).toBe(200);
+        const { data } = await api.get("/admin/events/a4");
+        expect(data.event).toMatchObject({
+            headliner: "Hollow Band",
+            presentedBy: "Hollow Hall",
+            description: "A night in the basement.",
+            weather: "Indoor",
+            goodToKnow,
+            photoCredit: "Someone · CC BY 2.0",
+            goLive: "2026-12-20T10:00:00+08:00",
+            salesStartAt: "2026-12-10T10:00:00+08:00",
+        });
+    });
+
+    it("saves the tier age rule, release label and a Skybox without a price", async () => {
+        const { data } = await api.get("/admin/events/a4");
+        const tiers = [
+            { ...data.event.tiers[0], ageRule: "18 and up", releaseLabel: "Tier 2" },
+            { id: "box", name: "Skybox", type: "enquire", price: 5000, quantity: 9, boxes: 4 },
+        ];
+        const saved = await patch("a4", { tiers });
+        expect(saved.status).toBe(200);
+        expect(saved.data.event.tiers[0]).toMatchObject({
+            ageRule: "18 and up",
+            releaseLabel: "Tier 2",
+        });
+        expect(saved.data.event.tiers[1]).toMatchObject({
+            type: "enquire",
+            price: null,
+            quantity: null,
+            boxes: 4,
+        });
+    });
+});
+
 describe("admin events API: waitlist and visibility (EBS-21)", () => {
     beforeEach(() => signIn(admin));
     const patch = (id, body) =>
         api.patch(`/admin/events/${id}`, body, { validateStatus: () => true });
 
-    it("seeds public events and tiers without a waitlist", async () => {
+    it("seeds public events and tiers without a waitlist, except the VIP tier on a1", async () => {
         const { data } = await api.get("/admin/events/a1");
         expect(data.event.visibility).toBe("public");
-        expect(data.event.tiers.every((tier) => tier.waitlist === false)).toBe(true);
+        expect(data.event.tiers.map((tier) => tier.waitlist)).toEqual([false, true, false, false]);
+        const other = await api.get("/admin/events/a2");
+        expect(other.data.event.tiers.every((tier) => tier.waitlist === false)).toBe(true);
     });
 
     it("saves a tier waitlist and returns it again", async () => {
@@ -202,9 +297,9 @@ describe("admin events API: waitlist and visibility (EBS-21)", () => {
         const tiers = data.event.tiers.map((tier, i) => ({ ...tier, waitlist: i === 0 }));
         const saved = await patch("a1", { tiers });
         expect(saved.status).toBe(200);
-        expect(saved.data.event.tiers.map((t) => t.waitlist)).toEqual([true, false]);
+        expect(saved.data.event.tiers.map((t) => t.waitlist)).toEqual([true, false, false, false]);
         const read = await api.get("/admin/events/a1");
-        expect(read.data.event.tiers.map((t) => t.waitlist)).toEqual([true, false]);
+        expect(read.data.event.tiers.map((t) => t.waitlist)).toEqual([true, false, false, false]);
     });
 
     it("saves Unlisted and Public", async () => {

@@ -2,7 +2,7 @@
     // Step 2: the ticket tiers. The parent owns the tier list (v-model) and the errors.
     import { ref, watch } from "vue";
     import TierEditor from "./TierEditor.vue";
-    import { newTier } from "../../utils/adminEvents.js";
+    import { EDITOR_COPY, newTier } from "../../utils/adminEvents.js";
 
     const props = defineProps({
         modelValue: { type: Array, required: true },
@@ -36,6 +36,9 @@
         );
     }
 
+    // The "+ Add tier" link sits in the page's title row, so the page calls this.
+    defineExpose({ add });
+
     function remove(id) {
         emit(
             "update:modelValue",
@@ -47,13 +50,7 @@
 
 <template>
     <div class="tiers-step">
-        <div class="tiers-head">
-            <p class="tiers-copy">
-                Add the ticket tiers and VIP tiers for this event. Prices are all-in: fees are
-                included.
-            </p>
-            <button type="button" class="btn btn-outline" @click="add">+ Add tier</button>
-        </div>
+        <p class="tiers-copy">{{ EDITOR_COPY.tiersIntro }}</p>
         <ul v-if="modelValue.length" class="tiers-list">
             <TierEditor
                 v-for="tier in modelValue"
@@ -67,36 +64,31 @@
             />
         </ul>
         <p v-else class="mono tiers-empty">No tiers yet. Add the first one to set a price.</p>
+        <!-- TODO(EBS-45): bundles (Buddy Pack, Supporter, VIP Pair) are not built yet. -->
+        <p class="mono tiers-note">{{ EDITOR_COPY.bundlesNote }}</p>
     </div>
 </template>
 
 <style scoped>
-    .tiers-step {
-        max-width: 720px;
-    }
-    .tiers-head {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 16px;
-        margin-bottom: 24px;
-    }
     .tiers-copy {
-        flex: 1 1 280px;
-        max-width: 60ch;
-        margin: 0;
+        margin: 0 0 32px;
         color: var(--ah-ash);
     }
     .tiers-list {
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 32px;
         margin: 0;
         padding: 0;
     }
     .tiers-empty {
         margin: 0;
         color: var(--ah-ash);
+    }
+    .tiers-note {
+        margin: 32px 0 0;
+        color: var(--ah-ash);
+        font-size: 0.75rem;
+        text-transform: uppercase;
     }
 </style>

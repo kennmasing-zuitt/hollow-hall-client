@@ -31,8 +31,9 @@ describe("PickOfWeekToggle", () => {
         expect(wrapper.get(`label[for='${sw(wrapper).attributes("id")}']`).text()).toBe(
             "Highlight this event",
         );
-        expect(wrapper.text()).toContain("Chosen by the team, not paid.");
-        expect(wrapper.text()).toContain(PICK_COPY.help);
+        expect(wrapper.text()).toContain("Picked by the team, not paid.");
+        expect(wrapper.text()).toContain(PICK_COPY.help());
+        expect(wrapper.text()).toContain(PICK_COPY.helpShort());
         expect(wrapper.text()).not.toMatch(PAID);
     });
 
@@ -46,7 +47,7 @@ describe("PickOfWeekToggle", () => {
     it("shows a faded preview of the cover photo", () => {
         const wrapper = show();
         expect(wrapper.get("[data-test=pick-preview] .photo--faded").exists()).toBe(true);
-        expect(wrapper.text()).toContain("Preview · faded colour");
+        expect(wrapper.text()).toContain("Preview · muted colour");
     });
 
     it.each([
@@ -58,6 +59,23 @@ describe("PickOfWeekToggle", () => {
         expect(sw(wrapper).attributes("disabled")).toBeDefined();
         expect(wrapper.get("[data-test=pick-reason]").text()).toBe(reason);
         expect(wrapper.find("[data-test=pick-preview]").exists()).toBe(false);
+    });
+
+    it("says in the help line which event this replaces", () => {
+        const wrapper = show({ currentPick: { id: "a2", title: "BINI" } });
+        expect(wrapper.get(".pick-help-long").text()).toBe(
+            'Shows in muted colour as "Pick of the week" on Home and first in listings. One event at a time; this replaces BINI. Picked by the team, not paid.',
+        );
+        expect(wrapper.get(".pick-help-short").text()).toBe(
+            "Faded colour on Home and first in listings. One at a time; replaces BINI. Team pick, not paid.",
+        );
+        expect(show({ currentPick: null }).get(".pick-help-long").text()).not.toContain("replaces");
+    });
+
+    it("has the label with a slash and a hairline group", () => {
+        const wrapper = show();
+        expect(wrapper.get(".form-section-label").text()).toBe("Pick of the week /");
+        expect(wrapper.get("section").classes()).toContain("form-section");
     });
 
     it("warns before saving when another event has the highlight", () => {

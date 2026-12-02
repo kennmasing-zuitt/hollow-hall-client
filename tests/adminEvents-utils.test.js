@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
     formatGross,
+    formatDateText,
+    formatDateTimeText,
     fromDateTimeInput,
     fromPht,
     isReady,
     newTier,
+    normalizeTime,
+    parseDateText,
+    parseDateTimeText,
+    validateTime,
     VISIBILITY_OPTIONS,
     parseAdminQuery,
     readyCheck,
@@ -204,20 +210,179 @@ describe("readyCheck", () => {
     });
 
     it("needs at least one tier", () => {
-        const keys = failing(readyEvent({ tiers: [] }));
-        expect(keys).toContain("tiers");
-        expect(keys).toContain("tiers-valid");
+        expect(failing(readyEvent({ tiers: [] }))).toEqual(["tiers"]);
+        expect(readyCheck(readyEvent({ tiers: [] })).find((i) => i.key === "tiers").label).toBe(
+            "At least 1 ticket tier",
+        );
     });
 
     it("needs every tier to be valid", () => {
         expect(failing(readyEvent({ tiers: [tier(), tier({ id: "t2", price: 0 })] }))).toEqual([
-            "tiers-valid",
+            "tiers",
         ]);
     });
 
     it("needs sales to end before the show", () => {
         const late = tier({ salesEndAt: "2026-04-19T12:00:00+08:00" });
-        expect(failing(readyEvent({ tiers: [late] }))).toEqual(["window"]);
+        expect(failing(readyEvent({ tiers: [late] }))).toEqual(["tiers"]);
+    });
+
+    it("has the five lines of the Figma frame, with the tier count in the label", () => {
+        const items = readyCheck(readyEvent({ tiers: [tier(), tier({ id: "t2" })] }));
+        expect(items.map((i) => i.label)).toEqual([
+            "Cover photo and credit",
+            "Date, gates and venue",
+            "2 tiers, prices all-in",
+            "Cancellation policy: paid tickets via organiser",
+            "Seat map (optional, not used)",
+        ]);
+        expect(readyCheck(readyEvent())[2].label).toBe("1 tier, prices all-in");
+    });
+
+    it("the cancellation line is always ok and the seat map line is neutral", () => {
+        const items = readyCheck(readyEvent({ tiers: [], photoId: "", venue: "" }));
+        expect(items.find((i) => i.key === "cancellation").ok).toBe(true);
+        const seatMap = items.find((i) => i.key === "seatmap");
+        expect(seatMap).toMatchObject({ ok: true, neutral: true });
+        // Only the three real lines can stop Publish.
+        expect(items.filter((i) => !i.ok).map((i) => i.key)).toEqual(["cover", "details", "tiers"]);
+    });
+
+    it("a Skybox tier needs no price, quantity or sales window", () => {
+        const skybox = tier({
+            id: "box",
+            name: "Skybox",
+            type: "enquire",
+            price: null,
+            quantity: null,
+            salesStartAt: null,
+            salesEndAt: null,
+        });
+        expect(validateTier(skybox)).toEqual({});
+        expect(failing(readyEvent({ tiers: [skybox] }))).toEqual([]);
+        expect(validateTier({ ...skybox, name: "" })).toEqual({ name: "Enter a tier name." });
+    });
+});
+
+describe("date and time as text (EBS-45)", () => {
+    it("formats and parses the date text, both ways", () => {
+        expect(formatDateText("2026-04-18")).toBe("Sat, Apr 18, 2026");
+        expect(parseDateText("Sat, Apr 18, 2026")).toBe("2026-04-18");
+        expect(parseDateText(formatDateText("2099-09-12"))).toBe("2099-09-12");
+        // Also lenient: no weekday, or an ISO date.
+        expect(parseDateText("Apr 18, 2026")).toBe("2026-04-18");
+        expect(parseDateText("2026-04-18")).toBe("2026-04-18");
+    });
+
+    it("rejects text that is not a real date", () => {
+        for (const text of ["", "soon", "Feb 31, 2026", "Sat, Foo 18, 2026", "2026-13-01"]) {
+            expect(parseDateText(text)).toBe("");
+        }
+        expect(formatDateText("nope")).toBe("");
+    });
+
+    it("accepts only 24-hour times", () => {
+        expect(validateTime("18:00")).toBe("");
+        expect(validateTime("09:05")).toBe("");
+        expect(validateTime("")).toBe("");
+        for (const text of ["24:00", "6pm", "18:60", "1800"]) {
+            expect(validateTime(text)).toBe("Use 24-hour time, like 18:00.");
+        }
+        expect(normalizeTime("9:00")).toBe("09:00");
+        expect(normalizeTime("6pm")).toBe("");
+    });
+
+    it("validateDetails explains a bad date or time", () => {
+        const errors = validateDetails({
+            ...details,
+            date: "tomorrow",
+            gatesTime: "6pm",
+            showTime: "25:00",
+        });
+        expect(errors.date).toBe("Use a date like Sat, Apr 18, 2026.");
+        expect(errors.gatesTime).toBe("Use 24-hour time, like 18:00.");
+        expect(errors.showTime).toBe("Use 24-hour time, like 18:00.");
+    });
+
+    it("formats and parses the sales date and time", () => {
+        const iso = "2026-03-03T10:00:00+08:00";
+        expect(formatDateTimeText(iso)).toBe("Mar 3 · 10:00");
+        expect(formatDateTimeText(iso, { suffix: " PHT", separator: ", " })).toBe(
+            "Mar 3, 10:00 PHT",
+        );
+        expect(parseDateTimeText("Mar 3 · 10:00", iso)).toBe(iso);
+        expect(parseDateTimeText("Mar 3, 10:00 PHT", iso)).toBe(iso);
+        expect(parseDateTimeText("Mar 3, 2027 · 10:00")).toBe("2027-03-03T10:00:00+08:00");
+        expect(parseDateTimeText("Mar 3 · 25:00", iso)).toBeNull();
+        expect(parseDateTimeText("whenever", iso)).toBeNull();
+    });
+});
+
+describe("the draft keeps the new fields (EBS-45)", () => {
+    const full = readyEvent({
+        headliner: "SB19",
+        presentedBy: "Live Nation PH × 1Z Entertainment",
+        description: "A homecoming.",
+        weather: "Open-air",
+        goodToKnow: { idRequired: true },
+        photoCredit: "Aprienne JC · CC BY 2.0",
+        goLive: "2026-03-01T09:00:00+08:00",
+        salesStartAt: "2026-03-03T10:00:00+08:00",
+    });
+
+    it("toDraft shows the date as text and fills the Good to know defaults", () => {
+        const draft = toDraft(full);
+        expect(draft).toMatchObject({
+            date: "Sat, Apr 18, 2026",
+            gatesTime: "16:00",
+            showTime: "18:00",
+            headliner: "SB19",
+            weather: "Open-air",
+            photoCredit: "Aprienne JC · CC BY 2.0",
+            goLive: "2026-03-01T09:00:00+08:00",
+        });
+        expect(draft.goodToKnow).toEqual({
+            idRequired: true,
+            filmed: true,
+            parking: true,
+            pwd: true,
+        });
+        expect(toDraft(readyEvent()).goodToKnow).toEqual({
+            idRequired: false,
+            filmed: true,
+            parking: true,
+            pwd: true,
+        });
+        expect(toDraft(readyEvent()).goLive).toBe("now");
+    });
+
+    it("toPayload sends ISO times with +08:00, unchanged, plus the new fields", () => {
+        const payload = toPayload(toDraft(full));
+        expect(payload).toMatchObject({
+            startsAt: "2026-04-18T18:00:00+08:00",
+            gatesAt: "2026-04-18T16:00:00+08:00",
+            headliner: "SB19",
+            presentedBy: "Live Nation PH × 1Z Entertainment",
+            description: "A homecoming.",
+            weather: "Open-air",
+            photoCredit: "Aprienne JC · CC BY 2.0",
+            goLive: "2026-03-01T09:00:00+08:00",
+            salesStartAt: "2026-03-03T10:00:00+08:00",
+        });
+        expect(payload.goodToKnow.idRequired).toBe(true);
+    });
+
+    it("typed text turns into the same ISO payload", () => {
+        const draft = { ...toDraft(full), date: "Sun, Apr 19, 2026", gatesTime: "9:30" };
+        const payload = toPayload(draft);
+        expect(payload.startsAt).toBe("2026-04-19T18:00:00+08:00");
+        expect(payload.gatesAt).toBe("2026-04-19T09:30:00+08:00");
+        // Text that is not a date sends nothing, so the server keeps its own check.
+        expect(toPayload({ ...draft, date: "soon" }).startsAt).toBe("");
+    });
+
+    it("a new tier has the new fields", () => {
+        expect(newTier()).toMatchObject({ ageRule: "", releaseLabel: "", boxes: null });
     });
 });
 
