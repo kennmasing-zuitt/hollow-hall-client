@@ -14,37 +14,64 @@
     const price = computed(() => lowestPrice(props.event));
     const soldOut = computed(() => isSoldOut(props.event));
     const photo = computed(() => props.event.photo ?? null);
+
+    // TODO(EBS-29): `tagline` is a guess until the API sends it.
+    const label = computed(() =>
+        props.event.tagline ? `Featured · ${props.event.tagline} /` : "Featured /",
+    );
+
+    // Figma sets the title on two lines: split at the space nearest the middle
+    // ("WAKAS AT" / "SIMULA"). A one-word title stays on one line.
+    const lines = computed(() => {
+        const title = props.event.title.trim();
+        const middle = title.length / 2;
+        let at = -1;
+        for (let i = 0; i < title.length; i += 1) {
+            if (title[i] === " " && (at < 0 || Math.abs(i - middle) < Math.abs(at - middle))) {
+                at = i;
+            }
+        }
+        return at < 0 ? [title] : [title.slice(0, at), title.slice(at + 1)];
+    });
+
+    // The stat strip shows the venue name only ("SMDC Festival Grounds"), not the city.
+    const venueName = computed(() => props.event.venue.split(",")[0]);
 </script>
 
 <template>
     <section class="hero" aria-label="Featured event">
         <div class="hero-media">
-            <div class="hero-label label">Featured · {{ event.venue }}</div>
+            <div class="hero-label label">{{ label }}</div>
             <EventPhoto
                 place="hero"
-                ratio="12 / 5"
+                ratio="1312 / 520"
                 :src="photo?.src ?? ''"
                 :alt="photo?.alt ?? ''"
                 :credit="photo?.credit ?? null"
             />
         </div>
         <h1 class="display hollow hero-title">
-            <RouterLink :to="to">{{ event.title }}</RouterLink>
+            <RouterLink :to="to">
+                <template v-for="(line, index) in lines" :key="index">
+                    <span class="hero-line">{{ line }}</span>{{
+                        index < lines.length - 1 ? " " : ""
+                    }}
+                </template>
+            </RouterLink>
         </h1>
         <div class="hero-strip">
             <div class="hero-stats">
                 <StatBlock label="Date">
                     <time :datetime="event.startsAt">{{ formatDate(event.startsAt) }}</time>
                 </StatBlock>
-                <StatBlock v-if="event.doorsAt" label="Doors">
+                <StatBlock v-if="event.doorsAt" label="Gates">
                     <time :datetime="event.doorsAt">{{ formatTime(event.doorsAt) }}</time>
                 </StatBlock>
                 <StatBlock v-if="price !== null" label="From">
                     {{ price > 0 ? formatPrice(price) : "Free" }}
                 </StatBlock>
-                <StatBlock label="Venue" quiet>{{ event.venue }}</StatBlock>
+                <StatBlock label="Venue" quiet>{{ venueName }}</StatBlock>
             </div>
-            <!-- On a phone this becomes the full-width bar pinned to the bottom. -->
             <RouterLink class="btn btn-primary hero-book" :to="to">
                 {{ soldOut ? "See event" : "Book tickets" }}
             </RouterLink>
@@ -58,68 +85,83 @@
     }
     .hero-label {
         position: absolute;
-        top: 12px;
-        left: 12px;
+        top: 24px;
+        left: 24px;
         z-index: 3;
         color: var(--ah-bone);
     }
     .hero-title {
         position: relative;
         z-index: 2;
-        /* The title crosses the photo's bottom edge: about 40% of its height. */
-        margin-top: -0.42em;
-        font-size: clamp(4rem, 11vw, 10rem);
-        line-height: 0.85;
-        letter-spacing: -0.01em;
+        /* The title crosses the photo's bottom edge: line 1 sits above it, line 2 below.
+           Cap height 155px (Big Shoulders caps are 0.8em), line pitch 162px at 1440 (Figma
+           61-1820). The cap top of line 1 is 200px above the photo's bottom edge. */
+        margin: -200px 0 0 40px;
+        font-size: 194px;
+        line-height: 162px;
+        letter-spacing: 0;
         overflow-wrap: anywhere;
     }
     .hero-title a {
         color: inherit;
         text-decoration: none;
     }
+    .hero-line {
+        display: block;
+    }
     .hero-strip {
         display: flex;
-        align-items: flex-end;
+        align-items: flex-start;
         justify-content: space-between;
         gap: 32px;
-        margin-top: 32px;
+        margin-top: 40px;
+        padding-bottom: 46px;
+        border-bottom: 1px solid var(--ah-rule);
     }
     .hero-stats {
         display: flex;
         flex-wrap: wrap;
-        align-items: flex-end;
-        gap: 24px 48px;
+        align-items: flex-start;
+        gap: 24px 64px;
         min-width: 0;
     }
     .hero-book {
         flex: none;
     }
+    @media (max-width: 1199.98px) {
+        .hero-title {
+            margin-top: -13.9vw;
+            margin-left: 2.8vw;
+            font-size: 13.5vw;
+            line-height: 11.25vw;
+        }
+    }
     @media (max-width: 767.98px) {
-        /* On a phone the label sits above the photo so it never meets the credit line. */
+        /* The credit takes the first line inside the photo, the label sits under it. */
         .hero-label {
-            position: static;
-            margin: 16px 0 12px;
+            top: 42px;
+            left: 24px;
         }
         .hero-media :deep(.photo) {
-            aspect-ratio: 4 / 3 !important;
+            aspect-ratio: 342 / 400 !important;
         }
         .hero-title {
-            font-size: 5.5rem;
+            margin: -72px 0 0 8px;
+            font-size: 73px;
+            line-height: 61px;
         }
         .hero-strip {
             display: block;
+            margin-top: 26px;
+            padding-bottom: 32px;
         }
         .hero-stats {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 24px;
+            gap: 16px 24px;
         }
         .hero-book {
-            position: fixed;
-            right: 0;
-            bottom: 0;
-            left: 0;
-            z-index: 40;
+            display: flex;
+            width: 100%;
+            margin-top: 20px;
             justify-content: center;
         }
     }

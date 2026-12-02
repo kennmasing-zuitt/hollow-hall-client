@@ -58,7 +58,7 @@ describe("ConfirmationPage: confirmed booking", () => {
         expect(text).toContain("Booking confirmed");
         expect(wrapper.get("h1").text()).toBe("YOU'RE IN");
         expect(text).toContain(`Order ${GA}`);
-        expect(text).toContain("SB19");
+        expect(text).toContain("WAKAS AT SIMULA");
         expect(text).toContain("1 × General admission");
         expect(text).toContain("₱2,500 paid by GCash · Ref 7731 0418");
         expect(text).toContain(`Tickets sent to ${mockUsers[0].email}`);
@@ -69,8 +69,8 @@ describe("ConfirmationPage: confirmed booking", () => {
         const facts = wrapper.get("[data-test=booking-facts]");
         expect(facts.get("time").attributes("datetime")).toMatch(/Z$/);
         expect(facts.text()).toMatch(/(MON|TUE|WED|THU|FRI|SAT|SUN), [A-Z]{3} \d+/);
-        // Gates: doors at 18:30 Manila time for event 1.
-        expect(facts.text()).toContain("18:30 PHT");
+        // Gates: doors at 15:00 Manila time for event 1.
+        expect(facts.text()).toContain("15:00 PHT");
     });
 
     it("shows the VIP inclusions and the brass label for a VIP booking", async () => {
@@ -107,7 +107,7 @@ describe("ConfirmationPage: pending booking", () => {
         const wrapper = await open(PENDING);
         expect(wrapper.text()).toContain("Processing");
         expect(wrapper.get("h1").text()).toBe("PROCESSING");
-        expect(wrapper.text()).toContain("₱2,000 · payment being checked");
+        expect(wrapper.text()).toContain("₱3,500 · payment being checked");
         expect(wrapper.text().toLowerCase()).not.toContain("confirmed");
         expect(wrapper.text()).not.toContain("YOU'RE IN");
         expect(links(wrapper)).toEqual(["/my-bookings"]);

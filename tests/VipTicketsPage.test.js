@@ -17,7 +17,7 @@ describe("VipTicketsPage", () => {
     it("shows the header strip, the question and the tier row", async () => {
         const { wrapper } = await mountVip();
         expect(wrapper.get(".vip-label").text()).toBe("VIP lane · 02 tickets");
-        expect(wrapper.text()).toContain("Gates 18:30 PHT");
+        expect(wrapper.text()).toContain("Gates 15:00 PHT");
         expect(wrapper.get("h1").text()).toBe("How many in your group?");
         const row = wrapper.get("[data-test=vip-tier-row]").text();
         expect(row).toContain("VIP standing");

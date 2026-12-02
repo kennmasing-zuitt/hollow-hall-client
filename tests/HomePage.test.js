@@ -63,7 +63,7 @@ describe("HomePage", () => {
         await api.patch("/admin/events/a1", { pick: true });
         const { wrapper } = await mountHome();
         const pickBlock = wrapper.get(".pick");
-        expect(pickBlock.get(".pick-title").text()).toBe("SB19");
+        expect(pickBlock.get(".pick-title").text()).toBe("WAKAS AT SIMULA");
         expect(pickBlock.find(".photo--faded").exists()).toBe(true);
         expect(pickBlock.get(".pick-title").classes()).not.toContain("hollow");
         expect(pickBlock.text()).toContain("Pick of the week");

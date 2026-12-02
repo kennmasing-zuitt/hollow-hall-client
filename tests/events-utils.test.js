@@ -68,6 +68,15 @@ describe("pickHero", () => {
         ];
         expect(pickHero(events, now).id).toBe("open");
     });
+    it("prefers the featured event over an earlier one, unless it is cancelled or sold out", () => {
+        const soon = event("soon", "2026-12-02T20:00:00+08:00");
+        const featured = event("star", "2026-12-04T20:00:00+08:00", { featured: true });
+        expect(pickHero([soon, featured], now).id).toBe("star");
+        const cancelled = { ...featured, status: "cancelled" };
+        expect(pickHero([soon, cancelled], now).id).toBe("soon");
+        const full = { ...featured, soldOut: true };
+        expect(pickHero([soon, full], now).id).toBe("soon");
+    });
     it("falls back to a sold-out event, then to null", () => {
         const full = event("full", "2026-12-03T20:00:00+08:00", { soldOut: true });
         expect(pickHero([full], now).id).toBe("full");

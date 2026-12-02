@@ -72,9 +72,9 @@ describe("PaymentPage ready state", () => {
     it("shows the event strip in PHT, the steps, the countdown and the summary", async () => {
         const hold = await makeHold();
         const { wrapper } = await openHold(hold);
-        expect(wrapper.text()).toContain("SB19");
+        expect(wrapper.text()).toContain("WAKAS AT SIMULA");
         expect(wrapper.text()).toContain("PHT");
-        expect(wrapper.text()).toContain("Hollow Hall Main Stage");
+        expect(wrapper.text()).toContain("SMDC Festival Grounds");
         expect(wrapper.text()).toContain("02 Payment");
         expect(wrapper.get("[data-test=hold-time]").text()).toBe("20:00");
         expect(wrapper.text()).toContain("Order summary");

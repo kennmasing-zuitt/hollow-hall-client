@@ -30,7 +30,7 @@ describe("Unlisted events (EBS-21)", () => {
 
         const one = await api.get("/events/1");
         expect(one.status).toBe(200);
-        expect(one.data.title).toContain("SB19");
+        expect(one.data.title).toContain("WAKAS AT SIMULA");
     });
 
     it("never show as the Home pick", async () => {

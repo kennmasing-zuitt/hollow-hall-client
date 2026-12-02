@@ -48,7 +48,7 @@ describe("GET /bookings/:ref", () => {
         await signIn();
         const ga = (await get("HB-260418-0731")).data.booking;
         expect(ga.status).toBe("confirmed");
-        expect(ga.event.title).toBe("SB19");
+        expect(ga.event.title).toBe("WAKAS AT SIMULA");
         expect(ga.tier).toMatchObject({ id: "ga", vip: false });
         expect(ga.qty).toBe(1);
         expect(ga.total).toBe(2500);

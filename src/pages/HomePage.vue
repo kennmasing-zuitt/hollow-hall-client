@@ -67,11 +67,14 @@
         );
     });
 
-    // Figma shows two Tonight cards and one row of three for This week; "See all" has the rest.
+    // Figma shows two Tonight cards, one row of three for This week and three Later rows;
+    // "See all" has the rest.
     const TONIGHT_MAX = 2;
     const WEEK_MAX = 3;
+    const LATER_MAX = 3;
     const tonightCards = computed(() => sections.value.tonight.slice(0, TONIGHT_MAX));
     const weekCards = computed(() => sections.value.thisWeek.slice(0, WEEK_MAX));
+    const laterRows = computed(() => sections.value.laterThisMonth.slice(0, LATER_MAX));
 </script>
 
 <template>
@@ -151,16 +154,17 @@
                 class="home-section"
                 aria-labelledby="h-later"
             >
-                <div class="home-head">
-                    <h2 id="h-later" class="label-lg">Later this month /</h2>
-                    <RouterLink class="label home-all" to="/events">All events →</RouterLink>
+                <div class="home-head home-head--flush">
+                    <h2 id="h-later" class="label-lg">
+                        <span class="home-wide">Later this month</span
+                        ><span class="home-narrow">This month</span> /
+                    </h2>
+                    <RouterLink class="label home-all" to="/events">
+                        All <span class="home-wide">events </span>→
+                    </RouterLink>
                 </div>
                 <div>
-                    <EventRow
-                        v-for="event in sections.laterThisMonth"
-                        :key="event.id"
-                        :event="event"
-                    />
+                    <EventRow v-for="event in laterRows" :key="event.id" :event="event" compact />
                 </div>
             </section>
         </template>
@@ -174,11 +178,12 @@
     .home-chips {
         display: flex;
         flex-wrap: wrap;
-        gap: 8px;
-        margin-top: 64px;
+        gap: 10px;
+        margin-top: 48px;
     }
     .home-chip {
-        padding: 10px 14px;
+        flex: none;
+        padding: 9px 14.2px;
         border: 1px solid var(--ah-rule);
         color: var(--ah-ash);
         text-decoration: none;
@@ -201,10 +206,13 @@
         color: var(--ah-ink);
     }
     .home-section {
-        margin-top: 128px;
+        margin-top: 80px;
     }
     .home-chips + .home-section {
-        margin-top: 64px;
+        margin-top: 48px;
+    }
+    .home-narrow {
+        display: none;
     }
     .home-head {
         display: flex;
@@ -212,6 +220,10 @@
         justify-content: space-between;
         gap: 16px;
         margin-bottom: 24px;
+    }
+    /* The rows start right under the heading (Figma 61-1820): each row brings its own padding. */
+    .home-head--flush {
+        margin-bottom: 0;
     }
     .home-head h2 {
         margin: 0;
@@ -247,15 +259,55 @@
             grid-template-columns: repeat(3, 1fr);
         }
     }
+    /* A phone shows Tonight and This week as one scrolling row of 280px cards,
+       so the next card peeks past the edge. */
+    @media (max-width: 575.98px) {
+        .home-tonight,
+        .home-week {
+            display: flex;
+            gap: 16px;
+            margin-right: calc(-1 * var(--ah-margin));
+            padding-right: var(--ah-margin);
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            scrollbar-width: none;
+        }
+        .home-tonight::-webkit-scrollbar,
+        .home-week::-webkit-scrollbar {
+            display: none;
+        }
+        .home-tonight > *,
+        .home-week > * {
+            flex: none;
+            width: 280px;
+            scroll-snap-align: start;
+        }
+    }
     @media (max-width: 767.98px) {
         .home {
             padding-bottom: 64px;
         }
         .home-section {
-            margin-top: 64px;
+            margin-top: 56px;
+        }
+        .home-chips + .home-section {
+            margin-top: 32px;
         }
         .home-chips {
-            margin-top: 40px;
+            flex-wrap: nowrap;
+            margin-top: 32px;
+            margin-right: calc(-1 * var(--ah-margin));
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        .home-chips::-webkit-scrollbar {
+            display: none;
+        }
+        .home-wide {
+            display: none;
+        }
+        .home-narrow {
+            display: inline;
         }
     }
 </style>

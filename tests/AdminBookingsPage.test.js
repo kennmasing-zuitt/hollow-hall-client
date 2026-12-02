@@ -75,7 +75,7 @@ describe("Admin bookings list", () => {
         const row = rowFor(wrapper, "HB-261202-1204");
         expect(row.find("[data-test=row-name]").text()).toBe("Andrea Santos");
         expect(row.find("[data-test=row-email]").text()).toBe("andrea.s@example.com");
-        expect(row.find("[data-test=row-event]").text()).toBe("SB19");
+        expect(row.find("[data-test=row-event]").text()).toBe("WAKAS AT SIMULA");
         expect(row.find("[data-test=row-tickets]").text()).toBe("2 × VIP");
         expect(row.find("[data-test=row-total]").text()).toBe("₱13,000");
         expect(row.find("[data-test=row-booked]").text()).toMatch(
@@ -151,7 +151,7 @@ describe("Admin bookings list", () => {
         const { wrapper } = await open();
         const options = wrapper.findAll("#bookings-event option").map((o) => o.text());
         expect(options[0]).toBe("All events");
-        expect(options).toContain("SB19");
+        expect(options).toContain("WAKAS AT SIMULA");
         expect(options).toContain("Midnight Static");
     });
 
@@ -209,7 +209,7 @@ describe("Admin booking details on a wide screen", () => {
         expect(dialog.text()).toContain("HB-261202-1204");
         expect(dialog.find("[data-test=details-buyer]").text()).toBe("Andrea Santos");
         expect(dialog.find("[data-test=details-email]").text()).toBe("andrea.s@example.com");
-        expect(dialog.find("[data-test=details-event]").text()).toBe("SB19");
+        expect(dialog.find("[data-test=details-event]").text()).toBe("WAKAS AT SIMULA");
         expect(dialog.find("[data-test=details-tickets]").text()).toBe("2 × VIP standing");
         expect(dialog.find("[data-test=details-paid]").text()).toBe(
             "₱13,000 · GCash · ref 1204 1202",

@@ -81,11 +81,14 @@ export function cardChip(event) {
     return { kind: "price", label: `FROM ${formatPrice(price)}` };
 }
 
-// The hero: the first upcoming event that is not cancelled. A sold-out event is
-// only used when nothing else is left. Null when there is none.
+// The hero: the team's featured event when one is open, otherwise the first upcoming
+// event that is not cancelled. A sold-out event is only used when nothing else is left.
+// Null when there is none.
+// TODO(EBS-29): `featured` is a guess until the API says which event is the Home hero.
 export function pickHero(events, now = new Date()) {
     const open = upcoming(events, now).filter((event) => !isCancelled(event));
-    return open.find((event) => !isSoldOut(event)) ?? open[0] ?? null;
+    const bookable = open.filter((event) => !isSoldOut(event));
+    return bookable.find((event) => event.featured) ?? bookable[0] ?? open[0] ?? null;
 }
 
 // Split upcoming events by Manila day: today, the next 7 days, then up to 30 days out.

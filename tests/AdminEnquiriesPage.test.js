@@ -86,7 +86,7 @@ describe("Admin enquiries list", () => {
         expect(rows(wrapper)).toHaveLength(12);
         const ref = await refOf("Ana Reyes", "new");
         const row = rowFor(wrapper, ref);
-        expect(row.find("[data-test=row-event]").text()).toBe("SB19");
+        expect(row.find("[data-test=row-event]").text()).toBe("WAKAS AT SIMULA");
         expect(row.find("[data-test=row-name]").text()).toBe("Ana Reyes");
         expect(row.find("[data-test=row-party]").text()).toBe("6");
         expect(row.find("[data-test=row-date]").text()).toMatch(
@@ -201,7 +201,9 @@ describe("Admin enquiry details on a wide screen", () => {
         const dialog = wrapper.find("[role=dialog]");
         expect(dialog.text()).toContain(ref);
         expect(dialog.find("[data-test=details-buyer]").text()).toBe("Ana Reyes");
-        expect(dialog.find("[data-test=details-event]").text()).toMatch(/^SB19 · .* PHT$/);
+        expect(dialog.find("[data-test=details-event]").text()).toMatch(
+            /^WAKAS AT SIMULA · .* PHT$/,
+        );
         expect(dialog.find("[data-test=details-party]").text()).toBe("6");
         expect(dialog.find("[data-test=details-contact]").text()).toBe("Email");
         expect(dialog.find("[data-test=details-email]").text()).toBe("ana.reyes@example.com");

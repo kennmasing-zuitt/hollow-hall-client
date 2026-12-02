@@ -1,0 +1,65 @@
+import { mount } from "@vue/test-utils";
+import { describe, expect, it } from "vitest";
+import EventRow from "../src/components/events/EventRow.vue";
+import { createTestApp } from "./helpers.js";
+
+const base = {
+    id: "42",
+    title: "Test Show",
+    venue: "The Basement",
+    // 06:00 UTC is 14:00 in Manila.
+    startsAt: "2026-04-25T06:00:00Z",
+    status: "scheduled",
+    tiers: [{ id: "ga", name: "General admission", price: 800 }],
+};
+
+const mountRow = async (event, props = {}) => {
+    const { pinia, router } = await createTestApp();
+    router.push("/");
+    await router.isReady();
+    return mount(EventRow, { props: { event, ...props }, global: { plugins: [pinia, router] } });
+};
+
+const flat = (text) => text.replace(/\s+/g, " ").trim();
+
+describe("EventRow compact (Home)", () => {
+    it("shows the date as two mono lines, without weekday or PHT", async () => {
+        const wrapper = await mountRow(base, { compact: true });
+        expect(wrapper.get(".event-row-day").text()).toBe("APR 25");
+        expect(wrapper.get(".event-row-clock").text()).toBe("14:00");
+        const when = wrapper.get(".event-row-when");
+        expect(when.text()).not.toMatch(/PHT|SAT|SUN|MON|TUE|WED|THU|FRI/);
+        expect(when.get("time").classes()).toContain("mono");
+    });
+
+    it("puts the admission tag after the venue in a sans line", async () => {
+        const wrapper = await mountRow({ ...base, admission: "Standing" }, { compact: true });
+        const venue = wrapper.get(".event-row-venue");
+        expect(flat(venue.text())).toBe("The Basement · Standing");
+        expect(venue.classes()).toContain("event-row-venue--sans");
+        expect(venue.classes()).not.toContain("mono");
+    });
+
+    it("shows only the venue when there is no admission tag", async () => {
+        const wrapper = await mountRow(base, { compact: true });
+        expect(flat(wrapper.get(".event-row-venue").text())).toBe("The Basement");
+    });
+
+    it("marks a cancelled event: tag, dimmed row class and the status text", async () => {
+        const wrapper = await mountRow(
+            { ...base, venue: "BGC, Taguig", status: "cancelled" },
+            { compact: true },
+        );
+        expect(wrapper.classes()).toContain("is-cancelled");
+        expect(flat(wrapper.get(".event-row-venue").text())).toBe("BGC, Taguig · Cancelled");
+        expect(wrapper.get(".event-row-status").text()).toBe("Cancelled");
+        expect(wrapper.find(".event-row-tag--cancelled").exists()).toBe(true);
+    });
+
+    it("keeps the full date and the mono venue in the default row", async () => {
+        const wrapper = await mountRow(base);
+        expect(wrapper.classes()).not.toContain("event-row--compact");
+        expect(wrapper.get(".event-row-when").text()).toContain("PHT");
+        expect(wrapper.get(".event-row-venue").classes()).toContain("mono");
+    });
+});

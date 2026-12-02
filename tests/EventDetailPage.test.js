@@ -54,11 +54,11 @@ describe("EventDetailPage content", () => {
         expect(text).toContain(event1.venueAddress);
         expect(text).toContain(event1.ageLimit);
         // Literal PHT times: the mock dates are +08:00, so these hold in any time zone.
-        expect(formatTime(event1.doorsAt)).toBe("18:30 PHT");
-        expect(formatTime(event1.startsAt)).toBe("20:00 PHT");
+        expect(formatTime(event1.doorsAt)).toBe("15:00 PHT");
+        expect(formatTime(event1.startsAt)).toBe("18:00 PHT");
         const facts = wrapper.get(".booking-facts").text();
-        expect(facts).toContain("18:30 PHT");
-        expect(facts).toContain("20:00 PHT");
+        expect(facts).toContain("15:00 PHT");
+        expect(facts).toContain("18:00 PHT");
         for (const fact of event1.goodToKnow) expect(text).toContain(fact.value);
     });
 
@@ -215,7 +215,7 @@ describe("EventDetailPage other states", () => {
         spy.mockRestore();
         await wrapper.get("[role=alert] button").trigger("click");
         await flushPromises();
-        expect(wrapper.get("h1").text()).toBe("SB19");
+        expect(wrapper.get("h1").text()).toBe("WAKAS AT SIMULA");
     });
 
     it("a cancelled event shows a notice and no Book button", async () => {

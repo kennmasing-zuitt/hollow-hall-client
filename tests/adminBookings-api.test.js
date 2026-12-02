@@ -63,7 +63,7 @@ describe("GET /admin/bookings", () => {
             status: "confirmed",
             name: "Andrea Santos",
             email: "andrea.s@example.com",
-            event: { id: "1", title: "SB19" },
+            event: { id: "1", title: "WAKAS AT SIMULA" },
             tier: { vip: true },
             qty: 2,
         });
