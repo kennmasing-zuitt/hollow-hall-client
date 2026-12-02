@@ -134,11 +134,11 @@ export const mockEvents = [
                 time: "18:00",
                 title: "The front pit",
                 caption: "Front pit",
-                text: "Standing room at the barrier in front of the main stage. Only 1,000 wristbands for 25,000 people.",
+                text: "Standing room at the barrier in front of the main stage. Only 1,500 wristbands for 25,000 people.",
                 photoId: "vip-pit",
             },
             {
-                time: "After the last song",
+                time: "22:30",
                 title: "After the last song",
                 text: "Stay in the pit while the field empties, then leave through Gate 1. No crush at the exit.",
                 photoId: "after",
