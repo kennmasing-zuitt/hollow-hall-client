@@ -1,0 +1,302 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../src/api.js";
+import { failNextRefund } from "../src/mocks/bookings.js";
+import { mockEvents } from "../src/mocks/events.js";
+import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
+import BookingDetailPage from "../src/pages/BookingDetailPage.vue";
+import { POLL_MS } from "../src/utils/useBookingPoll.js";
+import { createTestApp, resetEnvironment } from "./helpers.js";
+
+const HOUR = 3600000;
+const MINUTE = 60000;
+const START = Date.parse(mockEvents.find((e) => e.id === "2").startsAt); // event of the seed below
+const TODAY_START = Date.parse(mockEvents.find((e) => e.id === "1").startsAt);
+
+const OPEN = "HB-260418-0610"; // confirmed, event 2, 2 × General admission, can be cancelled
+const TODAY = "HB-260418-0731"; // confirmed, event 1, starts today
+const PENDING = "HB-260418-0915";
+const FAILED_PAYMENT = "HB-260418-0644";
+const REFUNDED = "HB-260418-0520";
+const REFUND_FAILED = "HB-260418-0611";
+const REFUND_PENDING = "HB-260418-0612";
+
+const mounted = [];
+const realGet = api.get.bind(api);
+const total = 2 * mockEvents.find((e) => e.id === "2").tiers.find((t) => t.id === "ga").price;
+const money = (n) => `₱${n.toLocaleString("en-US")}`;
+
+const at = (ms) => vi.setSystemTime(new Date(ms));
+const signIn = () =>
+    api.post("/auth/sign-in", { email: mockUsers[0].email, password: MOCK_PASSWORD });
+
+async function open(ref) {
+    const { pinia, router } = await createTestApp({ guard: true });
+    router.push(`/bookings/${ref}`);
+    await router.isReady();
+    const wrapper = mount(BookingDetailPage, {
+        attachTo: document.body,
+        global: { plugins: [pinia, router] },
+    });
+    mounted.push(wrapper);
+    await flushPromises();
+    return wrapper;
+}
+
+async function advance(ms) {
+    vi.advanceTimersByTime(ms);
+    await flushPromises();
+}
+
+const button = (wrapper) => wrapper.find("[data-test=cancel-booking]");
+const dialog = (wrapper) => wrapper.find("[data-test=cancel-booking-dialog]");
+const qr = (wrapper) => wrapper.find("[data-test=booking-qr]");
+
+async function confirmCancel(wrapper) {
+    await button(wrapper).trigger("click");
+    await dialog(wrapper).get("[data-test=cancel-confirm]").trigger("click");
+    await flushPromises();
+}
+
+beforeEach(async () => {
+    resetEnvironment();
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    at(START - 3 * 24 * HOUR);
+    await signIn();
+    vi.spyOn(api, "get");
+});
+
+afterEach(() => {
+    for (const wrapper of mounted.splice(0)) wrapper.unmount();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+});
+
+describe("BookingCancel: when the button shows", () => {
+    it("shows it for a confirmed booking that starts in more than 24 hours", async () => {
+        const wrapper = await open(OPEN);
+        expect(button(wrapper).exists()).toBe(true);
+        expect(wrapper.get("[data-test=booking-manage]").text()).toContain("Need to cancel?");
+        expect(wrapper.text()).toContain("You can cancel until");
+        expect(wrapper.text()).toContain(`You get back ${money(total)}.`);
+    });
+
+    it("is not red: the cancel button is an outline button", async () => {
+        const wrapper = await open(OPEN);
+        expect(button(wrapper).classes()).toContain("btn-outline");
+        expect(wrapper.findAll(".btn-primary")).toHaveLength(0);
+    });
+
+    it("says cancel is not available inside 24 hours, and at exactly 24 hours", async () => {
+        at(TODAY_START - 2 * HOUR);
+        const wrapper = await open(TODAY);
+        expect(button(wrapper).exists()).toBe(false);
+        expect(wrapper.get("[data-test=cancel-closed]").text()).toBe(
+            "Cancel is not available. The event starts in 24 hours or less.",
+        );
+
+        const second = await open(OPEN);
+        expect(button(second).exists()).toBe(true);
+        at(START - 24 * HOUR);
+        const exact = await open(OPEN);
+        expect(button(exact).exists()).toBe(false);
+        expect(exact.text()).toContain("Cancel is not available");
+    });
+
+    it("shows nothing to cancel for a pending booking or one that was not paid", async () => {
+        for (const ref of [PENDING, FAILED_PAYMENT]) {
+            const wrapper = await open(ref);
+            expect(button(wrapper).exists()).toBe(false);
+            expect(wrapper.find("[data-test=booking-manage]").exists()).toBe(false);
+            expect(wrapper.text()).not.toContain("Cancel is not available");
+        }
+    });
+
+    it("uses server time: a browser clock that is behind does not show the button", async () => {
+        at(START - 25 * HOUR); // the browser thinks there is an hour left...
+        api.get.mockImplementation(async (url, ...rest) => {
+            const response = await realGet(url, ...rest);
+            if (url.startsWith("/bookings/")) {
+                // ...but the server clock says 23 hours.
+                response.data.booking.serverNow = new Date(START - 23 * HOUR).toISOString();
+            }
+            return response;
+        });
+        const wrapper = await open(OPEN);
+        expect(button(wrapper).exists()).toBe(false);
+        expect(wrapper.text()).toContain("Cancel is not available");
+    });
+
+    it("takes the button away at the cutoff while the page stays open", async () => {
+        at(START - 24 * HOUR - 30000);
+        const wrapper = await open(OPEN);
+        expect(button(wrapper).exists()).toBe(true);
+        await advance(MINUTE);
+        expect(button(wrapper).exists()).toBe(false);
+        expect(wrapper.text()).toContain("Cancel is not available");
+    });
+});
+
+describe("BookingCancel: the dialog", () => {
+    it("asks first and shows the full amount, with no quantity control", async () => {
+        const wrapper = await open(OPEN);
+        expect(dialog(wrapper).exists()).toBe(false);
+        await button(wrapper).trigger("click");
+        const box = dialog(wrapper);
+        expect(box.text()).toContain("Cancel the whole booking?");
+        expect(box.text()).toContain(`2 × General admission. Refund: ${money(total)}.`);
+        expect(box.text()).toContain("You cannot undo this.");
+        expect(box.find("input, select, textarea").exists()).toBe(false);
+        expect(box.findAll("button").map((b) => b.text())).toEqual([
+            "Keep booking",
+            "Cancel booking",
+        ]);
+    });
+
+    it("closes on Keep booking without calling the API", async () => {
+        const post = vi.spyOn(api, "post");
+        const wrapper = await open(OPEN);
+        await button(wrapper).trigger("click");
+        await dialog(wrapper).get("[data-test=cancel-keep]").trigger("click");
+        expect(dialog(wrapper).exists()).toBe(false);
+        expect(post).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain("Booking confirmed");
+    });
+
+    it("moves focus into the dialog, closes on Esc and gives focus back", async () => {
+        const wrapper = await open(OPEN);
+        await button(wrapper).trigger("click");
+        expect(document.activeElement.id).toBe("cancel-booking-title");
+        await dialog(wrapper).trigger("keydown", { key: "Escape" });
+        expect(dialog(wrapper).exists()).toBe(false);
+        expect(document.activeElement).toBe(button(wrapper).element);
+    });
+
+    it("keeps Tab inside the dialog", async () => {
+        const wrapper = await open(OPEN);
+        await button(wrapper).trigger("click");
+        const [keep, cancel] = dialog(wrapper)
+            .findAll("button")
+            .map((b) => b.element);
+        cancel.focus();
+        await dialog(wrapper).trigger("keydown", { key: "Tab" });
+        expect(document.activeElement).toBe(keep);
+        await dialog(wrapper).trigger("keydown", { key: "Tab", shiftKey: true });
+        expect(document.activeElement).toBe(cancel);
+    });
+});
+
+describe("BookingCancel: after cancelling", () => {
+    it("shows Cancelled and Refund pending at once, then Refunded without a reload", async () => {
+        const post = vi.spyOn(api, "post");
+        const wrapper = await open(OPEN);
+        await confirmCancel(wrapper);
+
+        // Whole booking: no body is sent.
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(post.mock.calls[0][0]).toBe(`/bookings/${OPEN}/cancel`);
+        expect(post.mock.calls[0][1]).toBeUndefined();
+
+        expect(dialog(wrapper).exists()).toBe(false);
+        expect(button(wrapper).exists()).toBe(false);
+        expect(wrapper.get("[data-test=booking-cancelled-band]").text()).toContain(
+            "Booking cancelled",
+        );
+        expect(wrapper.text()).toContain("This booking was cancelled.");
+        expect(wrapper.text()).not.toContain("Booking confirmed");
+        expect(wrapper.get("[data-test=booking-refund]").text()).toContain(money(total));
+        expect(wrapper.get("[data-test=booking-refund]").text()).toContain("Refund pending");
+        expect(wrapper.get("[data-test=booking-cancelled-at]").text()).toMatch(/PHT$/);
+        expect(qr(wrapper).exists()).toBe(false);
+
+        await advance(POLL_MS); // 3 s: still pending
+        expect(wrapper.get("[data-test=booking-refund]").text()).toContain("Refund pending");
+        await advance(POLL_MS); // 6 s: the mock refund settles after 5 s
+        expect(wrapper.get("[data-test=booking-refund]").text()).toContain("Refunded");
+        expect(wrapper.get("[data-test=booking-cancelled-band]").text()).toContain("was refunded");
+        expect(wrapper.text()).not.toContain("Refund pending");
+    });
+
+    it("offers Book again only while the event is still to come, and See other events", async () => {
+        const wrapper = await open(OPEN);
+        await confirmCancel(wrapper);
+        const manage = wrapper.get("[data-test=booking-manage]");
+        expect(manage.text()).toContain("What happened /");
+        const again = manage.findAll("a").find((a) => a.text() === "Book again");
+        expect(again.attributes("href")).toBe("/events/2");
+        expect(again.classes()).toContain("btn-primary");
+        expect(manage.findAll("a").some((a) => a.text().startsWith("See other events"))).toBe(true);
+
+        // An event in the past is not offered again.
+        at(START + HOUR);
+        const past = await open(REFUNDED);
+        const link = past.get("[data-test=booking-manage]");
+        expect(link.text()).not.toContain("Book again");
+    });
+
+    it("shows Refund failed and Cancelled, never Confirmed, when the refund fails", async () => {
+        failNextRefund(OPEN);
+        const wrapper = await open(OPEN);
+        await confirmCancel(wrapper);
+        await advance(POLL_MS);
+        await advance(POLL_MS);
+        expect(wrapper.text()).toContain("Refund failed");
+        expect(wrapper.get("[data-test=booking-cancelled-band]").text()).toContain(
+            "did not go through",
+        );
+        expect(wrapper.text()).not.toContain("Booking confirmed");
+        expect(wrapper.text()).toContain("Cancelled");
+        expect(qr(wrapper).exists()).toBe(false);
+        expect(button(wrapper).exists()).toBe(false);
+    });
+
+    it("shows the seeded failed refund as Cancelled, with no QR and no cancel button", async () => {
+        const wrapper = await open(REFUND_FAILED);
+        expect(wrapper.text()).toContain("Refund failed");
+        expect(wrapper.text()).toContain("This booking was cancelled.");
+        expect(wrapper.text()).not.toContain("Booking confirmed");
+        expect(qr(wrapper).exists()).toBe(false);
+        expect(button(wrapper).exists()).toBe(false);
+    });
+
+    it("shows the seeded refunded and pending refunds", async () => {
+        const done = await open(REFUNDED);
+        expect(done.get("[data-test=booking-refund]").text()).toContain("Refunded");
+        const waiting = await open(REFUND_PENDING);
+        expect(waiting.get("[data-test=booking-refund]").text()).toContain("Refund pending");
+        await advance(POLL_MS);
+        await advance(POLL_MS);
+        expect(waiting.get("[data-test=booking-refund]").text()).toContain("Refunded");
+    });
+});
+
+describe("BookingCancel: when it goes wrong", () => {
+    it("shows the closed message when the server says it is too late", async () => {
+        const wrapper = await open(OPEN);
+        await button(wrapper).trigger("click");
+        at(START - 23 * HOUR); // the cutoff passes while the dialog is open
+        await dialog(wrapper).get("[data-test=cancel-confirm]").trigger("click");
+        await flushPromises();
+        expect(dialog(wrapper).exists()).toBe(false);
+        expect(button(wrapper).exists()).toBe(false);
+        expect(wrapper.get("[data-test=cancel-closed]").text()).toContain(
+            "Cancel is not available",
+        );
+        expect(wrapper.text()).toContain("Booking confirmed");
+    });
+
+    it("shows an error in the dialog and leaves the booking as it was", async () => {
+        vi.spyOn(api, "post").mockRejectedValue({ response: { status: 500 } });
+        const wrapper = await open(OPEN);
+        await confirmCancel(wrapper);
+        expect(dialog(wrapper).get("[role=alert]").text()).toContain(
+            "We could not cancel the booking",
+        );
+        expect(wrapper.text()).toContain("Booking confirmed");
+        expect(wrapper.find("[data-test=booking-cancelled-band]").exists()).toBe(false);
+        // The buttons work again, so it can be tried once more.
+        expect(dialog(wrapper).get("[data-test=cancel-confirm]").attributes("disabled")).toBe(
+            undefined,
+        );
+    });
+});

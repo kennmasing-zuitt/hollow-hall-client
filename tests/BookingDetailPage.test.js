@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
+import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import BookingDetailPage from "../src/pages/BookingDetailPage.vue";
 import { POLL_MS } from "../src/utils/useBookingPoll.js";
@@ -92,10 +93,14 @@ describe("BookingDetailPage: confirmed booking", () => {
         }
     });
 
-    it("has no red button and an empty slot for cancel and refund", async () => {
+    it("has no red button, and says cancel is not available inside 24 hours", async () => {
+        const today = mockEvents.find((e) => e.id === "1");
+        vi.setSystemTime(Date.parse(today.startsAt) - 2 * 3600000);
         const wrapper = await open(GA);
         expect(wrapper.findAll(".btn-primary")).toHaveLength(0);
-        expect(wrapper.get("[data-test=booking-manage-slot]").text()).toBe("");
+        expect(wrapper.get("[data-test=booking-manage]").text()).toContain(
+            "Cancel is not available",
+        );
         expect(wrapper.get("a").attributes("href")).toBe("/my-bookings");
     });
 

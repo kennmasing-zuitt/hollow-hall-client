@@ -7,9 +7,15 @@ import MyBookingsPage from "../src/pages/MyBookingsPage.vue";
 import * as bookingsService from "../src/services/bookings.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
-const UPCOMING = ["HB-260418-0731", "HB-260418-0802", "HB-260418-0915", "HB-260418-0644"];
+const UPCOMING = [
+    "HB-260418-0731",
+    "HB-260418-0802",
+    "HB-260418-0915",
+    "HB-260418-0644",
+    "HB-260418-0610",
+];
 const PAST = ["HB-251120-0210", "HB-251023-0377"];
-const CANCELLED = "HB-260418-0520";
+const CANCELLED = ["HB-260418-0520", "HB-260418-0611", "HB-260418-0612"];
 const OTHER_USER = "HB-260418-0999";
 
 const signIn = (user = mockUsers[0]) =>
@@ -36,7 +42,7 @@ describe("My bookings page", () => {
         expect(refsOn(wrapper).sort()).toEqual([...UPCOMING].sort());
         expect(wrapper.text()).not.toContain(OTHER_USER);
         const tabs = wrapper.findAll("[role=tab]").map((t) => t.text());
-        expect(tabs).toEqual(["Upcoming · 4", "Past · 2", "Cancelled · 1"]);
+        expect(tabs).toEqual(["Upcoming · 5", "Past · 2", "Cancelled · 3"]);
     });
 
     it("shows only its own bookings for the other user", async () => {
@@ -58,7 +64,7 @@ describe("My bookings page", () => {
     it("opens the tab named in the address", async () => {
         await signIn();
         const { wrapper } = await open("/my-bookings?tab=cancelled");
-        expect(refsOn(wrapper)).toEqual([CANCELLED]);
+        expect(refsOn(wrapper).sort()).toEqual(CANCELLED);
         expect(wrapper.text()).toContain("Cancelled");
     });
 
