@@ -107,28 +107,33 @@ export const mockEvents = [
             ...STANDARD_FAQ.slice(1),
         ],
         vipHeadline: "Soundcheck at two. Your own gate at three. The barrier at six.",
+        // TODO(EBS-34): `caption` (the one-line label on the VIP tickets page) is a guess until the API has it.
         vipStory: [
             {
                 time: "14:00",
                 title: "Soundcheck, before anyone else",
+                caption: "Soundcheck 14:00",
                 text: "Watch SB19 run two songs on an almost empty field. Phones away, it is their rehearsal.",
                 photoId: "band",
             },
             {
                 time: "15:00",
                 title: "Your own gate",
+                caption: "Gate 1",
                 text: "Gate 1 opens for VIP only. Pick up your wristband and merch pack at the VIP tent, then walk straight in.",
                 photoId: "vip-gate",
             },
             {
                 time: "16:00",
                 title: "A bar with a short line",
+                caption: "VIP bar",
                 text: "The VIP bar and restrooms sit behind the pit. Drinks are paid, the queue is not.",
                 photoId: "vip-bar",
             },
             {
                 time: "18:00",
                 title: "The front pit",
+                caption: "Front pit",
                 text: "Standing room at the barrier in front of the main stage. Only 1,000 wristbands for 25,000 people.",
                 photoId: "vip-pit",
             },

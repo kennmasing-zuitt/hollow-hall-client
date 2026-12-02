@@ -88,3 +88,14 @@ describe("QtyStepper with min 0 and size sm", () => {
         );
     });
 });
+
+describe("QtyStepper size vip", () => {
+    it("adds the vip class and leaves the other sizes alone", () => {
+        const vip = mount(QtyStepper, { props: { modelValue: 1, size: "vip" } });
+        expect(vip.classes()).toContain("stepper--vip");
+        expect(vip.classes()).not.toContain("stepper--sm");
+        expect(mount(QtyStepper, { props: { modelValue: 1 } }).classes()).not.toContain(
+            "stepper--vip",
+        );
+    });
+});

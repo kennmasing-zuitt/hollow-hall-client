@@ -5,7 +5,7 @@ import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import VipTicketsPage from "../src/pages/VipTicketsPage.vue";
 import { useAuthStore } from "../src/stores/auth.js";
-import { formatPrice } from "../src/utils/format.js";
+import { formatDateMixed, formatPrice } from "../src/utils/format.js";
 import { useVipPageTest, withLounge } from "./vipHelpers.js";
 
 const mountVip = useVipPageTest(VipTicketsPage, (id) => `/events/${id}/vip/tickets?tier=vip&qty=2`);
@@ -16,13 +16,65 @@ const minus = (wrapper) => wrapper.get("[aria-label='Fewer tickets']");
 describe("VipTicketsPage", () => {
     it("shows the header strip, the question and the tier row", async () => {
         const { wrapper } = await mountVip();
-        expect(wrapper.get(".vip-label").text()).toBe("VIP lane · 02 tickets");
-        expect(wrapper.text()).toContain("Gates 15:00 PHT");
+        expect(wrapper.get(".vip-label").text()).toBe("VIP lane · 01 tickets");
+        expect(wrapper.get(".vip-tickets-event").text()).toBe(
+            `SB19 · Wakas at Simula · ${formatDateMixed(event1.startsAt)} · Gate 1 from 15:00 PHT`,
+        );
+        expect(wrapper.get(".vip-tickets-held").text()).toBe("Your spot is held for 30 min");
+        expect(wrapper.get(".vip-tickets-held .vip-label").classes()).toContain("vip-label-dot");
         expect(wrapper.get("h1").text()).toBe("How many in your group?");
         const row = wrapper.get("[data-test=vip-tier-row]").text();
         expect(row).toContain("VIP standing");
         expect(row).toContain(`${formatPrice(12500)} each`);
-        expect(wrapper.findAll(".vip-opens-strip li")).toHaveLength(event1.vipStory.length);
+    });
+
+    it("shows a solid 56px heading and the 118 x 40 stepper", async () => {
+        const { wrapper } = await mountVip();
+        expect(wrapper.get("h1").classes()).not.toContain("outline");
+        expect(wrapper.get("[data-test=vip-tier-row] .stepper").classes()).toContain(
+            "stepper--vip",
+        );
+    });
+
+    it("shows four wristband thumbnails with one-line captions", async () => {
+        const { wrapper } = await mountVip();
+        const items = wrapper.findAll(".vip-opens-strip li");
+        expect(items).toHaveLength(4);
+        expect(items.map((li) => li.get(".vip-opens-caption").text())).toEqual([
+            "Soundcheck 14:00",
+            "Gate 1",
+            "VIP bar",
+            "Front pit",
+        ]);
+        for (const li of items) expect(li.findAll(".vip-opens-caption *")).toHaveLength(0);
+    });
+
+    it("tells under-12s to come with an adult, in the body font", async () => {
+        const { wrapper } = await mountVip();
+        const note = wrapper.get("p.vip-opens-note");
+        expect(note.text()).toBe(
+            "Under 12 must be with an adult who also holds VIP. Names go on the wristbands at the next step.",
+        );
+        expect(note.classes()).not.toContain("mono");
+    });
+
+    it("the summary lists the tickets, merch pack and delivery", async () => {
+        const { wrapper } = await mountVip();
+        const rows = wrapper.findAll(".vip-summary-line").map((r) => r.text());
+        expect(rows).toEqual([
+            `2 × VIP standing${formatPrice(25000)}`,
+            "Merch packIncluded",
+            `Delivery · e-ticket${formatPrice(0)}`,
+        ]);
+        const divider = wrapper.get(".vip-summary-divider");
+        expect(divider.classes()).not.toContain("vip-line");
+        const button = wrapper.get("[data-test=vip-continue]");
+        expect(button.text()).toBe("Continue to payment");
+        expect(button.classes()).not.toContain("d-none");
+        const note = wrapper.get(".vip-summary-note");
+        expect(note.text()).toBe("You won't be charged yet.");
+        expect(note.classes()).not.toContain("mono");
+        expect(wrapper.find(".bookbar").exists()).toBe(false);
     });
 
     it("keeps the quantity between 1 and 6", async () => {
@@ -49,6 +101,9 @@ describe("VipTicketsPage", () => {
         expect(wrapper.get(".vip-summary").text()).toContain("2 × VIP standing");
         await plus(wrapper).trigger("click");
         expect(wrapper.get("[data-test=vip-total]").text()).toBe(formatPrice(37500));
+        expect(wrapper.get(".vip-summary-line").text()).toBe(
+            `3 × VIP standing${formatPrice(37500)}`,
+        );
     });
 
     it("falls back when ?tier or ?qty are bad", async () => {
@@ -63,11 +118,9 @@ describe("VipTicketsPage", () => {
         expect(sold.wrapper.get("output").text()).toBe("6");
     });
 
-    it("asks for no names", async () => {
+    it("asks for no names yet", async () => {
         const { wrapper } = await mountVip();
         expect(wrapper.findAll("input[type=text], input[type=email], textarea")).toHaveLength(0);
-        expect(wrapper.text().toLowerCase()).not.toContain("names go on");
-        expect(wrapper.text().toLowerCase()).not.toContain("held for 30");
     });
 
     it("a tier switcher shows only when more than one VIP tier is on sale", async () => {
@@ -90,14 +143,6 @@ describe("VipTicketsPage Continue", () => {
         const route = router.currentRoute.value;
         expect(route.name).toBe("Checkout");
         expect(route.fullPath).toBe("/events/1/checkout?tier=vip&qty=2");
-    });
-
-    it("the bottom bar does the same", async () => {
-        const { wrapper, router, pinia } = await mountVip(undefined, { guard: true });
-        await useAuthStore(pinia).signIn({ email: mockUsers[0].email, password: MOCK_PASSWORD });
-        await wrapper.get(".bookbar button").trigger("click");
-        await flushPromises();
-        expect(router.currentRoute.value.name).toBe("Checkout");
     });
 
     it("a guest goes to Sign in with the checkout link to come back to", async () => {
@@ -130,6 +175,13 @@ describe("VipTicketsPage states", () => {
         const sold = await mountVip("/events/10/vip/tickets");
         expect(sold.wrapper.text()).toContain("Every VIP tier for this event is sold out.");
         expect(sold.wrapper.find("[data-test=vip-continue]").exists()).toBe(false);
+    });
+
+    it("does not promise a held spot when every VIP tier is sold out", async () => {
+        const sold = await mountVip("/events/10/vip/tickets");
+        expect(sold.wrapper.find(".vip-tickets-strip").exists()).toBe(true);
+        expect(sold.wrapper.find(".vip-tickets-held").exists()).toBe(false);
+        expect(sold.wrapper.text()).not.toContain("held for");
     });
 
     it("shows a retry after a network error", async () => {
