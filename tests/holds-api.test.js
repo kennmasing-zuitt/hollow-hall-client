@@ -38,7 +38,7 @@ describe("POST /holds", () => {
         expect(hold.tier.inclusions).toEqual(["Entry to the event", "E-ticket by email"]);
         expect(hold.purchaser).toEqual({
             name: "Kenneth Masing",
-            email: "kenneth.masing@example.com",
+            email: "kenneth@example.com",
             mobile: "+63 917 555 0142",
         });
         expect(hold).not.toHaveProperty("userId");
