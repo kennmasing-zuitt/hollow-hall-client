@@ -5,9 +5,9 @@
 </script>
 
 <template>
-    <div class="skeleton-grid row g-4" role="status" aria-live="polite">
+    <div class="skeleton-grid" role="status" aria-live="polite">
         <span class="visually-hidden">Searching…</span>
-        <div v-for="n in count" :key="n" class="col-12 col-md-6 col-lg-4" aria-hidden="true">
+        <div v-for="n in count" :key="n" aria-hidden="true">
             <div class="skeleton-card">
                 <div class="skeleton-block skeleton-photo"></div>
                 <div class="skeleton-body">
@@ -21,8 +21,21 @@
 </template>
 
 <style scoped>
-    .skeleton-card {
-        background: var(--ah-stage);
+    .skeleton-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 40px;
+    }
+    @media (min-width: 768px) {
+        .skeleton-grid {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 32px;
+        }
+    }
+    @media (min-width: 1104px) {
+        .skeleton-grid {
+            grid-template-columns: repeat(3, 1fr);
+        }
     }
     .skeleton-block {
         background: var(--ah-haze);
@@ -35,7 +48,7 @@
         display: flex;
         flex-direction: column;
         gap: 12px;
-        padding: 16px;
+        padding: 16px 0 0;
     }
     .skeleton-line {
         height: 16px;

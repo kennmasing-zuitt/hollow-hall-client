@@ -66,6 +66,12 @@
             now.value,
         );
     });
+
+    // Figma shows two Tonight cards and one row of three for This week; "See all" has the rest.
+    const TONIGHT_MAX = 2;
+    const WEEK_MAX = 3;
+    const tonightCards = computed(() => sections.value.tonight.slice(0, TONIGHT_MAX));
+    const weekCards = computed(() => sections.value.thisWeek.slice(0, WEEK_MAX));
 </script>
 
 <template>
@@ -116,10 +122,13 @@
                     <h2 id="h-tonight" class="label-lg">Tonight /</h2>
                     <RouterLink class="label home-all" to="/events">See all →</RouterLink>
                 </div>
-                <div class="row g-4">
-                    <div v-for="event in sections.tonight" :key="event.id" class="col-12 col-lg-6">
-                        <EventCard :event="event" horizontal />
-                    </div>
+                <div class="home-tonight">
+                    <EventCard
+                        v-for="event in tonightCards"
+                        :key="event.id"
+                        :event="event"
+                        horizontal
+                    />
                 </div>
             </section>
 
@@ -132,14 +141,8 @@
                     <h2 id="h-week" class="label-lg">This week /</h2>
                     <RouterLink class="label home-all" to="/events">See all →</RouterLink>
                 </div>
-                <div class="row g-4">
-                    <div
-                        v-for="event in sections.thisWeek"
-                        :key="event.id"
-                        class="col-12 col-md-6 col-lg-4"
-                    >
-                        <EventCard :event="event" />
-                    </div>
+                <div class="home-week">
+                    <EventCard v-for="event in weekCards" :key="event.id" :event="event" />
                 </div>
             </section>
 
@@ -220,6 +223,29 @@
     }
     .home-all:hover {
         color: var(--ah-signal);
+    }
+    .home-tonight,
+    .home-week {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 40px;
+    }
+    @media (min-width: 768px) {
+        .home-week {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 32px;
+        }
+    }
+    @media (min-width: 992px) {
+        .home-tonight {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 32px;
+        }
+    }
+    @media (min-width: 1104px) {
+        .home-week {
+            grid-template-columns: repeat(3, 1fr);
+        }
     }
     @media (max-width: 767.98px) {
         .home {

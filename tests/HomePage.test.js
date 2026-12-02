@@ -157,4 +157,30 @@ describe("HomePage", () => {
         expect(router.currentRoute.value.name).toBe("EventDetail");
         expect(router.currentRoute.value.params.id).toBe(id);
     });
+
+    it("shows at most 2 Tonight cards and 3 This week cards, in one grid each", async () => {
+        const { wrapper } = await mountHome();
+        const tonight = wrapper.findAll(".home-tonight .event-card");
+        const week = wrapper.findAll(".home-week .event-card");
+        expect(tonight.length).toBeGreaterThan(0);
+        expect(tonight.length).toBeLessThanOrEqual(2);
+        expect(week.length).toBeGreaterThan(0);
+        expect(week.length).toBeLessThanOrEqual(3);
+        for (const card of tonight) expect(card.classes()).toContain("event-card--horizontal");
+        for (const card of week) expect(card.classes()).not.toContain("event-card--horizontal");
+    });
+
+    it("shows a chip on each card image, with the date above the name", async () => {
+        const { wrapper } = await mountHome();
+        const cards = wrapper.findAll(".event-card");
+        for (const card of cards) {
+            expect(card.findAll(".photo .chip")).toHaveLength(1);
+            expect(card.find(".photo-credit").exists()).toBe(false);
+            const lines = [...card.get(".event-card-body").element.children];
+            expect(lines[0].tagName).toBe("TIME");
+            expect(lines[1].tagName).toBe("H3");
+        }
+        const first = wrapper.get(".home-tonight .event-card");
+        expect(first.get("time").text()).toMatch(/^TODAY · \d\d:\d\d PHT$/);
+    });
 });

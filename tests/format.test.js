@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatPrice, formatTime } from "../src/utils/format.js";
+import {
+    formatDate,
+    formatDateTime,
+    formatPrice,
+    formatRelativeDateTime,
+    formatTime,
+} from "../src/utils/format.js";
 
 describe("date and time (Asia/Manila)", () => {
     it("converts a UTC instant to Manila time with the PHT label", () => {
@@ -38,5 +44,39 @@ describe("formatPrice", () => {
 
     it("shows two decimals when there are centavos", () => {
         expect(formatPrice(1250.5)).toBe("₱1,250.50");
+    });
+});
+
+describe("formatRelativeDateTime", () => {
+    // Tue 2026-12-01 10:00 in Manila.
+    const now = new Date("2026-12-01T10:00:00+08:00");
+
+    it("says TODAY for the same Manila day", () => {
+        expect(formatRelativeDateTime("2026-12-01T21:00:00+08:00", now)).toBe("TODAY · 21:00 PHT");
+    });
+
+    it("says TOMORROW for the next Manila day", () => {
+        expect(formatRelativeDateTime("2026-12-02T20:00:00+08:00", now)).toBe(
+            "TOMORROW · 20:00 PHT",
+        );
+    });
+
+    it("uses the weekday and date after that", () => {
+        expect(formatRelativeDateTime("2026-12-03T20:00:00+08:00", now)).toBe(
+            "THU, DEC 3 · 20:00 PHT",
+        );
+    });
+
+    it("compares Manila days, not UTC days", () => {
+        // 17:00 UTC on Dec 1 is already 01:00 on Dec 2 in Manila.
+        const lateNow = new Date("2026-12-01T17:00:00Z");
+        expect(formatRelativeDateTime("2026-12-02T14:00:00Z", lateNow)).toBe("TODAY · 22:00 PHT");
+        expect(formatRelativeDateTime("2026-12-03T14:00:00Z", lateNow)).toBe(
+            "TOMORROW · 22:00 PHT",
+        );
+    });
+
+    it("is empty for an invalid date", () => {
+        expect(formatRelativeDateTime("nope", now)).toBe("");
     });
 });

@@ -1,10 +1,9 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { isCancelled, isSoldOut, lowestPrice } from "../../utils/events.js";
+    import { cardChip } from "../../utils/events.js";
     import DateTime from "../DateTime.vue";
     import EventPhoto from "../media/EventPhoto.vue";
-    import PriceText from "../Price.vue";
 
     const props = defineProps({
         event: { type: Object, required: true },
@@ -12,14 +11,18 @@
         horizontal: { type: Boolean, default: false },
     });
 
-    const price = computed(() => lowestPrice(props.event));
-    const cancelled = computed(() => isCancelled(props.event));
-    // A cancelled event is never also shown as sold out.
-    const soldOut = computed(() => !cancelled.value && isSoldOut(props.event));
+    const CHIP_CLASS = {
+        price: "chip chip-price",
+        fewLeft: "chip",
+        soldOut: "chip chip-sold-out",
+        cancelled: "chip chip-dim",
+    };
+
+    const chip = computed(() => cardChip(props.event));
+    const cancelled = computed(() => chip.value?.kind === "cancelled");
     const photo = computed(() => props.event.photo ?? null);
-    // The photo is decorative: the event name next to it says the same thing.
-    // TODO(EBS-4): small thumbs skip the photo credit; show it on the event page (EBS-5).
-    const credit = computed(() => (props.horizontal ? null : (photo.value?.credit ?? null)));
+    // Card images never show the photo credit (DESIGN.md "event-card"); it lives on the event page.
+    const ratio = computed(() => (props.horizontal ? "269 / 180" : "3 / 2"));
 </script>
 
 <template>
@@ -29,86 +32,84 @@
         :to="{ name: 'EventDetail', params: { id: event.id } }"
     >
         <div class="event-card-photo">
-            <EventPhoto place="card" :src="photo?.src ?? ''" alt="" :credit="credit" />
+            <EventPhoto place="card" :src="photo?.src ?? ''" alt="" :credit="null" :ratio="ratio">
+                <span v-if="chip" class="event-card-chip" :class="CHIP_CLASS[chip.kind]">
+                    {{ chip.label }}
+                </span>
+            </EventPhoto>
         </div>
         <div class="event-card-body">
-            <span v-if="cancelled" class="chip chip-sold-out">Cancelled</span>
-            <span v-else-if="soldOut" class="chip chip-sold-out">Sold out</span>
+            <DateTime class="event-meta" :value="event.startsAt" relative />
             <h3 class="event-card-name" :class="{ 'is-cancelled': cancelled }">
                 {{ event.title }}
             </h3>
-            <DateTime class="event-meta" :value="event.startsAt" />
-            <div class="event-meta">{{ event.venue }}</div>
-            <div v-if="price !== null" class="event-meta event-card-price">
-                <template v-if="price > 0">From <PriceText :amount="price" /></template>
-                <template v-else>Free</template>
-            </div>
+            <div class="event-card-venue">{{ event.venue }}</div>
         </div>
     </RouterLink>
 </template>
 
 <style scoped>
     .event-card {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        background: var(--ah-stage);
+        display: block;
         color: var(--ah-bone);
         text-decoration: none;
-        transition: background-color 0.3s ease-out;
     }
-    .event-card:hover {
-        background: var(--ah-haze);
+    .event-card:hover .event-card-name {
         color: var(--ah-white);
     }
-    .event-card-photo {
-        flex: none;
+    .event-card-chip {
+        position: absolute;
+        top: 12px;
+        left: 12px;
     }
     .event-card-body {
         display: flex;
         flex-direction: column;
         align-items: flex-start;
         gap: 4px;
-        padding: 16px;
+        padding: 16px 0 0;
+    }
+    .event-meta {
+        color: var(--ah-ash);
     }
     .event-card-name {
         margin: 0;
         font: 500 1.5rem/1.25 var(--ah-font-sans);
         color: inherit;
+        transition: color 0.3s ease-out;
     }
     .event-card-name.is-cancelled {
         text-decoration: line-through;
         color: var(--ah-ash);
     }
-    .event-meta {
+    .event-card-venue {
+        font: 400 0.875rem/1.4 var(--ah-font-sans);
         color: var(--ah-ash);
     }
-    .event-card-price {
-        margin-top: 4px;
-    }
-    .event-card-body .chip {
-        margin-bottom: 8px;
-    }
     .event-card--horizontal {
-        flex-direction: row;
+        display: flex;
+        align-items: center;
+        gap: 24px;
     }
     .event-card--horizontal .event-card-photo {
-        width: 40%;
+        position: relative;
+        flex: none;
+        width: 269px;
     }
     .event-card--horizontal .event-card-body {
         flex: 1;
         min-width: 0;
-        justify-content: center;
-    }
-    .event-card--horizontal .event-card-name {
-        font-size: 1.25rem;
+        padding: 0;
     }
     @media (max-width: 575.98px) {
         .event-card--horizontal {
-            flex-direction: column;
+            display: block;
         }
         .event-card--horizontal .event-card-photo {
             width: auto;
+        }
+        .event-card--horizontal .event-card-body {
+            padding-top: 16px;
         }
     }
 </style>
