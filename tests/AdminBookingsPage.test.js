@@ -77,7 +77,7 @@ describe("Admin bookings list", () => {
         expect(row.find("[data-test=row-email]").text()).toBe("andrea.s@example.com");
         expect(row.find("[data-test=row-event]").text()).toBe("WAKAS AT SIMULA");
         expect(row.find("[data-test=row-tickets]").text()).toBe("2 × VIP");
-        expect(row.find("[data-test=row-total]").text()).toBe("₱13,000");
+        expect(row.find("[data-test=row-total]").text()).toBe("₱25,000");
         expect(row.find("[data-test=row-booked]").text()).toMatch(
             /^[A-Z]{3}, [A-Z]{3} \d{1,2} · \d{2}:\d{2} PHT$/,
         );
@@ -212,7 +212,7 @@ describe("Admin booking details on a wide screen", () => {
         expect(dialog.find("[data-test=details-event]").text()).toBe("WAKAS AT SIMULA");
         expect(dialog.find("[data-test=details-tickets]").text()).toBe("2 × VIP standing");
         expect(dialog.find("[data-test=details-paid]").text()).toBe(
-            "₱13,000 · GCash · ref 1204 1202",
+            "₱25,000 · GCash · ref 1204 1202",
         );
         expect(dialog.text()).toContain("History");
         expect(dialog.text()).toContain("Confirmed");

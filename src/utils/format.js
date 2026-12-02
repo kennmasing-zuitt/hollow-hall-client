@@ -23,6 +23,7 @@ function getParts(value) {
     return {
         date: `${parts.weekday}, ${parts.month} ${parts.day}`.toUpperCase(),
         short: `${parts.month} ${parts.day}`.toUpperCase(),
+        monthDay: `${parts.month} ${parts.day.padStart(2, "0")}`.toUpperCase(),
         dotted: `${parts.weekday}. ${parts.month}. ${parts.day}`.toUpperCase(),
         time: `${parts.hour}:${parts.minute}`,
     };
@@ -47,6 +48,11 @@ export function formatTime(value) {
 // "APR 18" (no weekday)
 export function formatShortDate(value) {
     return getParts(value)?.short ?? "";
+}
+
+// "APR 17", "MAR 02" (no weekday, two-digit day)
+export function formatMonthDay(value) {
+    return getParts(value)?.monthDay ?? "";
 }
 
 // "15:00" (no zone)

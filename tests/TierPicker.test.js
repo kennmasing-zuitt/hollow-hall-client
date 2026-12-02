@@ -1,45 +1,48 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import TierPicker from "../src/components/event/TierPicker.vue";
 import { mockEvents } from "../src/mocks/events.js";
-import { formatPrice } from "../src/utils/format.js";
+import { formatMonthDay, formatPrice } from "../src/utils/format.js";
 import { mountAt, resetEnvironment } from "./helpers.js";
 
 beforeEach(resetEnvironment);
 
 const tiers = mockEvents.find((e) => e.id === "1").tiers;
+const source = (file) => readFileSync(join(import.meta.dirname, "../src", file), "utf8");
 
-// The picker inside a small parent that holds the chosen tier, like the page does.
-async function mountPicker(id = "ga", list = tiers) {
+// The picker inside a small parent that holds the quantities, like the panel does.
+async function mountPicker(quantities = { vip: 0, ga: 1 }, list = tiers) {
     const Host = {
         components: { TierPicker },
-        data: () => ({ tiers: list, id }),
-        template: "<TierPicker :tiers='tiers' event-id='1' v-model='id' />",
+        data: () => ({ tiers: list, quantities }),
+        template: "<TierPicker :tiers='tiers' event-id='1' v-model='quantities' />",
     };
     return (await mountAt(Host, "/events/1")).wrapper;
 }
 
+const plusOf = (row) => row.get("[aria-label^='More']");
+const minusOf = (row) => row.get("[aria-label^='Fewer']");
+
 describe("TierPicker", () => {
-    it("shows tiers in the administrator's order with type, price and availability", async () => {
+    it("shows the four tiers in the administrator's order with price and meta line", async () => {
         const wrapper = await mountPicker();
         const rows = wrapper.findAll(".tier");
-        expect(rows).toHaveLength(tiers.length);
         expect(rows.map((r) => r.get(".tier-name").text())).toEqual([
             "VIP standing",
             "General admission",
             "Gold",
-            "VIP lounge",
             "Skybox",
         ]);
-        const vip = rows[0].text();
-        expect(vip).toContain("Tier 1");
-        expect(vip).toContain("VIP");
-        expect(vip).toContain(formatPrice(6500));
-        expect(vip).toContain("12 left");
-        const ga = rows[1].text();
-        expect(ga).toContain("Tier 2");
-        expect(ga).toContain("General admission");
-        expect(ga).toContain(formatPrice(2500));
-        expect(ga).toContain("240 left");
+        expect(rows.map((r) => r.get(".tier-meta").text())).toEqual([
+            "TIER 1 · 38 LEFT",
+            `TIER 2 · SALES END ${formatMonthDay(tiers.find((t) => t.id === "ga").salesEndAt)}`,
+            "ENDED MAR 02",
+            "TOP TIER · LIMITED",
+        ]);
+        expect(rows[0].text()).toContain(formatPrice(12500));
+        expect(rows[1].text()).toContain(formatPrice(2500));
+        expect(wrapper.text().toLowerCase()).not.toContain("lounge");
     });
 
     it("does not change the list it is given", async () => {
@@ -48,70 +51,112 @@ describe("TierPicker", () => {
         expect(tiers.map((t) => t.id)).toEqual(before);
     });
 
-    it("marks the VIP word brass and the general admission word not", async () => {
+    it("gives each open tier its own stepper and no shared Quantity label", async () => {
         const wrapper = await mountPicker();
         const rows = wrapper.findAll(".tier");
-        expect(rows[0].find(".tier-note .vip-label").text()).toBe("VIP");
-        expect(rows[1].find(".vip-label").exists()).toBe(false);
+        expect(wrapper.findAll(".stepper")).toHaveLength(2);
+        expect(rows[0].find(".stepper").exists()).toBe(true);
+        expect(rows[1].find(".stepper").exists()).toBe(true);
+        expect(wrapper.text()).not.toContain("Quantity");
+        expect(rows[0].get("output").text()).toBe("0");
+        expect(rows[1].get("output").text()).toBe("1");
     });
 
-    it("keeps a sold-out tier visible with the chip, its price and a disabled input", async () => {
+    it("steppers set their own tier and the tiers combine", async () => {
+        const wrapper = await mountPicker();
+        const rows = () => wrapper.findAll(".tier");
+        await plusOf(rows()[0]).trigger("click");
+        await plusOf(rows()[1]).trigger("click");
+        expect(wrapper.vm.quantities).toEqual({ vip: 1, ga: 2 });
+        await minusOf(rows()[0]).trigger("click");
+        expect(wrapper.vm.quantities).toEqual({ vip: 0, ga: 2 });
+        // A tier can go back to 0.
+        expect(minusOf(rows()[0]).attributes("disabled")).toBeDefined();
+    });
+
+    it("stops at 6 tickets across all tiers", async () => {
+        const wrapper = await mountPicker({ vip: 4, ga: 2 });
+        const rows = wrapper.findAll(".tier");
+        expect(plusOf(rows[0]).attributes("disabled")).toBeDefined();
+        expect(plusOf(rows[1]).attributes("disabled")).toBeDefined();
+        expect(minusOf(rows[1]).attributes("disabled")).toBeUndefined();
+    });
+
+    it("has no radio inputs and no selected highlight", async () => {
+        const wrapper = await mountPicker();
+        expect(wrapper.find("input[type=radio]").exists()).toBe(false);
+        expect(wrapper.find("[role=radiogroup]").exists()).toBe(false);
+        expect(wrapper.find(".is-selected").exists()).toBe(false);
+        const css = source("components/event/TierPicker.vue");
+        expect(css).not.toMatch(/is-selected/);
+        expect(css).not.toMatch(/--ah-haze/);
+        expect(css).not.toMatch(/inset \d/);
+    });
+
+    it("keeps a sold-out tier visible: dim, price, chip and no stepper", async () => {
         const wrapper = await mountPicker();
         const gold = wrapper.findAll(".tier")[2];
         expect(gold.find(".chip-sold-out").text()).toBe("Sold out");
-        expect(gold.text()).toContain(formatPrice(4200));
-        expect(gold.get("input").attributes("disabled")).toBeDefined();
-        expect(gold.attributes("aria-disabled")).toBe("true");
-        await gold.get("input").trigger("change");
-        expect(wrapper.vm.id).toBe("ga");
+        expect(gold.text()).toContain("ENDED MAR 02");
+        expect(gold.text()).toContain(formatPrice(7800));
+        expect(gold.classes()).toContain("is-disabled");
+        expect(gold.find(".stepper").exists()).toBe(false);
+        expect(gold.find("button").exists()).toBe(false);
     });
 
-    it("shows an on-request tier as a text link, not a button or radio", async () => {
+    it("shows an on-request tier as white mono text with a signal Enquire link", async () => {
         const wrapper = await mountPicker();
         const sky = wrapper.get(".tier--request");
-        expect(sky.text()).toContain("On request");
-        expect(sky.find("input").exists()).toBe(false);
+        expect(sky.get(".tier-price").text()).toBe("On request");
+        expect(sky.get(".tier-price").classes()).toContain("mono");
+        expect(sky.find(".stepper").exists()).toBe(false);
         expect(sky.find("button").exists()).toBe(false);
-        expect(sky.get("a").text()).toBe("Enquire");
-        expect(sky.get("a").attributes("href")).toBe("/events/1/enquire/skybox");
+        const link = sky.get("a");
+        expect(link.text()).toBe("Enquire →");
+        expect(link.attributes("href")).toBe("/events/1/enquire/skybox");
         expect(sky.text()).not.toMatch(/₱/);
     });
 
-    it("disables a tier before its sales start and shows the date", async () => {
-        const bini = mockEvents.find((e) => e.id === "2").tiers;
-        const wrapper = await mountPicker("ga", bini);
-        const vip = wrapper.findAll(".tier").find((r) => r.text().includes("VIP"));
-        expect(vip.text()).toContain("Sales open");
-        expect(vip.get("input").attributes("disabled")).toBeDefined();
-        expect(vip.attributes("aria-disabled")).toBe("true");
-        await vip.get("input").trigger("change");
-        expect(wrapper.vm.id).toBe("ga");
-    });
-
-    it("disables a tier after its sales end and shows the end date", async () => {
-        const ben = mockEvents.find((e) => e.id === "3").tiers;
-        const wrapper = await mountPicker("ga", ben);
-        const early = wrapper.findAll(".tier").find((r) => r.text().includes("Early bird"));
-        expect(early.text()).toContain("Sales ended");
-        expect(early.get("input").attributes("disabled")).toBeDefined();
-    });
-
-    it("is a radio group: picking a second tier replaces the first", async () => {
+    it("VIP meta is plain ash: no brass label, no red low-stock text", async () => {
         const wrapper = await mountPicker();
-        const radios = wrapper.findAll("input[type=radio]");
-        expect(wrapper.find("[role=radiogroup]").exists()).toBe(true);
-        expect(radios[1].element.checked).toBe(true); // "ga" is second in the admin order
-        await radios[0].setValue(true);
-        expect(wrapper.vm.id).toBe("vip");
-        expect(wrapper.findAll("input[type=radio]").filter((r) => r.element.checked)).toHaveLength(
-            1,
-        );
-        expect(wrapper.findAll(".tier")[0].classes()).toContain("is-selected");
-        expect(wrapper.findAll(".tier")[1].classes()).not.toContain("is-selected");
+        const vip = wrapper.findAll(".tier")[0];
+        expect(wrapper.find(".vip-label").exists()).toBe(false);
+        expect(vip.get(".tier-meta").classes()).toEqual(["tier-meta", "mono"]);
+        expect(vip.find(".tier-note--low").exists()).toBe(false);
+        const css = source("components/event/TierPicker.vue");
+        const meta = css.match(/\.tier-meta \{[^}]*\}/)[0];
+        expect(meta).toContain("var(--ah-ash)");
+        expect(meta).not.toMatch(/brass|signal/);
+    });
+
+    it("disables the stepper of a tier before its sales start and shows the date", async () => {
+        const bini = mockEvents.find((e) => e.id === "2").tiers;
+        const wrapper = await mountPicker({ ga: 1, vip: 0 }, bini);
+        const vip = wrapper.findAll(".tier").find((r) => r.text().includes("VIP"));
+        expect(vip.text()).toContain("SALES OPEN");
+        expect(vip.classes()).toContain("is-disabled");
+        expect(vip.get("[aria-label^='More']").attributes("disabled")).toBeDefined();
+    });
+
+    it("disables the stepper of a tier after its sales end and shows the end date", async () => {
+        const ben = mockEvents.find((e) => e.id === "3").tiers;
+        const wrapper = await mountPicker({}, ben);
+        const early = wrapper.findAll(".tier").find((r) => r.text().includes("Early bird"));
+        expect(early.text()).toContain("ENDED");
+        expect(early.get("[aria-label^='More']").attributes("disabled")).toBeDefined();
+    });
+
+    it("lays rows out on a grid with words that never break mid-word", () => {
+        const css = source("components/event/TierPicker.vue");
+        expect(css).toMatch(/overflow-wrap: normal/);
+        expect(css).not.toMatch(/overflow-wrap: anywhere/);
+        expect(css).toMatch(/min-width: 0/);
+        expect(css).toMatch(/grid-template-columns: minmax\(0, 1fr\) auto 118px/);
+        expect(css).toMatch(/"price action"/);
     });
 
     it("shows a message when the event has no tiers", async () => {
-        const wrapper = await mountPicker("", []);
+        const wrapper = await mountPicker({}, []);
         expect(wrapper.text()).toContain("No tickets on sale yet.");
         expect(wrapper.find(".tier").exists()).toBe(false);
     });

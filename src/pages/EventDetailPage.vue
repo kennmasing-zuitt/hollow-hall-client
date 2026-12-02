@@ -1,5 +1,5 @@
 <script setup>
-    import { computed, onBeforeUnmount, ref, watch } from "vue";
+    import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
     import BookingPanel from "../components/event/BookingPanel.vue";
     import EventFacts from "../components/event/EventFacts.vue";
@@ -11,11 +11,10 @@
     import LoadingState from "../components/state/LoadingState.vue";
     import { fetchEvent } from "../services/events.js";
     import {
-        clampQty,
-        defaultTierId,
-        maxQtyFor,
+        chosenLines,
+        defaultQuantities,
         selectableTiers,
-        totalFor,
+        ticketCount,
     } from "../utils/booking.js";
     import { isCancelled, lowestPrice } from "../utils/events.js";
     import { hasVip } from "../utils/vip.js";
@@ -28,9 +27,8 @@
     const notFound = ref(false);
     const event = ref(null);
 
-    // The ticket choice: one tier and one quantity.
-    const tierId = ref("");
-    const qty = ref(1);
+    // The ticket choice: a quantity per tier, `{ tierId: n }`.
+    const quantities = ref({});
 
     // Only the latest request may change the page.
     let requestId = 0;
@@ -45,8 +43,7 @@
             const data = await fetchEvent(String(route.params.id));
             if (!alive || id !== requestId) return;
             event.value = data;
-            tierId.value = defaultTierId(data);
-            qty.value = 1;
+            quantities.value = defaultQuantities(data);
             status.value = "ready";
         } catch (error) {
             if (!alive || id !== requestId) return;
@@ -68,32 +65,61 @@
     });
 
     const cancelled = computed(() => Boolean(event.value) && isCancelled(event.value));
-    const tier = computed(() => event.value?.tiers?.find((t) => t.id === tierId.value) ?? null);
     const soldOut = computed(
         () =>
             Boolean(event.value) &&
             (Boolean(event.value.soldOut) || selectableTiers(event.value).length === 0),
     );
-    const canBook = computed(() => !cancelled.value && !soldOut.value && Boolean(tier.value));
-
-    // A tier with few tickets left may hold the quantity down.
-    watch(tierId, () => {
-        qty.value = clampQty(qty.value, maxQtyFor(tier.value));
-    });
-
-    const total = computed(() => totalFor(tier.value, qty.value));
-    const barLabel = computed(() => (tier.value ? "Total" : "From"));
-    const barAmount = computed(() =>
-        tier.value ? total.value : (lowestPrice(event.value ?? {}) ?? 0),
+    const canBook = computed(
+        () => !cancelled.value && !soldOut.value && ticketCount(quantities.value) > 0,
     );
+    const barAmount = computed(() => lowestPrice(event.value ?? {}) ?? 0);
+
+    // The pinned phone bar shows while the panel's own Book button is out of view, so only one
+    // red button is in view at a time. Without IntersectionObserver the bar always shows.
+    const panel = ref(null);
+    const barVisible = ref(true);
+    let observer = null;
+    function stopWatching() {
+        observer?.disconnect();
+        observer = null;
+    }
+    watch(
+        () => panel.value?.bookButton ?? null,
+        async (button) => {
+            stopWatching();
+            if (!button || typeof IntersectionObserver === "undefined") {
+                barVisible.value = true;
+                return;
+            }
+            await nextTick();
+            // The bar is about 80px high: a button hidden under it counts as out of view.
+            observer = new IntersectionObserver(
+                (entries) => {
+                    barVisible.value = !entries.at(-1).isIntersecting;
+                },
+                { rootMargin: "0px 0px -80px 0px" },
+            );
+            observer.observe(button);
+        },
+        { flush: "post" },
+    );
+    onBeforeUnmount(stopWatching);
 
     // Book goes to checkout; the sign-in guard sends guests to Sign in first.
+    // TODO(EBS-39): Checkout step 01 reads several lines. Until then it reads `tier` and `qty`
+    // (the first chosen tier) and ignores `lines`.
     function book() {
         if (!canBook.value) return;
+        const lines = chosenLines(event.value, quantities.value);
         router.push({
             name: "Checkout",
             params: { id: event.value.id },
-            query: { tier: tierId.value, qty: String(qty.value) },
+            query: {
+                tier: lines[0].tier.id,
+                qty: String(lines[0].qty),
+                lines: lines.map((line) => `${line.tier.id}:${line.qty}`).join(","),
+            },
         });
     }
 
@@ -153,8 +179,8 @@
                         </EmptyState>
                         <BookingPanel
                             v-else
-                            v-model:tier-id="tierId"
-                            v-model:qty="qty"
+                            ref="panel"
+                            v-model:quantities="quantities"
                             :event="event"
                             :sold-out="soldOut"
                             @book="book"
@@ -205,8 +231,9 @@
 
             <MobileBookBar
                 v-if="!cancelled"
-                :label="barLabel"
+                label="From"
                 :amount="barAmount"
+                :visible="barVisible"
                 :disabled="!canBook"
                 :button-text="soldOut ? 'Sold out' : 'Book tickets'"
                 @book="book"

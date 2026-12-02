@@ -1,21 +1,16 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import {
-        isSelectable,
-        orderedTiers,
-        tierAvailability,
-        tierType,
-        tierTypeLabel,
-    } from "../../utils/booking.js";
+    import { isSelectable, lineMax, orderedTiers, tierMeta } from "../../utils/booking.js";
     import PriceText from "../Price.vue";
+    import QtyStepper from "./QtyStepper.vue";
 
-    // Pick one ticket tier. v-model is the tier id.
-    // Sold-out tiers are disabled. "On request" tiers (skybox) link to the enquiry form instead.
+    // The ticket rows: every tier has its own stepper, and tiers can be mixed.
+    // v-model is an object of quantities, `{ tierId: n }`.
+    // Sold-out tiers show a chip. "On request" tiers (skybox) link to the enquiry form instead.
     const props = defineProps({
         tiers: { type: Array, required: true },
-        modelValue: { type: String, default: "" },
-        groupId: { type: String, default: "tiers" },
+        modelValue: { type: Object, default: () => ({}) },
         // Where the Enquire link of an "on request" tier goes.
         eventId: { type: String, default: "" },
     });
@@ -26,168 +21,150 @@
     const isSoldOut = (tier) =>
         Boolean(tier.soldOut) || (Number.isFinite(tier.remaining) && tier.remaining <= 0);
 
-    const LOW_STOCK = 20;
-    const isLow = (tier) => Number.isFinite(tier.remaining) && tier.remaining <= LOW_STOCK;
-    const pick = (tier) => {
-        if (isSelectable(tier)) emit("update:modelValue", tier.id);
-    };
+    const qtyOf = (tier) => Number(props.modelValue?.[tier.id]) || 0;
+    const setQty = (tier, value) =>
+        emit("update:modelValue", { ...props.modelValue, [tier.id]: value });
 </script>
 
 <template>
     <p v-if="!sorted.length" class="mono tiers-empty">No tickets on sale yet.</p>
-    <div v-else class="tiers" role="radiogroup" aria-label="Ticket type">
-        <template v-for="(tier, index) in sorted" :key="tier.id">
-            <div v-if="tier.onRequest" class="tier tier--request">
-                <div class="tier-main">
-                    <span class="tier-name">{{ tier.name }}</span>
-                    <span class="tier-note mono">
-                        Tier {{ index + 1 }} · {{ tierTypeLabel(tier) }} ·
-                        {{ tierAvailability(tier) }}
-                    </span>
-                </div>
+    <ul v-else class="tiers" aria-label="Ticket type">
+        <li
+            v-for="(tier, index) in sorted"
+            :key="tier.id"
+            class="tier"
+            :class="{
+                'tier--request': tier.onRequest,
+                'is-disabled': !tier.onRequest && !isSelectable(tier),
+            }"
+        >
+            <span class="tier-main">
+                <span class="tier-name">{{ tier.name }}</span>
+                <span class="tier-meta mono">{{ tierMeta(tier, index) }}</span>
+            </span>
+
+            <template v-if="tier.onRequest">
+                <span class="tier-price tier-price--request mono">On request</span>
                 <RouterLink
-                    class="tier-enquire label"
+                    class="tier-action tier-enquire label"
                     :to="{ name: 'Enquire', params: { id: eventId, tierId: tier.id } }"
                 >
-                    Enquire
+                    Enquire →
                 </RouterLink>
-            </div>
-            <label
-                v-else
-                class="tier"
-                :class="{
-                    'is-selected': modelValue === tier.id,
-                    'is-disabled': !isSelectable(tier),
-                }"
-                :aria-disabled="!isSelectable(tier) ? 'true' : undefined"
-            >
-                <input
-                    class="tier-input"
-                    type="radio"
-                    :name="groupId"
-                    :value="tier.id"
-                    :checked="modelValue === tier.id"
-                    :disabled="!isSelectable(tier)"
-                    @change="pick(tier)"
+            </template>
+            <template v-else>
+                <span v-if="tier.price === 0" class="tier-price mono">Free</span>
+                <PriceText
+                    v-else-if="Number.isFinite(tier.price)"
+                    class="tier-price"
+                    :amount="tier.price"
                 />
-                <span class="tier-main">
-                    <span class="tier-name">{{ tier.name }}</span>
-                    <span class="tier-note mono" :class="{ 'tier-note--low': isLow(tier) }">
-                        Tier {{ index + 1 }} ·
-                        <span :class="{ 'vip-label': tierType(tier) === 'vip' }">{{
-                            tierTypeLabel(tier)
-                        }}</span>
-                        · {{ tierAvailability(tier) }}
-                    </span>
-                </span>
-                <span class="tier-side">
-                    <template v-if="isSoldOut(tier)">
-                        <span v-if="Number.isFinite(tier.price)" class="tier-price is-muted">
-                            <PriceText :amount="tier.price" />
-                        </span>
-                        <span class="chip chip-sold-out">Sold out</span>
-                    </template>
-                    <span v-else-if="tier.price === 0" class="tier-price mono">Free</span>
-                    <PriceText v-else class="tier-price" :amount="tier.price" />
-                </span>
-            </label>
-        </template>
-    </div>
+                <span v-else class="tier-price"></span>
+                <span v-if="isSoldOut(tier)" class="tier-action chip chip-sold-out">Sold out</span>
+                <QtyStepper
+                    v-else
+                    class="tier-action tier-stepper"
+                    size="sm"
+                    :min="0"
+                    :max="lineMax(tier, modelValue)"
+                    :label="`${tier.name} quantity`"
+                    :noun="`${tier.name} tickets`"
+                    :disabled="!isSelectable(tier)"
+                    :model-value="qtyOf(tier)"
+                    @update:model-value="setQty(tier, $event)"
+                />
+            </template>
+        </li>
+    </ul>
 </template>
 
 <style scoped>
     .tiers {
         display: flex;
         flex-direction: column;
+        margin: 0;
+        padding: 0;
+        list-style: none;
     }
+    /* Figma 39-644: rows about 86px tall, name and meta left, price, then the stepper. */
     .tier {
-        position: relative;
-        display: flex;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto 118px;
+        grid-template-areas: "main price action";
         align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 14px 12px 14px 16px;
+        column-gap: 16px;
+        min-height: 86px;
+        padding: 16px 0;
         border-bottom: 1px solid var(--ah-rule);
-        cursor: pointer;
     }
     .tier:first-child {
         border-top: 1px solid var(--ah-rule);
     }
-    /* The selected row gets a thin red line on its left edge. */
-    .tier.is-selected {
-        background: var(--ah-haze);
-        box-shadow: inset 2px 0 0 var(--ah-primary);
-    }
-    .tier.is-disabled {
-        cursor: default;
-    }
-    .tier-input {
-        position: absolute;
-        inset: 0;
-        margin: 0;
-        opacity: 0;
-        pointer-events: none;
-    }
-    .tier:has(.tier-input:focus-visible) {
-        outline: 2px solid var(--ah-signal);
-        outline-offset: 3px;
-    }
     .tier-main {
+        grid-area: main;
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 6px;
         min-width: 0;
+        overflow-wrap: normal;
     }
     .tier-name {
         color: var(--ah-bone);
+        font-size: 1rem;
     }
     .is-disabled .tier-name {
         color: var(--ah-ash);
     }
-    .tier-note {
+    .tier-meta {
         color: var(--ah-ash);
+        font-size: 0.6875rem;
+        letter-spacing: 0.1em;
         text-transform: uppercase;
-        overflow-wrap: anywhere;
-    }
-    .tier-note--low {
-        color: var(--ah-signal);
+        overflow-wrap: normal;
     }
     .tier-price {
+        grid-area: price;
+        justify-self: end;
         color: var(--ah-white);
     }
-    .tier-price.is-muted {
+    .is-disabled .tier-price {
         color: var(--ah-ash);
     }
-    .tier-side {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        flex: none;
-    }
-    .tiers-empty {
-        margin: 0;
-        padding: 14px 16px;
-        color: var(--ah-ash);
-        border-top: 1px solid var(--ah-rule);
-        border-bottom: 1px solid var(--ah-rule);
+    .tier-action {
+        grid-area: action;
+        justify-self: end;
     }
     .tier--request {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 14px 12px 14px 16px;
-        border-bottom: 1px solid var(--ah-rule);
-    }
-    .tier--request:first-child {
-        border-top: 1px solid var(--ah-rule);
+        grid-template-columns: minmax(0, 1fr) auto auto;
     }
     .tier-enquire {
-        flex: none;
         color: var(--ah-signal);
         text-decoration: none;
+        white-space: nowrap;
     }
     .tier-enquire:hover {
         color: var(--ah-bone);
+    }
+    .tiers-empty {
+        margin: 0;
+        padding: 14px 0;
+        color: var(--ah-ash);
+        border-top: 1px solid var(--ah-rule);
+        border-bottom: 1px solid var(--ah-rule);
+    }
+    /* Phone: name and meta on top, then the price left and the stepper right on one line. */
+    @media (max-width: 767.98px) {
+        .tier,
+        .tier--request {
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-areas:
+                "main main"
+                "price action";
+            row-gap: 12px;
+            min-height: 0;
+        }
+        .tier-price {
+            justify-self: start;
+        }
     }
 </style>

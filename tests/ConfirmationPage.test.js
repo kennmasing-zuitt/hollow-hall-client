@@ -85,7 +85,7 @@ describe("ConfirmationPage: confirmed booking", () => {
             expect(block.text()).toContain(item);
         }
         expect(wrapper.text()).toContain("2 × VIP standing");
-        expect(wrapper.text()).toContain("₱13,000 paid by GCash");
+        expect(wrapper.text()).toContain("₱25,000 paid by GCash");
     });
 
     it("has no VIP block for general admission", async () => {

@@ -1,16 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
     clampQty,
+    defaultQuantities,
     defaultTierId,
     isSelectable,
+    lineMax,
     maxQtyFor,
     orderedTiers,
     salesWindow,
     selectableTiers,
     tierAvailability,
+    tierMeta,
     tierType,
     tierTypeLabel,
+    ticketCount,
     totalFor,
+    totalForQuantities,
 } from "../src/utils/booking.js";
 
 const now = new Date("2026-12-01T00:00:00+08:00");
@@ -172,5 +177,86 @@ describe("sales window", () => {
         expect(tierAvailability(tier, new Date("2026-12-10T10:00:00+08:00"))).toBe(
             "38 left · Sales end SUN, DEC 20",
         );
+    });
+});
+
+describe("clampQty with a minimum", () => {
+    it("lets a stepper go down to 0", () => {
+        expect(clampQty(-1, 6, 0)).toBe(0);
+        expect(clampQty(0, 6, 0)).toBe(0);
+        expect(clampQty(3, 6, 0)).toBe(3);
+        expect(clampQty(9, 6, 0)).toBe(6);
+        expect(clampQty("abc", 6, 0)).toBe(0);
+        expect(clampQty(1, 0, 0)).toBe(0);
+    });
+});
+
+describe("quantities per tier", () => {
+    const ev = {
+        tiers: [
+            { id: "vip", price: 12500, remaining: 38, sortOrder: 1 },
+            { id: "ga", price: 2500, sortOrder: 2 },
+            { id: "gold", price: 7800, soldOut: true, sortOrder: 3 },
+            { id: "sky", price: null, onRequest: true, sortOrder: 4 },
+        ],
+    };
+
+    it("starts the cheapest tier on sale at 1 and every other tier at 0", () => {
+        expect(defaultQuantities(ev, now)).toEqual({ vip: 0, ga: 1, gold: 0, sky: 0 });
+        expect(defaultQuantities({ tiers: [{ id: "x", price: 1, soldOut: true }] }, now)).toEqual({
+            x: 0,
+        });
+        expect(defaultQuantities({}, now)).toEqual({});
+    });
+
+    it("counts tickets and sums the price across tiers", () => {
+        const q = { vip: 1, ga: 2, gold: 0, sky: 0 };
+        expect(ticketCount(q)).toBe(3);
+        expect(totalForQuantities(ev, q)).toBe(12500 + 5000);
+        expect(totalForQuantities(ev, { vip: 0, ga: 0 })).toBe(0);
+        expect(ticketCount(undefined)).toBe(0);
+    });
+
+    it("caps a line at the tickets left and at 6 across all tiers", () => {
+        expect(lineMax(ev.tiers[0], { vip: 0, ga: 1 })).toBe(5);
+        expect(lineMax(ev.tiers[1], { vip: 4, ga: 1 })).toBe(2);
+        expect(lineMax(ev.tiers[1], { vip: 6, ga: 0 })).toBe(0);
+        expect(lineMax({ id: "few", remaining: 2 }, {})).toBe(2);
+        expect(lineMax({ id: "none", remaining: 0 }, {})).toBe(0);
+    });
+});
+
+describe("tierMeta", () => {
+    const at = new Date("2026-12-01T00:00:00+08:00");
+
+    it("shows the tier number and what is left", () => {
+        expect(tierMeta({ id: "v", price: 1, remaining: 38 }, 0, at)).toBe("TIER 1 · 38 LEFT");
+    });
+
+    it("shows when sales end, with a two-digit day", () => {
+        expect(
+            tierMeta({ id: "g", price: 1, salesEndAt: "2026-04-07T23:59:00+08:00" }, 1, at),
+        ).toBe("ENDED APR 07");
+        expect(
+            tierMeta({ id: "g", price: 1, salesEndAt: "2026-12-17T23:59:00+08:00" }, 1, at),
+        ).toBe("TIER 2 · SALES END DEC 17");
+    });
+
+    it("says ENDED for a tier whose sales are over, even when sold out", () => {
+        const gold = { id: "gold", soldOut: true, salesEndAt: "2026-03-02T23:59:00+08:00" };
+        expect(tierMeta(gold, 2, at)).toBe("ENDED MAR 02");
+    });
+
+    it("says TOP TIER · LIMITED for an on-request tier", () => {
+        expect(tierMeta({ id: "s", onRequest: true, price: null }, 3, at)).toBe(
+            "TOP TIER · LIMITED",
+        );
+    });
+
+    it("says when sales open, and SOLD OUT for a sold-out tier still in its window", () => {
+        expect(tierMeta({ id: "b", salesStartAt: "2026-12-05T10:00:00+08:00" }, 1, at)).toBe(
+            "TIER 2 · SALES OPEN DEC 05",
+        );
+        expect(tierMeta({ id: "x", soldOut: true }, 0, at)).toBe("TIER 1 · SOLD OUT");
     });
 });

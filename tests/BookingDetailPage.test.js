@@ -127,7 +127,7 @@ describe("BookingDetailPage: VIP booking", () => {
             expect(block.text()).toContain(item);
         }
         expect(wrapper.text()).toContain("2 × VIP standing");
-        expect(wrapper.text()).toContain("₱13,000");
+        expect(wrapper.text()).toContain("₱25,000");
         expect(qr(wrapper).exists()).toBe(true);
     });
 

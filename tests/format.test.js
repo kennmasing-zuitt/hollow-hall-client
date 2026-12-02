@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     formatDate,
     formatDateTime,
+    formatMonthDay,
     formatPrice,
     formatRelativeDateTime,
     formatTime,
@@ -78,5 +79,15 @@ describe("formatRelativeDateTime", () => {
 
     it("is empty for an invalid date", () => {
         expect(formatRelativeDateTime("nope", now)).toBe("");
+    });
+});
+
+describe("formatMonthDay", () => {
+    it("is the short month and a two-digit day in Manila time", () => {
+        expect(formatMonthDay("2026-04-17T12:00:00+08:00")).toBe("APR 17");
+        expect(formatMonthDay("2026-03-02T23:59:00+08:00")).toBe("MAR 02");
+        // 20:30 UTC on Apr 17 is already Apr 18 in Manila.
+        expect(formatMonthDay("2026-04-17T20:30:00Z")).toBe("APR 18");
+        expect(formatMonthDay("nope")).toBe("");
     });
 });
