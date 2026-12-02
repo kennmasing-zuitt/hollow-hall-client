@@ -36,8 +36,15 @@
                     </ul>
                 </div>
                 <div class="vip-compare-side">
-                    <!-- TODO(EBS-17): the Skybox enquiry belongs to EBS-17; no working link here. -->
-                    <span v-if="row.kind === 'request'" class="mono">On request</span>
+                    <template v-if="row.kind === 'request'">
+                        <span class="mono">On request</span>
+                        <RouterLink
+                            class="ghost"
+                            :to="{ name: 'Enquire', params: { id: event.id, tierId: row.id } }"
+                        >
+                            Enquire
+                        </RouterLink>
+                    </template>
                     <template v-else>
                         <span v-if="row.price === 0" class="mono vip-compare-price">Free</span>
                         <PriceText

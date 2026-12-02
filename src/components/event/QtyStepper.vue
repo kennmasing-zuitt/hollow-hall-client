@@ -2,27 +2,32 @@
     import { computed } from "vue";
     import { clampQty, MAX_QTY, MIN_QTY } from "../../utils/booking.js";
 
-    // One quantity for the chosen tier: 1 to `max` (6 at most).
+    // One quantity: 1 to `max`, and never above `ceiling` (6 tickets by default; the Skybox
+    // party size raises it to the box size). `label` and `noun` name it for screen readers.
     const props = defineProps({
         modelValue: { type: Number, required: true },
         max: { type: Number, default: MAX_QTY },
+        ceiling: { type: Number, default: MAX_QTY },
+        label: { type: String, default: "Quantity" },
+        noun: { type: String, default: "tickets" },
         disabled: { type: Boolean, default: false },
     });
     const emit = defineEmits(["update:modelValue"]);
 
-    const value = computed(() => clampQty(props.modelValue, props.max));
+    const top = computed(() => Math.min(props.max, props.ceiling));
+    const value = computed(() => clampQty(props.modelValue, top.value));
     const atMin = computed(() => value.value <= MIN_QTY);
-    const atMax = computed(() => value.value >= Math.min(props.max, MAX_QTY));
+    const atMax = computed(() => value.value >= top.value);
 
-    const change = (step) => emit("update:modelValue", clampQty(value.value + step, props.max));
+    const change = (step) => emit("update:modelValue", clampQty(value.value + step, top.value));
 </script>
 
 <template>
-    <div class="stepper" role="group" aria-label="Quantity">
+    <div class="stepper" role="group" :aria-label="label">
         <button
             type="button"
             class="stepper-btn"
-            aria-label="Fewer tickets"
+            :aria-label="`Fewer ${noun}`"
             :disabled="disabled || atMin"
             @click="change(-1)"
         >
@@ -32,7 +37,7 @@
         <button
             type="button"
             class="stepper-btn"
-            aria-label="More tickets"
+            :aria-label="`More ${noun}`"
             :disabled="disabled || atMax"
             @click="change(1)"
         >

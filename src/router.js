@@ -7,6 +7,7 @@ import AdminEventsPage from "./pages/AdminEventsPage.vue";
 import BookingDetailPage from "./pages/BookingDetailPage.vue";
 import CheckoutPage from "./pages/CheckoutPage.vue";
 import ConfirmationPage from "./pages/ConfirmationPage.vue";
+import EnquiryPage from "./pages/EnquiryPage.vue";
 import ErrorPage from "./pages/ErrorPage.vue";
 import EventDetailPage from "./pages/EventDetailPage.vue";
 import EventsPage from "./pages/EventsPage.vue";
@@ -137,6 +138,13 @@ export const routes = [
         name: "BookingConfirmation",
         component: ConfirmationPage,
         meta: { title: "Confirmation", requiresAuth: true },
+    },
+    {
+        // The Skybox enquiry form. Guests sign in first, then come back here.
+        path: "/events/:id/enquire/:tierId",
+        name: "Enquire",
+        component: EnquiryPage,
+        meta: { title: "Enquiry", requiresAuth: true },
     },
     ...devRoutes,
     { path: "/:pathMatch(.*)*", name: "Error", component: ErrorPage },

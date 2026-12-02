@@ -11,11 +11,13 @@
     import PriceText from "../Price.vue";
 
     // Pick one ticket tier. v-model is the tier id.
-    // Sold-out tiers are disabled. "On request" tiers (skybox) link to an enquiry instead.
+    // Sold-out tiers are disabled. "On request" tiers (skybox) link to the enquiry form instead.
     const props = defineProps({
         tiers: { type: Array, required: true },
         modelValue: { type: String, default: "" },
         groupId: { type: String, default: "tiers" },
+        // Where the Enquire link of an "on request" tier goes.
+        eventId: { type: String, default: "" },
     });
     const emit = defineEmits(["update:modelValue"]);
 
@@ -35,7 +37,6 @@
     <p v-if="!sorted.length" class="mono tiers-empty">No tickets on sale yet.</p>
     <div v-else class="tiers" role="radiogroup" aria-label="Ticket type">
         <template v-for="(tier, index) in sorted" :key="tier.id">
-            <!-- TODO(EBS-6): skybox enquiry belongs to EBS-17; the link only sets ?enquire=. -->
             <div v-if="tier.onRequest" class="tier tier--request">
                 <div class="tier-main">
                     <span class="tier-name">{{ tier.name }}</span>
@@ -44,7 +45,10 @@
                         {{ tierAvailability(tier) }}
                     </span>
                 </div>
-                <RouterLink class="tier-enquire label" :to="{ query: { enquire: tier.id } }">
+                <RouterLink
+                    class="tier-enquire label"
+                    :to="{ name: 'Enquire', params: { id: eventId, tierId: tier.id } }"
+                >
                     Enquire
                 </RouterLink>
             </div>

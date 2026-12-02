@@ -40,6 +40,7 @@
         <div class="label booking-choose">Choose tickets /</div>
         <TierPicker
             :tiers="event.tiers ?? []"
+            :event-id="String(event.id)"
             :model-value="tierId"
             @update:model-value="emit('update:tierId', $event)"
         />

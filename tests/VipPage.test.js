@@ -55,6 +55,9 @@ describe("VipPage content", () => {
         expect(rows[1].text()).toContain(formatPrice(6500));
         expect(rows[1].text()).toContain("Front pit standing");
         expect(compare.text()).toContain("On request");
+        const request = compare.get("[data-kind=request]");
+        expect(request.get("a").attributes("href")).toBe("/events/1/enquire/skybox");
+        expect(request.text()).not.toMatch(/₱/);
     });
 
     it("shows the story and the wristband lists", async () => {
