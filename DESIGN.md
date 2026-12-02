@@ -270,18 +270,18 @@ The source is the *Amplified Hollow* canvas: a warm near-black field, a red foll
 
 The palette is near-black, bone and one red. There are no gradients between hues; depth comes from light falloff inside a single hue.
 
-- **Primary (#E21638):** the stage light. Used for primary buttons, the "selected" state, small chips and red-flooded hero imagery. Use it at most once or twice per viewport. White text on it passes AA (4.8:1).
+- **Primary (#E21638):** the stage light. Used as a fill for the one primary button per viewport, small chips (e.g. FEW LEFT), toggles in the on state and red-flooded hero imagery; and as a 1-2px line for selected and active states (selected card border, active tab underline, active sidebar bar, active step tick). There is still only one red filled button per viewport. White text on it passes AA (4.8:1).
 - **Primary hover (#C40F2E):** the light pulled back a step, for hover/pressed only.
-- **Signal (#FF3355):** red for *text or thin lines on dark ground* (hover links, small "Few left" notes, focus rings). The base red is too dark for small text on ink (3.9:1); signal reaches 5.1:1.
+- **Signal (#FF3355):** red for *text, icons or thin lines on dark ground*: small action links (CHANGE, NOT YOU?, ENQUIRE →; no underline), "Few left" notes, the ticket-hold timer, FAQ "+" icons, step numerals, admin alerts ("NEEDS A REPLY"), the VOID mark, hover links and focus rings. The base red is too dark for small text on ink (3.9:1); signal reaches 5.1:1. Live-only red text that Figma does not draw (TEST MODE notes, red underlined cancel/edit links) is removed.
 - **Ember (#78081A):** the dark edge of the red light. Used for the outer falloff of red-duotone hero photos and as the fallback behind a hero while the image loads.
 - **Ink (#141212):** the stage. The page background is warm, never pure #000.
-- **Stage (#1C1918) / Haze (#2A2423):** raised surfaces (cards, panels, summaries) and their hover. Lift comes from these small value steps, not from shadows.
+- **Stage (#1C1918) / Haze (#2A2423):** raised surfaces (panels, summaries, bands, skeletons) and their hover. Event cards are not raised. Lift comes from these small value steps, not from shadows.
 - **Bone (#ECE6DC):** default text and hollow-type strokes. Warmer than white, like stage-lit paper.
 - **White (#FFFFFF):** reserved for the brightest solid on a screen, such as a stat or price total, and text on red.
 - **Ash (#968E86):** labels, metadata, footer. Passes AA on ink (5.7:1).
 - **Rule (#3A3431):** hairline dividers, input borders, sold-out chips.
-- **Success (#7FD1A0):** booking-confirmed status only. This is one of two exceptions to the three-color rule, kept small.
-- **Brass (#C9A96E):** VIP only, like a backstage laminate. Used for VIP marks: the VIP pass (strap, border, label, divider), the "VIP lane" label in VIP checkout, VIP section labels, and a 1-2px line on a selected VIP row. Never on buttons and never as a fill behind text; red stays the action color. Passes AA on ink (8.3:1) and stage (7.8:1).
+- **Success (#7FD1A0):** positive status only: booking confirmed, enquiry sent, event on sale, a finished editor step and a passed ready-check line. Always small (a dot, a ✓ or a label). One of two exceptions to the three-color rule.
+- **Brass (#C9A96E):** VIP screens only, like a backstage laminate: VIP experiences, VIP tickets, VIP confirmation and the VIP day sheet. Used for the VIP pass (strap, border, label, divider), brass labels on those screens ("YOUR NIGHT · SAT, APR 18 /", "VIP LANE · 01 TICKETS"), the brass status dot ("YOUR SPOT IS HELD FOR 30 MIN"), and the line on the selected VIP row in the compare table (2px left rule, 1px top and bottom). Not used anywhere else: the event-page tier list and the admin tier editor show VIP tiers in grey (ash meta, grey outlined tag), ticket-summary dividers stay dashed rule even on VIP screens, and section labels such as "THREE WAYS IN /" stay ash. Never on buttons and never as a fill behind text; red stays the action color. Passes AA on ink (8.3:1) and stage (7.8:1).
 
 Photography has three looks, each with one job. Organisers upload one colour photo; the site makes all three.
 
@@ -352,9 +352,9 @@ Everything is square-edged (`rounded.none`). The only exception is seat cells (`
 ## Do's and Don'ts
 
 **Do**
-- Use red only for the one booking action, selected state, chips and the hero light.
-- Use brass only to mark VIP: the pass, VIP labels and thin VIP lines.
-- Make the biggest word on each screen hollow; let one smaller element be the bright solid.
+- Use red for the one primary action, chips, on-toggles, selected/active markers and the hero light. Small red text and icons (links like CHANGE, NOT YOU?, ENQUIRE →, FAQ "+", step numerals, alerts) are always signal.
+- Use brass only on VIP screens: the pass, VIP labels, the hold dot and the selected VIP row line.
+- Set hero titles and confirmation words hollow; set every other page title solid white at `headline` size, as drawn in Figma.
 - Set every date, time, seat and price in DM Mono with tabular numbers.
 - Leave large areas of empty ink between sections; treat space as material.
 - Check every screen at 100% zoom for alignment, consistent 1px hairlines and even gaps. The identity depends on the finish looking expert and deliberate.
@@ -362,8 +362,8 @@ Everything is square-edged (`rounded.none`). The only exception is seat cells (`
 **Don't**
 - Don't use rounded corners, drop shadows, gradients between hues or pure #000.
 - Don't use the base red (#E21638) for small text on dark; use signal.
-- Don't add accent colors beyond brass, don't use brass outside VIP or on buttons, and don't color-code categories; use labels.
-- Don't write paragraphs in display or label fonts, or set Big Shoulders below 2.5rem.
-- Don't let anything overlap except the planned hero title crossing.
+- Don't add accent colors beyond brass, don't use brass outside the VIP screens or on buttons, and don't color-code categories; use labels.
+- Don't write paragraphs in display or label fonts, or set Big Shoulders below 2.25rem (the header wordmark is the only exception).
+- Don't let anything overlap except the planned hero title crossing and small marks placed on a photo: chips and tags, the hero label, the photo credit, the back link on the VIP hero, the pick title with its arrow, and the sign-in photo title.
 - Don't put two red buttons in the same viewport.
-- Don't use the red duotone below the hero, put more than one faded-colour image on a screen, or set hollow type on a colour photo.
+- Don't use the red duotone below the hero, put more than one faded-colour image on a screen, or set hollow type on a colour photo. The one exception is the admin cover-photo block, which shows the organiser's upload next to small labelled previews of the three looks.
