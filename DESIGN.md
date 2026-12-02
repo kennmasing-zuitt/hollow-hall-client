@@ -81,6 +81,7 @@ typography:
 rounded:
   none: 0px
   hair: 2px
+  full: 9999px
 spacing:
   xs: 4px
   sm: 8px
@@ -100,9 +101,22 @@ components:
   nav-bar:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.bone}"
+    secondaryTextColor: "{colors.ash}"
     typography: "{typography.button}"
     height: 72px
     padding: 0 64px
+  search-band:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.bone}"
+    typography: "{typography.data}"
+    height: 70px
+    border: 1px solid "{colors.rule}"
+  admin-bar:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.bone}"
+    typography: "{typography.button}"
+    height: 93px
+    padding: 0 32px
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.white}"
@@ -116,13 +130,22 @@ components:
   button-primary-disabled:
     backgroundColor: "{colors.haze}"
     textColor: "{colors.ash}"
-  button-ghost:
-    backgroundColor: "{colors.ink}"
+  button-outline:
+    backgroundColor: "transparent"
     textColor: "{colors.bone}"
-    typography: "{typography.headline}"
-    padding: 0px
-  button-ghost-hover:
-    backgroundColor: "{colors.ink}"
+    typography: "{typography.button}"
+    rounded: "{rounded.none}"
+    border: 1px solid "{colors.bone}"
+    padding: 18px 32px
+    height: 56px
+  button-outline-hover:
+    backgroundColor: "{colors.haze}"
+    textColor: "{colors.white}"
+  text-link:
+    backgroundColor: "transparent"
+    textColor: "{colors.bone}"
+    typography: "{typography.button}"
+  text-link-hover:
     textColor: "{colors.signal}"
   chip:
     backgroundColor: "{colors.primary}"
@@ -136,23 +159,48 @@ components:
     typography: "{typography.button}"
     rounded: "{rounded.none}"
     padding: 6px 10px
+  chip-pick:
+    backgroundColor: "{colors.bone}"
+    textColor: "{colors.ink}"
+    typography: "{typography.button}"
+    rounded: "{rounded.none}"
+    padding: 6px 10px
+  chip-price:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.bone}"
+    typography: "{typography.button}"
+    rounded: "{rounded.none}"
+    padding: 6px 10px
+  chip-filter:
+    backgroundColor: "transparent"
+    textColor: "{colors.bone}"
+    typography: "{typography.button}"
+    rounded: "{rounded.none}"
+    height: 36px
+  chip-filter-active:
+    backgroundColor: "{colors.bone}"
+    textColor: "{colors.ink}"
   hero-light:
     backgroundColor: "{colors.ember}"
     textColor: "{colors.white}"
     typography: "{typography.display-xl}"
   event-card:
-    backgroundColor: "{colors.stage}"
+    backgroundColor: "transparent"
     textColor: "{colors.bone}"
     typography: "{typography.title-md}"
     rounded: "{rounded.none}"
     padding: 0px
   event-card-hover:
-    backgroundColor: "{colors.haze}"
+    backgroundColor: "transparent"
     textColor: "{colors.white}"
   event-meta:
-    backgroundColor: "{colors.stage}"
+    backgroundColor: "transparent"
     textColor: "{colors.ash}"
     typography: "{typography.data}"
+  event-venue:
+    backgroundColor: "transparent"
+    textColor: "{colors.ash}"
+    typography: "{typography.body-sm}"
   section-label:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.ash}"
@@ -167,14 +215,14 @@ components:
     typography: "{typography.label}"
   input:
     backgroundColor: "{colors.ink}"
-    textColor: "{colors.bone}"
+    textColor: "{colors.ash}"
     typography: "{typography.data}"
     rounded: "{rounded.none}"
     padding: 14px 16px
     height: 48px
   input-focus:
     backgroundColor: "{colors.stage}"
-    textColor: "{colors.white}"
+    textColor: "{colors.bone}"
   seat-available:
     backgroundColor: "{colors.haze}"
     textColor: "{colors.bone}"
@@ -190,7 +238,7 @@ components:
     textColor: "{colors.bone}"
     typography: "{typography.data}"
     rounded: "{rounded.none}"
-    padding: 32px
+    padding: 40px
   status-confirmed:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.success}"
@@ -202,6 +250,7 @@ components:
   footer:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.ash}"
+    headingColor: "{colors.bone}"
     typography: "{typography.label}"
     padding: 128px 64px 64px
 ---
