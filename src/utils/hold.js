@@ -1,11 +1,13 @@
 // Pure helpers for the checkout hold (the time-limited reservation).
 // The server decides the deadline (`expiresAt`); the browser only counts down to it.
 
+import { tierType } from "./booking.js";
+
 // Minutes a hold lasts. General admission 20, VIP 30.
 export const HOLD_MINUTES = { ga: 20, vip: 30 };
 
 export function holdMinutesFor(tier) {
-    return tier?.vip ? HOLD_MINUTES.vip : HOLD_MINUTES.ga;
+    return tierType(tier) === "vip" ? HOLD_MINUTES.vip : HOLD_MINUTES.ga;
 }
 
 // How far the browser clock is from the server clock, in ms (server minus browser).

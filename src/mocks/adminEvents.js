@@ -256,12 +256,15 @@ export function updateAdminEvent(id, body) {
         if (event.tiers.some((t) => t.sold > 0 && !kept.has(t.id))) {
             return [409, { message: "A tier with tickets sold cannot be removed." }];
         }
-        tiers = input.tiers.map((t) =>
-            cleanTier(
+        // The list order is the admin's order, so it is saved as `sortOrder` 1..n.
+        // TODO(EBS-16): the admin editor has no reorder control yet; the list order is the order.
+        tiers = input.tiers.map((t, index) => ({
+            ...cleanTier(
                 t,
                 event.tiers.find((x) => x.id === t.id),
             ),
-        );
+            sortOrder: index + 1,
+        }));
     }
 
     Object.assign(event, {
