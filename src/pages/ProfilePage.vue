@@ -1,12 +1,13 @@
 <script setup>
-    import { computed, ref, watch } from "vue";
+    import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink } from "vue-router";
     import AccountAvatar from "../components/account/AccountAvatar.vue";
     import AccountNav from "../components/account/AccountNav.vue";
+    import PhotoDropZone from "../components/account/PhotoDropZone.vue";
     import ProfileForm from "../components/account/ProfileForm.vue";
     import ErrorState from "../components/state/ErrorState.vue";
     import LoadingState from "../components/state/LoadingState.vue";
-    import { updateProfile } from "../services/profile.js";
+    import { updateProfile, uploadPhoto } from "../services/profile.js";
     import { useAuthStore } from "../stores/auth.js";
     import { mapServerErrors } from "../utils/authForm.js";
     import {
@@ -44,6 +45,28 @@
     });
 
     useUnsavedGuard(isDirty);
+
+    // The chosen photo. It is not part of the form's dirty state. The preview lasts for this
+    // visit only: the mock server keeps no image.
+    // TODO(EBS-n): photo storage; show the saved photo here once the backend has one.
+    const photoUrl = ref("");
+    const photoFailed = ref(false);
+
+    function revokePhoto() {
+        if (photoUrl.value) URL.revokeObjectURL(photoUrl.value);
+    }
+    onBeforeUnmount(revokePhoto);
+
+    async function onPhoto(file) {
+        photoFailed.value = false;
+        try {
+            await uploadPhoto(file);
+            revokePhoto();
+            photoUrl.value = URL.createObjectURL(file);
+        } catch {
+            photoFailed.value = true;
+        }
+    }
 
     function onEdit(next) {
         // Clear the error of each field the user touched.
@@ -105,10 +128,15 @@
                 <div class="label">Account / Profile</div>
                 <h1 class="display page-title account-title">Profile</h1>
                 <p class="account-copy">This name goes on your tickets.</p>
-                <AccountAvatar class="account-profile-avatar" :profile="saved" />
+                <div class="account-photo-row">
+                    <AccountAvatar :profile="saved" :photo-url="photoUrl" />
+                    <PhotoDropZone @select="onPhoto" />
+                </div>
+                <p v-if="photoFailed" class="signin-error mono" role="alert">
+                    We could not upload that photo. Try again.
+                </p>
                 <ProfileForm
                     :model-value="draft"
-                    :email="saved.email"
                     :errors="errors"
                     :saving="saving"
                     @update:model-value="onEdit"

@@ -5,7 +5,6 @@
     // The editable profile fields. The parent owns the draft (v-model) and the save.
     const props = defineProps({
         modelValue: { type: Object, required: true },
-        email: { type: String, default: "" },
         errors: { type: Object, default: () => ({}) },
         saving: { type: Boolean, default: false },
     });
@@ -28,6 +27,10 @@
                 :label="field.label"
                 :error="errors[field.key] ?? ''"
             >
+                <template v-if="field.mobileShort" #label>
+                    <span class="profile-label-full">{{ field.label }}</span>
+                    <span class="profile-label-short">{{ field.mobileShort }}</span>
+                </template>
                 <template #default="{ id, invalid, describedby }">
                     <input
                         :id="id"
@@ -43,24 +46,6 @@
                         :aria-invalid="invalid ? 'true' : undefined"
                         :aria-describedby="describedby"
                         @input="update(field.key, $event.target.value)"
-                    />
-                </template>
-            </FormField>
-            <FormField
-                id="profile-email"
-                class="profile-field"
-                label="Email"
-                hint="You sign in with this email. It cannot be changed here."
-            >
-                <template #default="{ id, describedby }">
-                    <input
-                        :id="id"
-                        class="form-control"
-                        type="email"
-                        name="email"
-                        :value="email"
-                        readonly
-                        :aria-describedby="describedby"
                     />
                 </template>
             </FormField>

@@ -58,9 +58,63 @@ describe("ProfilePage", () => {
         expect(field(wrapper, "lastName").element.value).toBe("Masing");
         expect(field(wrapper, "mobile").element.value).toBe("+63 917 555 0142");
         expect(field(wrapper, "city").element.value).toBe("Makati City");
-        expect(field(wrapper, "email").attributes("readonly")).toBeDefined();
-        expect(field(wrapper, "email").element.value).toBe("kenneth.masing@example.com");
         expect(wrapper.text()).toContain("Member since NOV 2026");
+    });
+
+    it("has the four fields, no email, and the intro line", async () => {
+        const { wrapper } = await openProfile();
+        expect(wrapper.findAll("form input").map((i) => i.attributes("name"))).toEqual([
+            "firstName",
+            "lastName",
+            "mobile",
+            "city",
+        ]);
+        expect(wrapper.find("input[name=email]").exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("You sign in with this email");
+        expect(wrapper.get(".account-copy").text()).toBe("This name goes on your tickets.");
+        expect(wrapper.get(".account-avatar").text()).toBe("KM");
+    });
+
+    it("has one label for the mobile field, with a long and a short text", async () => {
+        const { wrapper } = await openProfile();
+        const labels = wrapper.findAll("label[for=profile-mobile]");
+        expect(labels).toHaveLength(1);
+        expect(labels[0].get(".profile-label-full").text()).toBe(
+            "Mobile number (for SMS reminders)",
+        );
+        expect(labels[0].get(".profile-label-short").text()).toBe("Mobile number");
+    });
+
+    it("keeps the back link, the section label and the photo zone in order", async () => {
+        const { wrapper } = await openProfile();
+        const back = wrapper.get("a.account-back");
+        expect(back.attributes("href")).toBe("/account");
+        expect(back.text()).toBe("← Account");
+        expect(wrapper.text()).toContain("Account / Profile");
+        expect(wrapper.find(".account-photo-row .photo-drop").exists()).toBe(true);
+    });
+
+    it("uploads a chosen photo and keeps Save off", async () => {
+        const seen = [];
+        api.defaults.adapter = (config) => {
+            seen.push(config);
+            return original(config);
+        };
+        const create = vi.fn(() => "blob:preview");
+        URL.createObjectURL = create;
+        URL.revokeObjectURL = vi.fn();
+        const { wrapper } = await openProfile();
+        const input = wrapper.get("input[type=file]");
+        Object.defineProperty(input.element, "files", {
+            value: [new File(["x"], "me.png", { type: "image/png" })],
+            configurable: true,
+        });
+        await input.trigger("change");
+        await flushPromises();
+        expect(seen.filter((c) => c.url === "/account/profile/photo")).toHaveLength(1);
+        expect(wrapper.get(".account-avatar img").attributes("src")).toBe("blob:preview");
+        expect(saveButton(wrapper).attributes("disabled")).toBeDefined();
+        expect(status(wrapper).text()).toBe("Nothing to save yet");
     });
 
     it("Save is disabled at first and the status says nothing to save", async () => {

@@ -33,7 +33,6 @@ describe("shared solid page titles", () => {
         ["/sign-in", null],
         ["/events", 0],
         ["/my-bookings", 0],
-        ["/account", 0],
         ["/account/profile", 0],
         ["/events/1/enquire/skybox", 0],
     ])("%s is page-title and not hollow", async (path, user) => {

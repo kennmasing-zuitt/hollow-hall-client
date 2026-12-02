@@ -20,20 +20,43 @@ async function openAccount() {
 }
 
 describe("AccountPage", () => {
-    it("shows the name, member since and the links", async () => {
+    it("shows the avatar row with the name and member since, no title", async () => {
         const { wrapper } = await openAccount();
-        const text = wrapper.text();
-        expect(text).toContain("Kenneth Masing");
-        expect(text).toContain("Member since NOV 2026");
-        expect(wrapper.get('a[href="/account/profile"]').text()).toBe("Profile");
-        expect(wrapper.get('a[href="/my-bookings"]').text()).toContain("My bookings");
-        expect(text).toContain("Sign out");
+        expect(wrapper.text()).toContain("Kenneth Masing");
+        expect(wrapper.text()).toContain("Member since NOV 2026");
+        expect(wrapper.text()).not.toContain("Account /");
+        expect(wrapper.find("h1").exists()).toBe(false);
+        const avatar = wrapper.get(".account-avatar");
+        expect(avatar.text()).toBe("KM");
+        expect(avatar.attributes("style")).toContain("56px");
     });
 
-    it("does not show features that are not built", async () => {
+    it("lists five links in order, each with an arrow", async () => {
         const { wrapper } = await openAccount();
-        expect(wrapper.text()).not.toContain("Payment methods");
-        expect(wrapper.text()).not.toContain("Notifications");
+        const links = wrapper.findAll("a.account-nav-link");
+        expect(links.map((a) => a.attributes("href"))).toEqual([
+            "/account/profile",
+            "/account/security",
+            "/account/payment-methods",
+            "/account/notifications",
+            "/my-bookings",
+        ]);
+        expect(links.map((a) => a.get("span").text())).toEqual([
+            "Profile",
+            "Sign-in and security",
+            "Payment methods",
+            "Notifications",
+            "My bookings",
+        ]);
+        for (const a of links) expect(a.text()).toContain("→");
+    });
+
+    it("has one My bookings link and a Sign out button", async () => {
+        const { wrapper } = await openAccount();
+        expect(wrapper.findAll("a").filter((a) => a.text().includes("My bookings"))).toHaveLength(
+            1,
+        );
+        expect(wrapper.findAll("button").map((b) => b.text())).toEqual(["Sign out"]);
     });
 
     it("Sign out goes home and clears the user", async () => {
