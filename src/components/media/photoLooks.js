@@ -27,11 +27,12 @@ export function lookForPlace(place) {
 }
 
 // "PHOTO: AUTHOR · LICENSE · EDITED". Returns "" when no credit is needed.
-export function formatCredit(credit) {
+// `hideEdited` leaves the EDITED word out (the Figma sign-in photo shows none).
+export function formatCredit(credit, { hideEdited = false } = {}) {
     if (!credit || !credit.author) return "";
     const parts = [`PHOTO: ${credit.author.toUpperCase()}`];
     if (credit.license) parts.push(credit.license);
-    if (credit.edited) parts.push("EDITED");
+    if (credit.edited && !hideEdited) parts.push("EDITED");
     return parts.join(" · ");
 }
 

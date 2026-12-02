@@ -849,6 +849,11 @@ input:focus-visible,
     background: var(--ah-primary) !important;
 }
 
+.notyf__toast--info,
+.notyf__toast--info .notyf__ripple {
+    background: var(--ah-haze) !important;
+}
+
 .notyf__message {
     font: 700 0.8125rem/1.5 var(--ah-font-label);
     letter-spacing: 0.12em;
@@ -864,54 +869,67 @@ input:focus-visible,
     border-radius: 0;
 }
 
-/* Sign in (also used by the checkout placeholder): heading and form on the left, ticket summary on the right */
+/* Sign in (also used by the checkout placeholder): form column on the left, photo (or ticket summary) on the right.
+   Full bleed: the section cancels the page side padding so the photo reaches the right edge (Figma 69-2354). */
 
 .signin {
+    /* The left cell never drops below 568px (440px form plus a 64px margin each side), so the
+       photo is 560px wide on large screens and narrows (down to 380px) only on narrow desktops. */
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: var(--ah-gutter);
+    grid-template-columns: minmax(568px, 1fr) minmax(380px, 560px);
     align-items: start;
-    padding: 64px 0 96px;
+    min-height: 820px;
+    margin-inline: calc(-1 * var(--ah-margin));
 }
 
-.signin-head {
-    grid-column: 1 / span 5;
-    grid-row: 1;
-}
-
+/* Left padding is 220px at 1440 and shrinks to the page margin when the cell is tight.
+   The percentage is of the cell width; 504px is the 440px form plus the 64px right padding. */
 .signin-main {
-    grid-column: 1 / span 5;
-    grid-row: 2;
+    min-width: 0;
+    padding: 96px var(--ah-margin) 96px clamp(var(--ah-margin), calc(100% - 504px), 220px);
+}
+
+.signin-head,
+.signin-form,
+.signin-alt,
+.signin-email-chip {
+    max-width: 440px;
 }
 
 .signin-summary {
-    grid-column: 7 / span 5;
-    grid-row: 1 / span 2;
+    margin: 96px var(--ah-margin) 96px 0;
 }
 
 .signin-photo {
-    grid-column: 7 / span 6;
-    grid-row: 1 / span 2;
+    width: 100%;
+}
+
+/* Narrow desktop: the photo column is narrower than 560px, so let the photo fill the row height. */
+@media (min-width: 992px) and (max-width: 1127.98px) {
+    .signin .signin-photo {
+        align-self: stretch;
+    }
 }
 
 .signin-photo-text {
     position: absolute;
-    left: 24px;
-    right: 24px;
-    bottom: 24px;
+    left: 40px;
+    right: 40px;
+    bottom: 46px;
     margin: 0;
     color: var(--ah-white);
-    font-size: 4.5rem;
+    font-size: 6rem;
     line-height: 0.88;
+    letter-spacing: -0.01em;
 }
 
 .signin-title {
-    margin: 16px 0 16px;
+    margin: 14px 0 10px;
 }
 
 .signin-copy {
-    max-width: 60ch;
     margin: 0 0 32px;
+    line-height: 26px;
 }
 
 .field {
@@ -984,26 +1002,83 @@ input:focus-visible,
     color: var(--ah-white);
 }
 
-.signin-terms {
-    margin: 24px 0 0;
-    color: var(--ah-ash);
-    font-size: 0.875rem;
-}
-
 .signin-error {
-    min-height: 20px;
-    margin-bottom: 16px;
+    margin: 0;
     color: var(--ah-signal);
 }
 
-.signin-form .btn-primary {
+/* The empty line adds no height, so field to button is exactly 32px (24 + 8). */
+.signin-error:empty {
+    display: none;
+}
+
+.signin-error:not(:empty) {
+    margin-bottom: 16px;
+}
+
+.signin-form .btn-primary,
+.signin-google {
     width: 100%;
     justify-content: center;
 }
 
-.signin-demo {
-    margin: 24px 0 0;
+.signin-form .btn-primary {
+    margin-top: 8px;
+}
+
+/* OR divider: two hairlines and a small label, 39px from each button edge to its centre. */
+.signin-or {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: 22px;
+    margin: 28px 0;
+}
+
+.signin-or__line {
+    flex: 1 1 0;
+    height: 1px;
+    background: var(--ah-rule);
+}
+
+.signin-terms {
+    margin: 32px 0 0;
     color: var(--ah-ash);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.signin-rule {
+    height: 0;
+    margin: 32px 0 0;
+    border: 0;
+    border-top: 1px solid var(--ah-rule);
+    opacity: 1;
+}
+
+.signin-organiser {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 20px;
+}
+
+/* Figma 69-2354: the arrow here is a plain text arrow and the tracking is a little wider. */
+.signin-organiser .text-link {
+    letter-spacing: 0.28em;
+}
+
+.signin-organiser__ask {
+    color: var(--ah-ash);
+    font-size: 0.875rem;
+}
+
+.signin-demo {
+    margin: 30px 0 0;
+    color: var(--ah-ash);
+    font-size: 0.6875rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
 }
 
 /* Account and profile: sidebar and form on wide screens, one column below */
@@ -1223,27 +1298,53 @@ input:focus-visible,
 }
 
 @media (max-width: 991.98px) {
-    .signin-head,
-    .signin-main,
-    .signin-summary,
-    .signin-photo {
-        grid-column: 1 / -1;
-        grid-row: auto;
+    .signin {
+        grid-template-columns: minmax(0, 1fr);
+        min-height: 0;
+    }
+
+    .signin-main {
+        padding-left: var(--ah-margin);
     }
 
     .signin-summary {
-        margin-bottom: 32px;
+        margin: 0 var(--ah-margin) 64px;
+    }
+
+    .signin .signin-photo {
+        width: min(560px, 100%);
     }
 }
 
 @media (max-width: 767.98px) {
-    .signin {
-        padding: 32px 0 64px;
+    .signin-main {
+        padding-top: 40px;
+        padding-bottom: 64px;
+    }
+
+    .signin-title {
+        margin-bottom: 15px;
+    }
+
+    .signin-copy {
+        line-height: 25px;
+    }
+
+    .signin-organiser {
+        margin-top: 16px;
+    }
+
+    .signin-demo {
+        margin-top: 34px;
     }
 
     /* Photo panel is for desktop and tablet only. */
     .signin-photo {
         display: none;
+    }
+
+    .signin-summary {
+        margin: 0 var(--ah-margin) 48px;
     }
 
     .ticket-summary {
