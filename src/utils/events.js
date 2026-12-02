@@ -1,4 +1,6 @@
 // Pure helpers for event data. Days are Manila (PHT) days, like every date on the site.
+import { formatPrice } from "./format.js";
+
 const TIME_ZONE = "Asia/Manila";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -57,6 +59,26 @@ export function isSoldOut(event) {
 
 export function isCancelled(event) {
     return event.status === "cancelled";
+}
+
+// A tier with this many tickets left or fewer counts as "few left".
+// TODO(EBS-27): the threshold (50) is a guess until the API sends a few-left flag.
+export const FEW_LEFT_THRESHOLD = 50;
+
+// The one chip on an event card image: { kind, label } or null when there is nothing to say.
+// Priority: cancelled, sold out, few left, price.
+export function cardChip(event) {
+    if (isCancelled(event)) return { kind: "cancelled", label: "CANCELLED" };
+    if (isSoldOut(event)) return { kind: "soldOut", label: "SOLD OUT · WAITLIST" };
+    const open = (event.tiers ?? []).filter((tier) => !tier.soldOut && Number.isFinite(tier.price));
+    if (open.length === 0) return null;
+    const cheapest = open.reduce((a, b) => (b.price < a.price ? b : a));
+    if (event.fewLeft || (cheapest.remaining ?? Infinity) <= FEW_LEFT_THRESHOLD) {
+        return { kind: "fewLeft", label: `FEW LEFT · ${formatPrice(cheapest.price)}` };
+    }
+    const price = lowestPrice(event);
+    if (price === 0) return { kind: "price", label: "FREE" };
+    return { kind: "price", label: `FROM ${formatPrice(price)}` };
 }
 
 // The hero: the first upcoming event that is not cancelled. A sold-out event is

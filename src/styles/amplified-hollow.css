@@ -417,6 +417,17 @@ input:focus-visible,
     color: var(--ah-bone);
 }
 
+.chip-price {
+    background: var(--ah-ink);
+    color: var(--ah-bone);
+}
+
+/* Cancelled: dim text on a dark fill (Figma 62-1903). */
+.chip-dim {
+    background: var(--ah-ink);
+    color: var(--ah-ash);
+}
+
 /* Footer */
 
 .ah-footer {

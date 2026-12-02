@@ -1,4 +1,6 @@
 // Shared date, time and price formatting. All times are shown in Manila time (PHT).
+import { manilaDay } from "./events.js";
+
 const TIME_ZONE = "Asia/Manila";
 
 const dateTimeFormatter = new Intl.DateTimeFormat("en-PH", {
@@ -40,6 +42,17 @@ export function formatDateTime(value, { withTime = true } = {}) {
     const parts = getParts(value);
     if (!parts) return "";
     return withTime ? `${parts.date} · ${parts.time} PHT` : parts.date;
+}
+
+// "TODAY · 21:00 PHT", "TOMORROW · 20:00 PHT", otherwise the same as formatDateTime.
+// Today and tomorrow are Manila days.
+export function formatRelativeDateTime(value, now = new Date()) {
+    const parts = getParts(value);
+    if (!parts) return "";
+    const days = manilaDay(value) - manilaDay(now);
+    if (days === 0) return `TODAY · ${parts.time} PHT`;
+    if (days === 1) return `TOMORROW · ${parts.time} PHT`;
+    return `${parts.date} · ${parts.time} PHT`;
 }
 
 const wholeFormatter = new Intl.NumberFormat("en-PH", {

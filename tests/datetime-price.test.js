@@ -11,6 +11,17 @@ describe("DateTime", () => {
         expect(time.attributes("datetime")).toBe("2026-04-18T07:00:00.000Z");
         expect(time.text()).toBe("SAT, APR 18 · 15:00 PHT");
     });
+
+    it("says TODAY and TOMORROW with the relative prop, and keeps the ISO value", () => {
+        const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+        const wrapper = mount(DateTime, {
+            props: { value: `${today}T21:00:00+08:00`, relative: true },
+        });
+        expect(wrapper.get("time").text()).toBe("TODAY · 21:00 PHT");
+        expect(wrapper.get("time").attributes("datetime")).toBe(`${today}T13:00:00.000Z`);
+        const later = mount(DateTime, { props: { value: "2026-04-18T07:00:00Z", relative: true } });
+        expect(later.get("time").text()).toBe("SAT, APR 18 · 15:00 PHT");
+    });
 });
 
 describe("Price", () => {

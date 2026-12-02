@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { groupByWhen, isCancelled, isSoldOut, lowestPrice, pickHero } from "../src/utils/events.js";
+import { mockEvents } from "../src/mocks/events.js";
+import {
+    cardChip,
+    FEW_LEFT_THRESHOLD,
+    groupByWhen,
+    isCancelled,
+    isSoldOut,
+    lowestPrice,
+    pickHero,
+} from "../src/utils/events.js";
 
 const event = (id, startsAt, extra = {}) => ({
     id,
@@ -121,5 +130,85 @@ describe("groupByWhen (Manila days)", () => {
             now,
         );
         expect(groups.tonight.map((e) => e.id)).toEqual(["a", "b"]);
+    });
+});
+
+describe("cardChip", () => {
+    const at = "2026-12-05T20:00:00+08:00";
+
+    it("says FROM with the lowest price", () => {
+        const tiers = [{ price: 2500 }, { price: 650 }];
+        expect(cardChip(event("e", at, { tiers }))).toEqual({
+            kind: "price",
+            label: "FROM ₱650",
+        });
+    });
+
+    it("says FREE when the lowest price is 0", () => {
+        const tiers = [{ price: 0 }];
+        expect(cardChip(event("e", at, { tiers }))).toEqual({ kind: "price", label: "FREE" });
+    });
+
+    it("says FEW LEFT with the cheapest open tier price", () => {
+        const tiers = [
+            { price: 1500, soldOut: true },
+            { price: 2200, remaining: FEW_LEFT_THRESHOLD },
+            { price: 3800, remaining: 900 },
+        ];
+        expect(cardChip(event("e", at, { tiers }))).toEqual({
+            kind: "fewLeft",
+            label: "FEW LEFT · ₱2,200",
+        });
+    });
+
+    it("does not say few left when the cheapest tier has plenty", () => {
+        const tiers = [
+            { price: 500, remaining: FEW_LEFT_THRESHOLD + 1 },
+            { price: 900, remaining: 3 },
+        ];
+        expect(cardChip(event("e", at, { tiers })).kind).toBe("price");
+    });
+
+    it("honours a fewLeft flag on the event", () => {
+        const flagged = event("e", at, { fewLeft: true, tiers: [{ price: 700 }] });
+        expect(cardChip(flagged)).toEqual({ kind: "fewLeft", label: "FEW LEFT · ₱700" });
+    });
+
+    it("says SOLD OUT · WAITLIST when sold out", () => {
+        const tiers = [{ price: 1200, soldOut: true }];
+        expect(cardChip(event("e", at, { tiers }))).toEqual({
+            kind: "soldOut",
+            label: "SOLD OUT · WAITLIST",
+        });
+        expect(cardChip(event("e", at, { soldOut: true })).kind).toBe("soldOut");
+    });
+
+    it("says CANCELLED, ahead of everything else", () => {
+        const cancelled = event("e", at, {
+            status: "cancelled",
+            soldOut: true,
+            fewLeft: true,
+        });
+        expect(cardChip(cancelled)).toEqual({ kind: "cancelled", label: "CANCELLED" });
+    });
+
+    it("puts sold out ahead of few left", () => {
+        const both = event("e", at, { soldOut: true, fewLeft: true });
+        expect(cardChip(both).kind).toBe("soldOut");
+    });
+
+    it("is null without tiers", () => {
+        expect(cardChip(event("e", at, { tiers: [] }))).toBeNull();
+        expect(cardChip({ id: "e", startsAt: at })).toBeNull();
+    });
+});
+
+describe("mock events", () => {
+    it("cover every card chip state", () => {
+        const kinds = new Set(mockEvents.map((e) => cardChip(e)?.kind));
+        expect([...kinds].sort()).toEqual(["cancelled", "fewLeft", "price", "soldOut"]);
+        const labels = mockEvents.map((e) => cardChip(e)?.label);
+        expect(labels).toContain("FREE");
+        expect(labels.some((l) => l?.startsWith("FROM ₱"))).toBe(true);
     });
 });
