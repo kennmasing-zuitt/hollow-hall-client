@@ -1,51 +1,147 @@
 <script setup>
-    // The organiser frame: top bar, side navigation (a tab row on small screens) and the page.
-    import { RouterLink } from "vue-router";
+    // The organiser frame: top bar, side navigation (a tab strip on small screens) and the page.
+    import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+    import { RouterLink, useRoute, useRouter } from "vue-router";
+    import { useAuthStore } from "../../stores/auth.js";
 
     defineProps({
-        // How many enquiries are New. Only the inbox page knows it, so nothing else asks for it.
-        newEnquiries: { type: Number, default: null },
+        // The "+ Create event" button in the top bar: red on the Events list ("primary"), outlined
+        // on the other organiser pages ("outline"), or left out ("none").
+        create: {
+            type: String,
+            default: "outline",
+            validator: (value) => ["primary", "outline", "none"].includes(value),
+        },
     });
 
-    // TODO(EBS-14): Reports and Settings are other tickets. They show as "soon".
-    const SOON = ["Reports", "Settings"];
+    const auth = useAuthStore();
+    const route = useRoute();
+    const router = useRouter();
+
+    // TODO(EBS-44): organiser switching has no backend yet. The menu shows the one organiser.
+    const ORGANISER = "Live Nation PH";
+
+    const menuOpen = ref(false);
+    const menuRoot = ref(null);
+    const closeMenu = () => {
+        menuOpen.value = false;
+    };
+    const toggleMenu = () => {
+        menuOpen.value = !menuOpen.value;
+    };
+    const onDocumentClick = (event) => {
+        if (menuOpen.value && !menuRoot.value?.contains(event.target)) closeMenu();
+    };
+    const onKeydown = (event) => {
+        if (event.key === "Escape") closeMenu();
+    };
+    onMounted(() => {
+        document.addEventListener("click", onDocumentClick);
+        document.addEventListener("keydown", onKeydown);
+    });
+    onBeforeUnmount(() => {
+        document.removeEventListener("click", onDocumentClick);
+        document.removeEventListener("keydown", onKeydown);
+    });
+    watch(() => route.fullPath, closeMenu);
+
+    async function signOut() {
+        closeMenu();
+        await auth.signOut();
+        router.push("/");
+    }
 </script>
 
 <template>
     <div class="admin">
-        <header class="admin-bar">
+        <header class="admin-bar" data-test="admin-bar">
             <div class="admin-brand">
                 <span class="admin-brand-name">Hollow Hall</span>
-                <span class="admin-brand-tag">Organiser</span>
+                <span class="admin-brand-tag admin-brand-tag--wide">Organiser</span>
+                <span class="admin-brand-tag admin-brand-tag--narrow">
+                    Organiser · {{ ORGANISER }}
+                </span>
             </div>
-            <RouterLink class="label admin-site" to="/">View site</RouterLink>
+            <div ref="menuRoot" class="admin-actions">
+                <RouterLink class="label admin-site admin-wide" to="/">View site →</RouterLink>
+                <RouterLink
+                    v-if="create !== 'none'"
+                    class="btn admin-create admin-wide"
+                    :class="create === 'primary' ? 'btn-primary' : 'btn-outline'"
+                    :to="{ name: 'AdminEventNew' }"
+                    data-test="admin-create"
+                >
+                    + Create event
+                </RouterLink>
+                <button
+                    type="button"
+                    class="label admin-menu-btn admin-wide"
+                    aria-haspopup="true"
+                    :aria-expanded="menuOpen"
+                    aria-controls="admin-menu"
+                    data-test="admin-menu-button"
+                    @click="toggleMenu"
+                >
+                    {{ ORGANISER }} <span aria-hidden="true">▾</span>
+                </button>
+                <button
+                    type="button"
+                    class="label admin-menu-btn admin-narrow"
+                    aria-haspopup="true"
+                    :aria-expanded="menuOpen"
+                    aria-controls="admin-menu"
+                    data-test="admin-menu-button-mobile"
+                    @click="toggleMenu"
+                >
+                    Menu <i class="bi bi-list" aria-hidden="true" />
+                </button>
+                <div v-if="menuOpen" id="admin-menu" class="admin-menu" data-test="admin-menu">
+                    <p class="admin-menu-who">
+                        <span class="label">Signed in as</span>
+                        <span class="admin-menu-name">{{ auth.user?.name }}</span>
+                        <span class="admin-menu-org">{{ ORGANISER }}</span>
+                    </p>
+                    <RouterLink class="label admin-menu-item admin-narrow" to="/">
+                        View site
+                    </RouterLink>
+                    <button
+                        type="button"
+                        class="label admin-menu-item"
+                        data-test="admin-menu-signout"
+                        @click="signOut"
+                    >
+                        Sign out
+                    </button>
+                </div>
+            </div>
         </header>
         <div class="admin-body">
-            <nav class="admin-nav" aria-label="Organiser">
-                <RouterLink class="label admin-link" :to="{ name: 'AdminEvents' }">
-                    Events
-                </RouterLink>
-                <RouterLink class="label admin-link" :to="{ name: 'AdminBookings' }">
-                    Bookings
-                </RouterLink>
-                <RouterLink class="label admin-link" :to="{ name: 'AdminRefunds' }">
-                    Refunds
-                </RouterLink>
-                <RouterLink class="label admin-link" :to="{ name: 'AdminEnquiries' }">
-                    Enquiries
-                    <span v-if="newEnquiries" class="mono admin-count" data-test="new-count">
-                        {{ newEnquiries }}<span class="visually-hidden"> new</span>
-                    </span>
-                </RouterLink>
-                <span
-                    v-for="name in SOON"
-                    :key="name"
-                    class="label admin-link is-soon"
-                    aria-disabled="true"
-                >
-                    {{ name }}<span class="visually-hidden"> (coming soon)</span>
-                </span>
-            </nav>
+            <aside class="admin-side">
+                <nav class="admin-nav" aria-label="Organiser">
+                    <RouterLink class="admin-link" :to="{ name: 'AdminEvents' }">Events</RouterLink>
+                    <RouterLink class="admin-link" :to="{ name: 'AdminBookings' }">
+                        Bookings
+                    </RouterLink>
+                    <RouterLink class="admin-link" :to="{ name: 'AdminReports' }">
+                        Reports
+                    </RouterLink>
+                    <RouterLink class="admin-link" :to="{ name: 'AdminSettings' }">
+                        Settings
+                    </RouterLink>
+                </nav>
+                <div class="admin-side-foot admin-wide">
+                    <!-- TODO(EBS-44): there is no help centre yet. This link is a mock. -->
+                    <a class="label admin-foot-link" href="#help" @click.prevent>Help centre →</a>
+                    <button
+                        type="button"
+                        class="label admin-foot-link"
+                        data-test="admin-side-signout"
+                        @click="signOut"
+                    >
+                        Sign out
+                    </button>
+                </div>
+            </aside>
             <div class="admin-content">
                 <slot />
             </div>
@@ -57,99 +153,209 @@
     .admin {
         min-height: 100vh;
     }
+    .admin-narrow {
+        display: none;
+    }
     .admin-bar {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 16px;
-        height: 72px;
-        padding: 0 var(--ah-margin);
+        height: 93px;
+        padding: 0 32px;
         border-bottom: 1px solid var(--ah-rule);
     }
     .admin-brand {
         display: flex;
-        flex-direction: column;
-        gap: 4px;
+        align-items: baseline;
+        gap: 12px;
         text-transform: uppercase;
     }
     .admin-brand-name {
-        font: 800 1.625rem/1 var(--ah-font-display);
+        font: 800 1.46rem/1 var(--ah-font-display);
         letter-spacing: 0.02em;
     }
     .admin-brand-tag {
-        font: 500 0.5625rem/1.2 var(--ah-font-label);
-        letter-spacing: 0.6em;
+        font: 500 0.6875rem/1.2 var(--ah-font-label);
+        letter-spacing: 0.3em;
         color: var(--ah-ash);
     }
+    .admin-brand-tag--narrow {
+        display: none;
+    }
+    .admin-actions {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 24px;
+    }
     .admin-site {
-        color: var(--ah-bone);
         text-decoration: none;
     }
-    .admin-site:hover {
+    .admin-site:hover,
+    .admin-menu-btn:hover {
+        color: var(--ah-signal);
+    }
+    .admin-create {
+        padding-right: 24px;
+        padding-left: 24px;
+        white-space: nowrap;
+    }
+    .admin-menu-btn {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        white-space: nowrap;
+    }
+    .admin-menu {
+        position: absolute;
+        top: calc(100% + 12px);
+        right: 0;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        min-width: 240px;
+        border: 1px solid var(--ah-rule);
+        background: var(--ah-ink);
+    }
+    .admin-menu-who {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin: 0;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--ah-rule);
+    }
+    .admin-menu-name {
+        color: var(--ah-bone);
+        font: 400 1rem/1.3 var(--ah-font-sans);
+    }
+    .admin-menu-org {
+        color: var(--ah-ash);
+        font: 400 0.875rem/1.3 var(--ah-font-sans);
+    }
+    .admin-menu-item {
+        padding: 14px 20px;
+        border: 0;
+        background: transparent;
+        color: var(--ah-bone);
+        text-align: left;
+        text-decoration: none;
+    }
+    .admin-menu-item:hover {
         color: var(--ah-signal);
     }
     .admin-body {
         display: grid;
-        grid-template-columns: 200px minmax(0, 1fr);
-        min-height: calc(100vh - 72px);
+        grid-template-columns: 232px minmax(0, 1fr);
+        min-height: calc(100vh - 93px);
+    }
+    .admin-side {
+        padding: 32px 0 32px 24px;
+        border-right: 1px solid var(--ah-rule);
     }
     .admin-nav {
         display: flex;
         flex-direction: column;
-        gap: 4px;
-        padding: 32px 0 32px var(--ah-margin);
-        border-right: 1px solid var(--ah-rule);
     }
     .admin-link {
         display: block;
-        padding: 12px 16px;
-        border-left: 2px solid transparent;
+        padding: 15px 0 15px 15px;
+        box-shadow: inset 1px 0 var(--ah-rule);
         color: var(--ah-ash);
+        font: 400 1rem/20px var(--ah-font-sans);
         text-decoration: none;
     }
     a.admin-link:hover {
         color: var(--ah-signal);
     }
     a.admin-link.router-link-active {
-        border-left-color: var(--ah-primary);
+        box-shadow: inset 2px 0 var(--ah-primary);
         color: var(--ah-bone);
     }
-    .admin-link.is-soon {
-        opacity: 0.5;
+    .admin-side-foot {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 7px;
+        margin-top: 39px;
     }
-    .admin-count {
-        margin-left: 8px;
+    .admin-foot-link {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        text-align: left;
+        text-decoration: none;
+    }
+    .admin-foot-link:hover {
         color: var(--ah-signal);
     }
     .admin-content {
         min-width: 0;
-        padding: 32px var(--ah-margin) 128px;
+        padding: 40px 48px 128px;
     }
     @media (max-width: 767.98px) {
+        .admin-wide {
+            display: none;
+        }
+        .admin-narrow {
+            display: inline;
+        }
+        .admin-brand-tag--narrow {
+            display: block;
+        }
         .admin-bar {
+            height: 65px;
             padding: 0 24px;
+        }
+        .admin-brand {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
+        }
+        .admin-brand-name {
+            font-size: 1.1875rem;
+        }
+        .admin-brand-tag--wide {
+            display: none;
+        }
+        .admin-brand-tag {
+            font-size: 0.5625rem;
+        }
+        .admin-menu-btn {
+            color: var(--ah-bone);
+        }
+        .admin-menu {
+            top: calc(100% + 14px);
+            right: -8px;
+        }
+        .admin-menu-item.admin-narrow {
+            display: block;
         }
         .admin-body {
             display: block;
         }
-        .admin-nav {
-            flex-direction: row;
-            gap: 0;
+        .admin-side {
             padding: 0 24px;
-            overflow-x: auto;
             border-right: 0;
             border-bottom: 1px solid var(--ah-rule);
-            scrollbar-width: none;
+        }
+        .admin-nav {
+            flex-direction: row;
+            justify-content: space-between;
         }
         .admin-link {
-            flex: none;
-            padding: 16px 14px;
-            border-left: 0;
+            padding: 14px 0 12px;
             border-bottom: 2px solid transparent;
+            box-shadow: none;
+            font: 500 0.75rem/1.2 var(--ah-font-label);
+            letter-spacing: 0.24em;
+            text-transform: uppercase;
             white-space: nowrap;
         }
         a.admin-link.router-link-active {
             border-bottom-color: var(--ah-primary);
+            box-shadow: none;
         }
         .admin-content {
             padding: 24px 24px 128px;

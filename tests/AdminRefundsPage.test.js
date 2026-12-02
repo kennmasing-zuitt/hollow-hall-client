@@ -159,12 +159,10 @@ describe("Admin refunds list", () => {
         expect(wrapper.find("nav[aria-label=Pagination]").exists()).toBe(true);
     });
 
-    it("has a Refunds link in the organiser navigation", async () => {
+    it("has no Refunds item in the organiser navigation (Figma nav)", async () => {
         const { wrapper } = await open();
-        const link = wrapper
-            .findAll("nav[aria-label=Organiser] a")
-            .find((a) => a.text().includes("Refunds"));
-        expect(link.attributes("href")).toBe("/admin/refunds");
+        const items = wrapper.findAll("nav[aria-label=Organiser] a").map((a) => a.text());
+        expect(items).toEqual(["Events", "Bookings", "Reports", "Settings"]);
     });
 });
 
@@ -266,7 +264,10 @@ describe("Refunds states", () => {
         const spy = vi.spyOn(service, "listAdminRefunds").mockRejectedValueOnce(new Error("x"));
         const { wrapper } = await open();
         expect(wrapper.text()).toContain("We could not load the refunds");
-        await wrapper.find("button").trigger("click");
+        await wrapper
+            .findAll("button")
+            .find((b) => b.text() === "Try again")
+            .trigger("click");
         await settle();
         expect(spy).toHaveBeenCalledTimes(2);
         expect(rows(wrapper)).toHaveLength(9);
