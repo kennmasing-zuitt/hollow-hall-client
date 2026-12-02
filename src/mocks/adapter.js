@@ -27,7 +27,7 @@ import {
     resetEnquiries,
 } from "./enquiries.js";
 import { mockEvents } from "./events.js";
-import { createHold, getHold, releaseHold, resetHolds } from "./holds.js";
+import { createHold, getHold, releaseHold, resetHolds, updateHold } from "./holds.js";
 import { createPayment, getPayment, getPaymentOptions, resetPayments } from "./payments.js";
 import { listAdminRefunds, retryAdminRefund } from "./refunds.js";
 import { validateEmail, validateName, validatePassword } from "../utils/authForm.js";
@@ -243,6 +243,14 @@ const routes = [
         path: /^\/holds\/([^/]+)$/,
         auth: true,
         handle: ({ params }) => getHold(decodeURIComponent(params[0]), currentUser()),
+    },
+    // EBS-39: changing the tickets on a hold keeps its deadline.
+    {
+        method: "put",
+        path: /^\/holds\/([^/]+)$/,
+        auth: true,
+        handle: ({ params, body }) =>
+            updateHold(decodeURIComponent(params[0]), body, currentUser()),
     },
     {
         method: "delete",

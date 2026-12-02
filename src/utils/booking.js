@@ -3,6 +3,8 @@ import { formatDate, formatMonthDay } from "./format.js";
 
 export const MIN_QTY = 1;
 export const MAX_QTY = 6;
+// Checkout takes at most 4 tickets per order, all tiers together (Figma 42-827 footnote).
+export const ORDER_MAX = 4;
 
 // A whole number from `min` (1 unless told otherwise) to `max`. Anything that is not a number
 // becomes `min`.
@@ -133,13 +135,36 @@ export function totalForQuantities(event, quantities) {
     }, 0);
 }
 
-// The most one tier's stepper may reach: the tickets left in the tier, and 6 tickets per order
-// minus those already chosen in the other tiers.
-export function lineMax(tier, quantities) {
+// The most one tier's stepper may reach: the tickets left in the tier, and `cap` tickets per
+// order (6 on the event page, 4 at checkout) minus those already chosen in the other tiers.
+export function lineMax(tier, quantities, cap = MAX_QTY) {
     const others = ticketCount(quantities) - Math.max(0, Number(quantities?.[tier.id]) || 0);
-    const room = Math.max(0, MAX_QTY - others);
+    const room = Math.max(0, cap - others);
     const left = Number(tier?.remaining);
     return Number.isFinite(left) && left >= 0 ? Math.min(left, room) : room;
+}
+
+// Reads "vip:1,ga:2" (the checkout link) into [{ tierId, qty }]. Bad parts are dropped.
+export function parseLines(value) {
+    return String(value ?? "")
+        .split(",")
+        .map((part) => part.split(":"))
+        .map(([tierId, qty]) => ({ tierId: (tierId ?? "").trim(), qty: Math.floor(Number(qty)) }))
+        .filter((line) => line.tierId && Number.isFinite(line.qty) && line.qty > 0);
+}
+
+// Keeps the first `cap` tickets, in the order given (the admin tier order on the event page).
+// Lines with nothing left are dropped. Returns a new array.
+export function clampLines(lines, cap = ORDER_MAX) {
+    let room = cap;
+    const kept = [];
+    for (const line of lines ?? []) {
+        const qty = Math.min(Math.max(0, Math.floor(Number(line.qty) || 0)), room);
+        if (qty <= 0) continue;
+        kept.push({ ...line, qty });
+        room -= qty;
+    }
+    return kept;
 }
 
 // The tiers with at least one ticket chosen, in the admin order: [{ tier, qty }].

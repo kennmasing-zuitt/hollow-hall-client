@@ -110,8 +110,8 @@
     onBeforeUnmount(stopWatching);
 
     // Book goes to checkout; the sign-in guard sends guests to Sign in first.
-    // TODO(EBS-39): Checkout step 01 reads several lines. Until then it reads `tier` and `qty`
-    // (the first chosen tier) and ignores `lines`.
+    // `lines` carries every chosen tier (checkout step 01 reads it and keeps the first 4 tickets);
+    // `tier` and `qty` (the first chosen tier) stay for links made before.
     function book() {
         if (!canBook.value) return;
         const lines = chosenLines(event.value, quantities.value);

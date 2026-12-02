@@ -3,7 +3,7 @@ import { api } from "../src/api.js";
 import { setMockPaymentProvider } from "../src/mocks/payments.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { createCardToken } from "../src/payments/provider.js";
-import { createHold, fetchHold } from "../src/services/checkout.js";
+import { createHold, fetchHold, updateHold } from "../src/services/checkout.js";
 import { fetchPayment, fetchPaymentOptions, startPayment } from "../src/services/payments.js";
 import { resetEnvironment } from "./helpers.js";
 
@@ -93,7 +93,41 @@ describe("starting a payment", () => {
     });
 });
 
+describe("an empty hold", () => {
+    it("cannot be paid for: 422 and no payment or booking", async () => {
+        const hold = await makeHold();
+        await updateHold(hold.id, []);
+        expect(await status(startPayment(hold.id, { method: "gcash" }))).toBe(422);
+        try {
+            await startPayment(hold.id, { method: "gcash" });
+        } catch (error) {
+            expect(error.response.data.message).toBe("Choose at least one ticket.");
+        }
+        expect((await fetchHold(hold.id)).status).toBe("active");
+        const list = await api.get("/bookings");
+        expect(JSON.stringify(list.data)).not.toContain('"total":0');
+    });
+});
+
 describe("finishing a payment", () => {
+    it("makes a booking whose total is the hold total, also for mixed tiers", async () => {
+        const hold = await createHold({
+            eventId: "1",
+            lines: [
+                { tierId: "vip", qty: 2 },
+                { tierId: "ga", qty: 2 },
+            ],
+        });
+        const started = await startPayment(hold.id, { method: "gcash" });
+        expect(started.amount).toBe(hold.total);
+        vi.setSystemTime(Date.now() + 1600);
+        const done = await fetchPayment(started.id);
+        const { booking } = (await api.get(`/bookings/${done.bookingRef}`)).data;
+        expect(booking.total).toBe(hold.total);
+        expect(booking.total).toBe(2 * 12500 + 2 * 2500);
+        expect(booking.items).toEqual(hold.items);
+    });
+
     it("succeeds after about 1.5 seconds and makes a pending booking", async () => {
         const hold = await makeHold();
         const started = await startPayment(hold.id, { method: "gcash" });

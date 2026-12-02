@@ -8,6 +8,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat("en-PH", {
     weekday: "short",
     month: "short",
     day: "numeric",
+    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
@@ -23,6 +24,7 @@ function getParts(value) {
     return {
         date: `${parts.weekday}, ${parts.month} ${parts.day}`.toUpperCase(),
         mixed: `${parts.weekday}, ${parts.month} ${parts.day}`,
+        mixedYear: `${parts.weekday}, ${parts.month} ${parts.day}, ${parts.year}`,
         short: `${parts.month} ${parts.day}`.toUpperCase(),
         monthDay: `${parts.month} ${parts.day.padStart(2, "0")}`.toUpperCase(),
         dotted: `${parts.weekday}. ${parts.month}. ${parts.day}`.toUpperCase(),
@@ -38,6 +40,11 @@ export function formatDate(value) {
 // "Sat, Apr 18" (mixed case, for lines that are not set in capitals)
 export function formatDateMixed(value) {
     return getParts(value)?.mixed ?? "";
+}
+
+// "Sat, Apr 18, 2026" (mixed case, with the year: the checkout date row and strip)
+export function formatDateYear(value) {
+    return getParts(value)?.mixedYear ?? "";
 }
 
 // "SAT. APR. 18" (the event page sub-bar)

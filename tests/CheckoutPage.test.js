@@ -56,66 +56,76 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
+const stepperOf = (wrapper, tierName) =>
+    wrapper.findAll(".tier").find((row) => row.get(".tier-name").text() === tierName);
+const valueOf = (row) => row.get(".stepper-value").text();
+const holdPuts = () => api.put.mock.calls.filter(([url]) => url.startsWith("/holds/"));
+
 describe("CheckoutPage hold time", () => {
-    it("tells a general admission buyer the hold is 20 minutes", async () => {
+    it("counts down 20 minutes for a general admission buyer", async () => {
         const { wrapper } = await open("/events/1/checkout?tier=ga&qty=1");
-        const note = wrapper.get("[data-test=hold-note]").text();
-        expect(note).toBe("We hold these tickets for 20 minutes.");
-        expect(wrapper.get("[data-test=checkout-tier]").text()).toContain("General admission");
+        expect(time(wrapper)).toBe("20:00");
     });
 
-    it("tells a VIP buyer the hold is 30 minutes", async () => {
+    it("counts down 30 minutes for a VIP buyer", async () => {
         const { wrapper } = await open("/events/1/checkout?tier=vip&qty=1");
-        expect(wrapper.get("[data-test=hold-note]").text()).toBe(
-            "We hold these tickets for 30 minutes.",
-        );
+        expect(time(wrapper)).toBe("30:00");
+    });
+
+    it("holds for 30 minutes when the order has a VIP ticket among others", async () => {
+        const { wrapper } = await open("/events/1/checkout?lines=vip:1,ga:1");
         expect(time(wrapper)).toBe("30:00");
     });
 });
 
 describe("CheckoutPage review", () => {
-    it("shows the event, one tier, the quantity, what is included and the total", async () => {
+    it("shows the strip, the picker and the summary, and no title, ticket card or purchaser", async () => {
         const { wrapper } = await open("/events/1/checkout?tier=ga&qty=2");
-        expect(wrapper.get("h1").text()).toBe("Review your tickets");
-        expect(wrapper.text()).toContain("WAKAS AT SIMULA");
-        expect(wrapper.text()).toContain("SMDC Festival Grounds");
-        expect(wrapper.text()).toContain("PHT");
-        const tier = wrapper.get("[data-test=checkout-tier]").text();
-        expect(tier).toContain("General admission");
-        expect(tier).toContain("2 tickets");
-        expect(tier).toContain("Entry to the event");
-        expect(tier).toContain("E-ticket by email");
-        expect(tier).not.toContain("VIP lane");
-        expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(5000));
-        expect(wrapper.text()).toContain("You won't be charged yet.");
+        expect(wrapper.get("[data-test=strip-label]").text()).toBe("SB19 · WAKAS AT SIMULA");
+        expect(wrapper.get("[data-test=strip-when]").text()).toContain("SMDC Festival Grounds");
+        expect(wrapper.get("[data-test=strip-when]").text()).toContain("PHT");
+        expect(wrapper.findAll("h1")).toHaveLength(1);
+        expect(wrapper.get("h1").classes()).toContain("visually-hidden");
+        expect(wrapper.text()).not.toContain("Review your tickets");
+        expect(wrapper.find(".purchaser").exists()).toBe(false);
+        expect(wrapper.find("[data-test=checkout-tier]").exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("Cancel and give the tickets back");
+        expect(wrapper.findAll(".tier")).toHaveLength(4);
+    });
+
+    it("puts CONTINUE and the note inside the sticky panel, and it is the only red button", async () => {
+        const { wrapper } = await open("/events/1/checkout?tier=ga&qty=2");
+        const panel = wrapper.get("[data-test=summary-panel]");
+        expect(panel.findAll(".btn-primary")).toHaveLength(1);
+        expect(panel.text()).toContain("Continue to payment");
+        expect(panel.text()).toContain("You won't be charged yet.");
         expect(wrapper.findAll(".btn-primary")).toHaveLength(1);
+        const grid = wrapper.get(".checkout-grid");
+        expect(grid.element.children).toHaveLength(2);
+        expect(grid.element.children[1]).toBe(panel.element);
+        const source = readFileSync(resolve("src/components/checkout/CheckoutSummary.vue"), "utf8");
+        expect(source).toMatch(/position:\s*sticky/);
     });
 
-    it("shows the VIP lane label, the VIP benefits and a 30 minute countdown", async () => {
-        const { wrapper } = await open("/events/1/checkout?tier=vip&qty=1");
-        const tier = wrapper.get("[data-test=checkout-tier]").text();
-        expect(tier).toContain("VIP lane");
-        expect(tier).toContain("1 ticket");
-        expect(tier).toContain("Front pit standing");
-        expect(tier).toContain("General admission included");
-        expect(time(wrapper)).toBe("30:00");
+    it("shows the summary from the server: lines, delivery and total", async () => {
+        const { wrapper } = await open("/events/1/checkout?tier=ga&qty=1");
+        const panel = wrapper.get("[data-test=summary-panel]").text();
+        expect(panel).toContain("1 × General admission");
+        expect(panel).toContain("Delivery · e-ticket");
+        expect(panel).toContain(formatPrice(2500));
+        expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(2500));
     });
 
-    it("shows the purchaser and no inputs for guest names", async () => {
-        const { wrapper } = await open("/events/1/checkout?tier=ga&qty=4");
-        const text = wrapper.get(".purchaser").text();
-        expect(text).toContain("Kenneth Masing");
-        expect(text).toContain("kenneth.masing@example.com");
-        expect(text).toContain("+63 917 555 0142");
-        expect(text).toContain("We do not need the name of each guest");
-        expect(wrapper.find("input").exists()).toBe(false);
-        expect(wrapper.find("textarea").exists()).toBe(false);
-        expect(wrapper.get(".purchaser a").attributes("href")).toBe("/account/profile");
+    it("starts from ?lines with the steppers set, and keeps the first 4 tickets", async () => {
+        const { wrapper } = await open("/events/1/checkout?lines=vip:2,ga:4");
+        expect(valueOf(stepperOf(wrapper, "VIP standing"))).toBe("2");
+        expect(valueOf(stepperOf(wrapper, "General admission"))).toBe("2");
+        expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(12500 * 2 + 5000));
     });
 
-    it("clamps a bad quantity in the link to 1 to 6", async () => {
+    it("clamps a bad quantity in an older link to 1 to 4", async () => {
         const { wrapper } = await open("/events/1/checkout?tier=ga&qty=99");
-        expect(wrapper.get("[data-test=checkout-tier]").text()).toContain("6 tickets");
+        expect(valueOf(stepperOf(wrapper, "General admission"))).toBe("4");
     });
 
     it("shows the total the server sent, not price times quantity", async () => {
@@ -133,15 +143,86 @@ describe("CheckoutPage review", () => {
         expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(4321));
         expect(wrapper.text()).toContain(formatPrice(4000));
         expect(wrapper.text()).toContain(formatPrice(321));
-        expect(wrapper.text()).not.toContain(formatPrice(5000));
+        expect(wrapper.get("[data-test=summary-panel]").text()).not.toContain(formatPrice(5000));
     });
 
     it("does no price arithmetic in the page or the summary", () => {
-        for (const file of ["pages/CheckoutPage.vue", "components/checkout/ReviewSummary.vue"]) {
+        for (const file of [
+            "pages/CheckoutPage.vue",
+            "components/checkout/ReviewSummary.vue",
+            "components/checkout/CheckoutSummary.vue",
+        ]) {
             const source = readFileSync(resolve("src", file), "utf8");
             expect(source).not.toContain("totalFor");
             expect(source).not.toMatch(/\.price\b/);
         }
+    });
+});
+
+describe("CheckoutPage changing the tickets", () => {
+    it("sends a PUT (not a second POST), takes the total from the server and keeps the deadline", async () => {
+        vi.spyOn(api, "post");
+        vi.spyOn(api, "put");
+        const { wrapper, router } = await open("/events/1/checkout?lines=ga:1");
+        expect(valueOf(stepperOf(wrapper, "General admission"))).toBe("1");
+        expect(valueOf(stepperOf(wrapper, "VIP standing"))).toBe("0");
+        await advance(65000);
+        expect(time(wrapper)).toBe("18:55");
+
+        await stepperOf(wrapper, "General admission").get("[aria-label^='More']").trigger("click");
+        await flushPromises();
+        expect(holdPosts()).toHaveLength(1);
+        expect(holdPuts()).toHaveLength(1);
+        expect(holdPuts()[0][0]).toBe(`/holds/${router.currentRoute.value.query.hold}`);
+        expect(holdPuts()[0][1]).toEqual({ lines: [{ tierId: "ga", qty: 2 }] });
+        expect(valueOf(stepperOf(wrapper, "General admission"))).toBe("2");
+        expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(5000));
+        expect(time(wrapper)).toBe("18:55");
+    });
+
+    it("mixes tiers and adds the lines up on the server", async () => {
+        const { wrapper } = await open("/events/1/checkout?lines=ga:1");
+        await stepperOf(wrapper, "VIP standing").get("[aria-label^='More']").trigger("click");
+        await flushPromises();
+        const panel = wrapper.get("[data-test=summary-panel]").text();
+        expect(panel).toContain("1 × VIP standing");
+        expect(panel).toContain("1 × General admission");
+        expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(15000));
+    });
+
+    it("stops at 4 tickets in all: the plus buttons go off, the minus buttons stay", async () => {
+        const four = await open("/events/1/checkout?lines=ga:4");
+        const gaRow = stepperOf(four.wrapper, "General admission");
+        const vipRow = stepperOf(four.wrapper, "VIP standing");
+        expect(gaRow.get("[aria-label^='More']").attributes("disabled")).toBeDefined();
+        expect(vipRow.get("[aria-label^='More']").attributes("disabled")).toBeDefined();
+        expect(gaRow.get("[aria-label^='Fewer']").attributes("disabled")).toBeUndefined();
+        four.wrapper.unmount();
+
+        const mixed = await open("/events/1/checkout?lines=vip:2,ga:2");
+        const vip = stepperOf(mixed.wrapper, "VIP standing");
+        expect(vip.get("[aria-label^='More']").attributes("disabled")).toBeDefined();
+        expect(vip.get("[aria-label^='Fewer']").attributes("disabled")).toBeUndefined();
+    });
+
+    it("shows a total of 0 and turns CONTINUE off when every ticket is taken out", async () => {
+        const { wrapper } = await open("/events/1/checkout?lines=ga:1");
+        await stepperOf(wrapper, "General admission").get("[aria-label^='Fewer']").trigger("click");
+        await flushPromises();
+        expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(0));
+        expect(wrapper.find("[data-test=summary-panel] .ts-line").exists()).toBe(false);
+        expect(wrapper.get(".btn-primary").attributes("disabled")).toBeDefined();
+    });
+
+    it("puts the steppers back and says so when the server refuses", async () => {
+        const { wrapper } = await open("/events/1/checkout?lines=ga:1");
+        vi.spyOn(api, "put").mockRejectedValue({
+            response: { status: 422, data: { message: "Nope." } },
+        });
+        await stepperOf(wrapper, "General admission").get("[aria-label^='More']").trigger("click");
+        await flushPromises();
+        expect(valueOf(stepperOf(wrapper, "General admission"))).toBe("1");
+        expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(2500));
     });
 });
 
@@ -150,7 +231,7 @@ describe("CheckoutPage hold and countdown", () => {
         vi.spyOn(api, "post");
         const { wrapper, router } = await open("/events/1/checkout?tier=ga&qty=2");
         expect(holdPosts()).toHaveLength(1);
-        expect(holdPosts()[0][1]).toEqual({ eventId: "1", tierId: "ga", qty: 2 });
+        expect(holdPosts()[0][1]).toEqual({ eventId: "1", lines: [{ tierId: "ga", qty: 2 }] });
         const { query } = router.currentRoute.value;
         expect(query.hold).toMatch(/^hold_/);
         expect(query.tier).toBe("ga");
@@ -174,6 +255,7 @@ describe("CheckoutPage hold and countdown", () => {
         expect(holdPosts()).toHaveLength(0);
         expect(time(wrapper)).toBe("18:55");
         expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(5000));
+        expect(valueOf(stepperOf(wrapper, "General admission"))).toBe("2");
     });
 
     it("opens the Time's up dialog when time runs out", async () => {
@@ -213,22 +295,23 @@ describe("CheckoutPage hold and countdown", () => {
         expect(query.tier).toBe("vip");
         expect(wrapper.find("[role=dialog]").exists()).toBe(false);
         expect(time(wrapper)).toBe("30:00");
-        expect(wrapper.get("[data-test=checkout-tier]").text()).toContain("3 tickets");
+        expect(valueOf(stepperOf(wrapper, "VIP standing"))).toBe("3");
+    });
+
+    it("Hold them again keeps a mix of tiers", async () => {
+        const { wrapper } = await open("/events/1/checkout?lines=vip:1,ga:2");
+        await advance(30 * MINUTE + 1000);
+        expect(wrapper.get("[role=dialog]").text()).toContain(
+            "1 × VIP standing, 2 × General admission",
+        );
+        await button(wrapper, "Hold them again").trigger("click");
+        await flushPromises();
+        expect(valueOf(stepperOf(wrapper, "VIP standing"))).toBe("1");
+        expect(valueOf(stepperOf(wrapper, "General admission"))).toBe("2");
     });
 });
 
 describe("CheckoutPage actions", () => {
-    it("Cancel releases the hold and goes back to the event page", async () => {
-        const { wrapper, router } = await open("/events/1/checkout?tier=ga&qty=2");
-        const id = router.currentRoute.value.query.hold;
-        await button(wrapper, "Cancel").trigger("click");
-        await flushPromises();
-        expect(router.currentRoute.value.name).toBe("EventDetail");
-        expect(router.currentRoute.value.params.id).toBe("1");
-        const { data } = await api.get(`/holds/${id}`);
-        expect(data.hold.status).toBe("released");
-    });
-
     it("Continue to payment goes to the payment placeholder", async () => {
         const { wrapper, router } = await open("/events/1/checkout?tier=ga&qty=2");
         const id = router.currentRoute.value.query.hold;
@@ -236,6 +319,11 @@ describe("CheckoutPage actions", () => {
         await flushPromises();
         expect(router.currentRoute.value.name).toBe("CheckoutPayment");
         expect(router.currentRoute.value.query.hold).toBe(id);
+    });
+
+    it("has no cancel link", async () => {
+        const { wrapper } = await open("/events/1/checkout?tier=ga&qty=2");
+        expect(button(wrapper, "Cancel")).toBeNull();
     });
 });
 
@@ -263,7 +351,7 @@ describe("CheckoutPage states", () => {
         await wrapper.get("[role=alert] button").trigger("click");
         await flushPromises();
         expect(wrapper.find("[role=alert]").exists()).toBe(false);
-        expect(wrapper.get("[data-test=checkout-tier]").exists()).toBe(true);
+        expect(wrapper.findAll(".tier")).toHaveLength(4);
     });
 
     it("says the tickets are not available (409) and links back to the event", async () => {

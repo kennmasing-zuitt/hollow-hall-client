@@ -6,7 +6,7 @@
 // memory only: app code stores nothing. resetHolds() clears both.
 //
 // TODO(EBS-10): paths, field names and the hold shape are guesses until the backend exists.
-import { isSelectable, MAX_QTY, MIN_QTY, tierType } from "../utils/booking.js";
+import { isSelectable, MIN_QTY, ORDER_MAX, tierType } from "../utils/booking.js";
 import { holdMinutesFor } from "../utils/hold.js";
 import { mockEvents } from "./events.js";
 
@@ -55,6 +55,19 @@ export function inclusionsOf(tier) {
     ];
 }
 
+// The event as the checkout page needs it: the tiers (with what is left now), the acts and the
+// gates time, so the page can show the ticket rows without a second request.
+// TODO(EBS-39): the shape of `hold.event` is a guess until the backend exists.
+function eventOf(hold) {
+    const live = mockEvents.find((e) => e.id === hold.eventId);
+    return {
+        ...hold.event,
+        acts: live?.acts ?? [],
+        doorsAt: live?.doorsAt ?? null,
+        tiers: (live?.tiers ?? []).map((tier) => ({ ...tier })),
+    };
+}
+
 // The hold as the client sees it: no owner, and "expired" once the deadline has passed.
 function present(hold) {
     const rest = { ...hold };
@@ -62,6 +75,7 @@ function present(hold) {
     const expired = hold.status === "active" && Date.now() >= new Date(hold.expiresAt).getTime();
     return {
         ...rest,
+        event: eventOf(hold),
         status: expired ? "expired" : hold.status,
         serverNow: new Date().toISOString(),
     };
@@ -80,57 +94,128 @@ export function markHoldPaid(hold) {
     save();
 }
 
-// POST /holds { eventId, tierId, qty }
+// The lines of a request: `lines: [{ tierId, qty }]`, or the older `tierId` and `qty`.
+function linesOf(body) {
+    if (Array.isArray(body?.lines)) return body.lines;
+    return [{ tierId: body?.tierId, qty: body?.qty }];
+}
+
+const tooMany = (most) => ({
+    message: `Choose between ${MIN_QTY} and ${most} tickets.`,
+    errors: { qty: "Invalid quantity." },
+});
+
+// Checks the lines against the event and works out the hold's items and total. The same tier
+// twice is added together. Quantity 0 drops a line (and with `allowEmpty` all of them may go).
+// Returns [status, body] on a problem, else { items, total, tiers }.
+function priceLines(event, rawLines, { allowEmpty }) {
+    const wanted = new Map();
+    for (const raw of rawLines) {
+        const tierId = String(raw?.tierId ?? "");
+        const qty = Number(raw?.qty);
+        if (!Number.isInteger(qty) || qty < 0) return [422, tooMany(ORDER_MAX)];
+        if (qty > 0 || !wanted.has(tierId)) wanted.set(tierId, (wanted.get(tierId) ?? 0) + qty);
+    }
+
+    const tiers = [];
+    const items = [];
+    let count = 0;
+    let total = 0;
+    for (const [tierId, qty] of wanted) {
+        const tier = event.tiers.find((t) => t.id === tierId);
+        if (!tier || event.soldOut || event.status === "cancelled" || !isSelectable(tier)) {
+            return [409, { message: "Those tickets are not available any more." }];
+        }
+        if (qty === 0) continue;
+        const most = Number.isFinite(tier.remaining)
+            ? Math.min(ORDER_MAX, tier.remaining)
+            : ORDER_MAX;
+        if (qty > most) return [422, tooMany(most)];
+        count += qty;
+        total += tier.price * qty;
+        tiers.push(tier);
+        items.push({ tierId: tier.id, name: tier.name, qty });
+    }
+    if (count > ORDER_MAX) {
+        return [
+            422,
+            {
+                message: `You can hold up to ${ORDER_MAX} tickets per order.`,
+                errors: { qty: "Too many tickets." },
+            },
+        ];
+    }
+    if (count === 0 && !allowEmpty) return [422, tooMany(ORDER_MAX)];
+    return { items, total, tiers, count };
+}
+
+// What the hold holds, in the shape the client reads: `items`, the summary `lines`, `total`,
+// and `tier` / `qty` (the first tier and all the tickets) for the pages that read one tier.
+function fill(hold, priced, event) {
+    const first = priced.tiers[0];
+    hold.items = priced.items;
+    hold.qty = priced.count;
+    hold.total = priced.total;
+    hold.lines = [
+        ...priced.items.map((item) => ({
+            label: `${item.qty} × ${item.name}`,
+            amount: item.qty * event.tiers.find((t) => t.id === item.tierId).price,
+        })),
+        ...(priced.items.length ? [{ label: "Delivery · e-ticket", amount: 0 }] : []),
+    ];
+    if (first) {
+        hold.tierId = first.id;
+        hold.tier = {
+            id: first.id,
+            name: first.name,
+            type: tierType(first),
+            vip: tierType(first) === "vip",
+            inclusions: inclusionsOf(first),
+        };
+    }
+}
+
+// POST /holds { eventId, lines: [{ tierId, qty }] }  (or { eventId, tierId, qty })
 export function createHold(body, user) {
     const event = mockEvents.find((e) => e.id === String(body?.eventId ?? ""));
     if (!event) return [404, { message: "Event not found." }];
 
-    const tier = event.tiers.find((t) => t.id === String(body?.tierId ?? ""));
-    if (!tier || event.soldOut || event.status === "cancelled" || !isSelectable(tier)) {
-        return [409, { message: "Those tickets are not available any more." }];
-    }
+    const priced = priceLines(event, linesOf(body), { allowEmpty: false });
+    if (Array.isArray(priced)) return priced;
 
-    const qty = Number(body?.qty);
-    const most = Number.isFinite(tier.remaining) ? Math.min(MAX_QTY, tier.remaining) : MAX_QTY;
-    if (!Number.isInteger(qty) || qty < MIN_QTY || qty > most) {
-        return [
-            422,
-            {
-                message: `Choose between ${MIN_QTY} and ${most} tickets.`,
-                errors: { qty: "Invalid quantity." },
-            },
-        ];
-    }
-
-    const holdMinutes = holdMinutesFor(tier);
-    const total = tier.price * qty;
+    // The hold runs for the longest time any chosen tier needs (VIP 30 minutes).
+    const holdMinutes = Math.max(...priced.tiers.map(holdMinutesFor));
     const hold = {
         id: newId(),
         userId: user.id,
         eventId: event.id,
-        tierId: tier.id,
-        qty,
         status: "active",
         expiresAt: new Date(Date.now() + holdMinutes * MINUTE_MS).toISOString(),
         holdMinutes,
         event: { id: event.id, title: event.title, startsAt: event.startsAt, venue: event.venue },
-        tier: {
-            id: tier.id,
-            name: tier.name,
-            type: tierType(tier),
-            vip: tierType(tier) === "vip",
-            inclusions: inclusionsOf(tier),
-        },
-        lines: [
-            { label: `${qty} × ${tier.name}`, amount: total },
-            { label: "Delivery · e-ticket", amount: 0 },
-        ],
-        total,
         purchaser: { name: user.name, email: user.email, mobile: user.mobile ?? "" },
     };
+    fill(hold, priced, event);
     load().push(hold);
     save();
     return [201, { hold: present(hold) }];
+}
+
+// PUT /holds/:id { lines: [{ tierId, qty }] }
+// Changes the tickets and works out the total again. The deadline stays: changing the number of
+// tickets does not give more time. An empty list is allowed (the page shows a total of 0).
+export function updateHold(id, body, user) {
+    const hold = find(id, user);
+    if (!hold) return [404, { message: "Hold not found." }];
+    if (present(hold).status !== "active") {
+        return [410, { message: "This hold has ended." }];
+    }
+    const event = mockEvents.find((e) => e.id === hold.eventId);
+    const priced = priceLines(event, linesOf(body), { allowEmpty: true });
+    if (Array.isArray(priced)) return priced;
+    fill(hold, priced, event);
+    save();
+    return [200, { hold: present(hold) }];
 }
 
 // GET /holds/:id

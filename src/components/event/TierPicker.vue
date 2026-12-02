@@ -1,7 +1,7 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { isSelectable, lineMax, orderedTiers, tierMeta } from "../../utils/booking.js";
+    import { isSelectable, lineMax, MAX_QTY, orderedTiers, tierMeta } from "../../utils/booking.js";
     import PriceText from "../Price.vue";
     import QtyStepper from "./QtyStepper.vue";
 
@@ -13,6 +13,10 @@
         modelValue: { type: Object, default: () => ({}) },
         // Where the Enquire link of an "on request" tier goes.
         eventId: { type: String, default: "" },
+        // Most tickets one order may hold, all tiers together: 6 on the event page, 4 at checkout.
+        cap: { type: Number, default: MAX_QTY },
+        // "checkout" is the taller list of Figma 42-827 (78px rows, 17px names).
+        variant: { type: String, default: "" },
     });
     const emit = defineEmits(["update:modelValue"]);
 
@@ -28,7 +32,12 @@
 
 <template>
     <p v-if="!sorted.length" class="mono tiers-empty">No tickets on sale yet.</p>
-    <ul v-else class="tiers" aria-label="Ticket type">
+    <ul
+        v-else
+        class="tiers"
+        :class="{ 'tiers--checkout': variant === 'checkout' }"
+        aria-label="Ticket type"
+    >
         <li
             v-for="(tier, index) in sorted"
             :key="tier.id"
@@ -66,7 +75,7 @@
                     class="tier-action tier-stepper"
                     size="sm"
                     :min="0"
-                    :max="lineMax(tier, modelValue)"
+                    :max="lineMax(tier, modelValue, cap)"
                     :label="`${tier.name} quantity`"
                     :noun="`${tier.name} tickets`"
                     :disabled="!isSelectable(tier)"
@@ -99,6 +108,25 @@
     }
     .tier:first-child {
         border-top: 1px solid var(--ah-rule);
+    }
+    /* Checkout (Figma 42-827): rows 78px tall, names 17px, no rule above the first row. */
+    .tiers--checkout .tier {
+        min-height: 78px;
+        padding: 0;
+    }
+    .tiers--checkout .tier:first-child {
+        border-top: 0;
+    }
+    .tiers--checkout .tier-name {
+        font-size: 1.0625rem;
+    }
+    .tiers--checkout .tier-price {
+        font-size: 0.9375rem;
+        letter-spacing: 0.04em;
+    }
+    .tiers--checkout .chip {
+        font-size: 0.6875rem;
+        letter-spacing: 0.2em;
     }
     .tier-main {
         grid-area: main;
@@ -165,6 +193,9 @@
         }
         .tier-price {
             justify-self: start;
+        }
+        .tiers--checkout .tier {
+            padding: 15px 0;
         }
     }
 </style>

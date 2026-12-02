@@ -1,18 +1,23 @@
 <script setup>
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import CheckoutSteps from "../components/checkout/CheckoutSteps.vue";
-    import HoldCountdown from "../components/checkout/HoldCountdown.vue";
-    import PurchaserDetails from "../components/checkout/PurchaserDetails.vue";
-    import ReviewSummary from "../components/checkout/ReviewSummary.vue";
+    import CheckoutPicker from "../components/checkout/CheckoutPicker.vue";
+    import CheckoutStrip from "../components/checkout/CheckoutStrip.vue";
+    import CheckoutSummary from "../components/checkout/CheckoutSummary.vue";
     import TimesUpDialog from "../components/checkout/TimesUpDialog.vue";
-    import DateTime from "../components/DateTime.vue";
     import EmptyState from "../components/state/EmptyState.vue";
     import ErrorState from "../components/state/ErrorState.vue";
     import LoadingState from "../components/state/LoadingState.vue";
     import { notify } from "../notify.js";
-    import { createHold, fetchHold, releaseHold } from "../services/checkout.js";
-    import { clampQty, tierType, tierTypeLabel } from "../utils/booking.js";
+    import { createHold, fetchHold, updateHold } from "../services/checkout.js";
+    import {
+        clampLines,
+        clampQty,
+        orderedTiers,
+        ORDER_MAX,
+        parseLines,
+        ticketCount,
+    } from "../utils/booking.js";
     import { clockOffset } from "../utils/hold.js";
 
     const route = useRoute();
@@ -23,10 +28,16 @@
     const problem = ref("");
     const hold = ref(null);
     const offset = ref(0);
-    const busy = ref(false);
+    // What the steppers show, `{ tierId: n }`. It moves at once; the hold follows from the server.
+    const quantities = ref({});
+    const updating = ref(false);
 
     const eventId = computed(() => String(route.params.id));
-    const pageTitle = computed(() => hold.value?.event.title ?? "");
+    const count = computed(() => ticketCount(quantities.value));
+    // What the hold holds, for the Time's up dialog: "2 × VIP standing, 1 × General admission".
+    const choiceText = computed(() =>
+        (hold.value?.items ?? []).map((item) => `${item.qty} × ${item.name}`).join(", "),
+    );
 
     // Only the latest request may change the page.
     let requestId = 0;
@@ -56,16 +67,19 @@
     function show(data) {
         hold.value = data;
         offset.value = clockOffset(data.serverNow);
+        quantities.value = Object.fromEntries(
+            (data.items ?? []).map((item) => [item.tierId, item.qty]),
+        );
         state.value = data.status === "expired" ? "expired" : "ready";
     }
 
     // Makes a new hold and puts its id in the address, so a reload finds the same hold.
-    async function startHold(choice) {
+    async function startHold(lines) {
         const id = ++requestId;
         state.value = "loading";
         loadingLabel.value = "Holding your tickets";
         try {
-            const data = await createHold({ eventId: eventId.value, ...choice });
+            const data = await createHold({ eventId: eventId.value, lines });
             if (!alive || id !== requestId) return;
             if (data.status !== "active") throw new Error("The hold is not active.");
             show(data);
@@ -96,49 +110,83 @@
         }
     }
 
+    // The tickets in the address: ?lines=vip:1,ga:2 from the event page, or the older
+    // ?tier=ga&qty=2. The event page allows 6 tickets, checkout 4: the first 4 are kept.
+    function linesFromAddress() {
+        const lines = parseLines(route.query.lines);
+        if (lines.length) return clampLines(lines, ORDER_MAX);
+        return [
+            {
+                tierId: String(route.query.tier ?? ""),
+                qty: clampQty(route.query.qty, ORDER_MAX),
+            },
+        ];
+    }
+
     function load() {
         const holdId = String(route.query.hold ?? "");
         if (holdId) return openHold(holdId);
-        return startHold({
-            tierId: String(route.query.tier ?? ""),
-            qty: clampQty(route.query.qty),
-        });
+        return startHold(linesFromAddress());
     }
 
-    // Only a new event, tier or quantity reloads. Adding ?hold to the address does not, and
+    // Only a new event or a new choice reloads. Adding ?hold to the address does not, and
     // leaving the page (route changes before this component goes away) must not make a hold.
     watch(
-        [() => route.params.id, () => route.query.tier, () => route.query.qty],
+        [
+            () => route.params.id,
+            () => route.query.tier,
+            () => route.query.qty,
+            () => route.query.lines,
+        ],
         () => {
             if (route.name === "Checkout") load();
         },
         { immediate: true },
     );
 
-    // The old hold is dropped from the address and a new one is made with the same choice.
+    // The old hold is dropped from the address and a new one is made with the same tickets.
     async function holdAgain() {
-        const choice = { tierId: hold.value.tier.id, qty: hold.value.qty };
+        const lines = (hold.value.items ?? []).map((item) => ({
+            tierId: item.tierId,
+            qty: item.qty,
+        }));
         const query = { ...route.query };
         delete query.hold;
         await router.replace({ query });
-        await startHold(choice);
+        await startHold(lines.length ? lines : [{ tierId: hold.value.tier.id, qty: 1 }]);
     }
 
-    async function cancel() {
-        if (busy.value) return;
-        busy.value = true;
+    // A stepper moved. The server works out the new total and keeps the same deadline; requests
+    // go one after the other and only the newest answer counts.
+    async function change(next) {
+        const before = quantities.value;
+        quantities.value = next;
+        const id = ++requestId;
+        updating.value = true;
+        const lines = orderedTiers(hold.value.event.tiers)
+            .map((tier) => ({ tierId: tier.id, qty: Number(next[tier.id]) || 0 }))
+            .filter((line) => line.qty > 0);
         try {
-            await releaseHold(hold.value.id);
-            await router.push({ name: "EventDetail", params: { id: eventId.value } });
-        } catch {
-            notify().error("We could not cancel. Try again.");
+            const data = await updateHold(hold.value.id, lines);
+            if (!alive || id !== requestId) return;
+            show(data);
+        } catch (error) {
+            if (!alive || id !== requestId) return;
+            if (error.response?.status === 410) {
+                state.value = "expired";
+            } else {
+                quantities.value = before;
+                notify().error(
+                    error.response?.data?.message || "We could not change your tickets. Try again.",
+                );
+            }
         } finally {
-            busy.value = false;
+            if (alive && id === requestId) updating.value = false;
         }
     }
 
     function continueToPayment() {
-        if (state.value !== "ready") return;
+        if (state.value !== "ready" || count.value === 0 || updating.value) return;
         router.push({
             name: "CheckoutPayment",
             params: { id: eventId.value },
@@ -172,67 +220,28 @@
 
         <template v-else>
             <div :inert="state === 'expired' ? '' : undefined">
-                <div class="checkout-strip">
-                    <div class="checkout-event">
-                        <div class="label">{{ pageTitle }}</div>
-                        <div class="mono checkout-when">
-                            <DateTime :value="hold.event.startsAt" /> · {{ hold.event.venue }}
-                        </div>
-                    </div>
-                    <CheckoutSteps :current="1" />
-                    <HoldCountdown
-                        :expires-at="hold.expiresAt"
-                        :offset="offset"
-                        @expired="state = 'expired'"
-                    />
-                </div>
+                <CheckoutStrip
+                    :event="hold.event"
+                    :current="1"
+                    :expires-at="hold.expiresAt"
+                    :offset="offset"
+                    @expired="state = 'expired'"
+                />
 
                 <div class="checkout-body">
-                    <h1 class="display hollow checkout-title">Review your tickets</h1>
-
-                    <section class="checkout-block" aria-labelledby="tickets-heading">
-                        <h2 id="tickets-heading" class="label">Your tickets /</h2>
-                        <div class="checkout-tier" data-test="checkout-tier">
-                            <div v-if="tierType(hold.tier) === 'vip'" class="label vip-label">
-                                VIP lane
-                            </div>
-                            <div v-else class="label checkout-type">
-                                {{ tierTypeLabel(hold.tier) }}
-                            </div>
-                            <div class="checkout-tier-name">{{ hold.tier.name }}</div>
-                            <div class="mono checkout-qty">
-                                {{ hold.qty }} {{ hold.qty === 1 ? "ticket" : "tickets" }}
-                            </div>
-                            <ul v-if="hold.tier.inclusions?.length" class="checkout-inclusions">
-                                <li v-for="item in hold.tier.inclusions" :key="item">{{ item }}</li>
-                            </ul>
-                            <p class="mono checkout-hold-note" data-test="hold-note">
-                                We hold these tickets for {{ hold.holdMinutes }} minutes.
-                            </p>
-                        </div>
-                    </section>
-
-                    <PurchaserDetails class="checkout-block" :purchaser="hold.purchaser" />
-
-                    <ReviewSummary class="checkout-block" :lines="hold.lines" :total="hold.total" />
-
-                    <div class="checkout-actions">
-                        <button
-                            type="button"
-                            class="btn btn-primary checkout-continue"
-                            @click="continueToPayment"
-                        >
-                            Continue to payment
-                        </button>
-                        <p class="checkout-note">You won't be charged yet.</p>
-                        <button
-                            type="button"
-                            class="checkout-cancel"
-                            :disabled="busy"
-                            @click="cancel"
-                        >
-                            Cancel and give the tickets back
-                        </button>
+                    <h1 class="visually-hidden">Tickets</h1>
+                    <div class="checkout-grid">
+                        <CheckoutPicker
+                            :event="hold.event"
+                            :model-value="quantities"
+                            @update:model-value="change"
+                        />
+                        <CheckoutSummary
+                            :lines="hold.lines"
+                            :total="hold.total"
+                            :disabled="count === 0 || updating"
+                            @continue="continueToPayment"
+                        />
                     </div>
                 </div>
             </div>
@@ -242,6 +251,7 @@
                 :hold-minutes="hold.holdMinutes"
                 :qty="hold.qty"
                 :tier-name="hold.tier.name"
+                :summary="choiceText"
                 :event-id="eventId"
                 @again="holdAgain"
             />
@@ -253,87 +263,33 @@
     .checkout {
         padding-bottom: 128px;
     }
-    .checkout-strip {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 24px 48px;
-        padding: 32px 0;
-        border-bottom: 1px solid var(--ah-rule);
-    }
-    .checkout-when {
-        margin-top: 8px;
-        text-transform: uppercase;
-    }
+    /* Figma 42-827: the list at x 64 to 808, the panel at x 904 to 1344, both from y 255. */
     .checkout-body {
-        max-width: 720px;
-        margin-top: 48px;
+        margin-top: 64px;
     }
-    .checkout-title {
-        margin-bottom: 48px;
-        font-size: clamp(2.5rem, 8vw, 5rem);
-        line-height: 1;
+    .checkout-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
+        gap: 24px 96px;
+        align-items: start;
+        max-width: 1280px;
     }
-    .checkout-block {
-        margin-bottom: 48px;
+    @media (max-width: 1199.98px) {
+        .checkout-grid {
+            column-gap: 48px;
+        }
     }
-    .checkout-tier {
-        margin-top: 16px;
-        padding: 24px;
-        border: 1px solid var(--ah-rule);
-        background: var(--ah-stage);
-    }
-    .checkout-type {
-        color: var(--ah-ash);
-    }
-    .checkout-hold-note {
-        margin: 12px 0 0;
-        color: var(--ah-ash);
-    }
-    .checkout-tier-name {
-        color: var(--ah-white);
-        font-size: 1.75rem;
-        line-height: 1.2;
-    }
-    .checkout-qty {
-        margin-top: 4px;
-        color: var(--ah-ash);
-        text-transform: uppercase;
-    }
-    .checkout-inclusions {
-        margin: 16px 0 0;
-        padding: 0;
-        list-style: none;
-    }
-    .checkout-inclusions li {
-        padding: 8px 0;
-        border-top: 1px solid var(--ah-rule);
-    }
-    .checkout-continue {
-        justify-content: center;
-        width: 100%;
-    }
-    .checkout-note {
-        margin: 16px 0 0;
-        color: var(--ah-ash);
-    }
-    .checkout-cancel {
-        margin-top: 32px;
-        padding: 0;
-        border: 0;
-        background: none;
-        color: var(--ah-signal);
-        font: 500 0.75rem/1.2 var(--ah-font-label);
-        letter-spacing: 0.24em;
-        text-decoration: underline;
-        text-underline-offset: 4px;
-        text-transform: uppercase;
-    }
-    .checkout-cancel:hover {
-        color: var(--ah-bone);
-    }
-    .checkout-cancel:disabled {
-        color: var(--ah-ash);
+    /* Phone (Figma 43-908): one column, the summary last and not pinned. */
+    @media (max-width: 767.98px) {
+        .checkout {
+            padding-bottom: 48px;
+        }
+        .checkout-body {
+            margin-top: 30px;
+        }
+        .checkout-grid {
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: 34px;
+        }
     }
 </style>

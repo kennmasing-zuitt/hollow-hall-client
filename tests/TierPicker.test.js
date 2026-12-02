@@ -160,4 +160,28 @@ describe("TierPicker", () => {
         expect(wrapper.text()).toContain("No tickets on sale yet.");
         expect(wrapper.find(".tier").exists()).toBe(false);
     });
+
+    it("stops at a smaller order cap when asked, and keeps the event-page look without it", async () => {
+        const Host = {
+            components: { TierPicker },
+            data: () => ({ tiers, quantities: { vip: 0, ga: 4 } }),
+            template:
+                "<TierPicker :tiers='tiers' event-id='1' v-model='quantities' :cap='4' variant='checkout' />",
+        };
+        const capped = (await mountAt(Host, "/events/1")).wrapper;
+        expect(capped.get(".tiers").classes()).toContain("tiers--checkout");
+        expect(
+            capped
+                .findAll("[aria-label^='More']")
+                .every((b) => b.attributes("disabled") !== undefined),
+        ).toBe(true);
+
+        const plain = await mountPicker({ vip: 0, ga: 4 });
+        expect(plain.get(".tiers").classes()).not.toContain("tiers--checkout");
+        expect(
+            plain
+                .findAll("[aria-label^='More']")
+                .some((b) => b.attributes("disabled") === undefined),
+        ).toBe(true);
+    });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     formatDate,
     formatDateMixed,
+    formatDateYear,
     formatDateTime,
     formatMonthDay,
     formatPrice,
@@ -90,6 +91,14 @@ describe("formatMonthDay", () => {
         // 20:30 UTC on Apr 17 is already Apr 18 in Manila.
         expect(formatMonthDay("2026-04-17T20:30:00Z")).toBe("APR 18");
         expect(formatMonthDay("nope")).toBe("");
+    });
+});
+
+describe("formatDateYear", () => {
+    it("is mixed case with the year, in Manila time", () => {
+        expect(formatDateYear("2026-04-18T18:00:00+08:00")).toBe("Sat, Apr 18, 2026");
+        expect(formatDateYear("2026-04-17T20:30:00Z")).toBe("Sat, Apr 18, 2026");
+        expect(formatDateYear("nope")).toBe("");
     });
 });
 

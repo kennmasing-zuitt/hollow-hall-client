@@ -63,10 +63,12 @@
     .hold-countdown {
         display: flex;
         align-items: baseline;
-        gap: 12px;
+        gap: 8px;
     }
+    /* Figma 42-827: the time is signal mono, about 15px, regular weight. */
     .hold-time {
         color: var(--ah-signal);
-        font-size: 1.125rem;
+        font-size: 0.9375rem;
+        font-weight: 400;
     }
 </style>

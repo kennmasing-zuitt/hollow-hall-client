@@ -187,11 +187,12 @@ export const routes = [
     { path: "/sign-in", name: "SignIn", component: SignInPage, meta: { title: "Sign in" } },
     { path: "/no-access", name: "NoAccess", component: NoAccessPage, meta: { title: "No access" } },
     {
-        // Book goes here with ?tier=<id>&qty=<n>. The page holds the tickets and adds &hold=<id>.
+        // Book goes here with ?lines=<tier>:<n>,... (older links: ?tier=<id>&qty=<n>).
+        // The page holds the tickets and adds &hold=<id>.
         path: "/events/:id/checkout",
         name: "Checkout",
         component: CheckoutPage,
-        meta: { title: "Checkout", requiresAuth: true },
+        meta: { title: "Checkout", requiresAuth: true, noFooter: true },
     },
     {
         path: "/events/:id/checkout/payment",
