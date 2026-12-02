@@ -4,7 +4,7 @@ import { createBooking, failNextRefund, reloadBookingsFromStorage } from "../src
 import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { resetMockServer } from "../src/mocks/adapter.js";
-import { resetEnvironment } from "./helpers.js";
+import { bookFor, resetEnvironment } from "./helpers.js";
 
 const NOW = new Date("2026-12-01T10:00:00.000Z");
 const SECOND = 1000;
@@ -57,6 +57,7 @@ describe("GET /bookings/:ref", () => {
         expect(ga).not.toHaveProperty("userId");
         expect(ga).not.toHaveProperty("confirmAt");
 
+        bookFor("HB-260418-0802"); // seeded for another buyer: this test owns it
         const vip = (await get("HB-260418-0802")).data.booking;
         expect(vip).toMatchObject({ status: "confirmed", qty: 2 });
         expect(vip.tier.vip).toBe(true);
@@ -122,6 +123,7 @@ describe("GET /bookings", () => {
     });
 
     it("lists only the signed-in user's bookings, without owner or server timer", async () => {
+        bookFor("HB-260418-0520");
         await signIn();
         const response = await list();
         expect(response.status).toBe(200);
@@ -129,11 +131,16 @@ describe("GET /bookings", () => {
             expect.arrayContaining([
                 "HB-260418-0731",
                 "HB-251120-0210",
-                "HB-251023-0377",
                 "HB-260418-0520",
+                "HB-260509-0214",
             ]),
         );
+        // Still processing or not paid: not a ticket yet, so not in the list (but open by reference).
+        expect(refs(response)).not.toContain("HB-260418-0915");
+        expect(refs(response)).not.toContain("HB-260418-0644");
         expect(refs(response)).not.toContain("HB-260418-0999");
+        // The first user's own list is the Figma sample plus what the test handed over.
+        expect(refs(response)).not.toContain("HB-260418-0802");
         for (const booking of response.data.bookings) {
             expect(booking).not.toHaveProperty("userId");
             expect(booking).not.toHaveProperty("confirmAt");
@@ -161,6 +168,7 @@ describe("booking QR code payload", () => {
     ];
 
     it("is HHB1:<ref> and nothing else, for every seeded booking", async () => {
+        bookFor(REFS);
         await signIn();
         for (const ref of REFS) {
             const { data } = await get(ref);
@@ -254,6 +262,7 @@ describe("POST /bookings/:ref/cancel", () => {
     });
 
     it("answers 409 not_cancellable for pending, failed and cancelled bookings", async () => {
+        bookFor("HB-260418-0520");
         await signIn();
         for (const ref of ["HB-260418-0915", "HB-260418-0644", "HB-260418-0520"]) {
             const response = await cancel(ref);
@@ -314,6 +323,7 @@ describe("POST /bookings/:ref/cancel", () => {
     });
 
     it("has seeds for a cancellable booking and each refund state", async () => {
+        bookFor(["HB-260418-0610", "HB-260418-0520", "HB-260418-0611", "HB-260418-0612"]);
         await signIn();
         at(30 * HOUR);
         const read = async (ref) => (await get(ref)).data.booking;

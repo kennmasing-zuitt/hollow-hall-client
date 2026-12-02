@@ -37,7 +37,7 @@ export function groupBookings(bookings, now = new Date()) {
     return groups;
 }
 
-// { month: "APR", day: "18", weekday: "SAT" } in Manila time; empty strings for a bad date.
+// { month: "APR", day: "09", weekday: "SAT" } in Manila time; empty strings for a bad date.
 export function dateBadge(value) {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return { month: "", day: "", weekday: "" };
@@ -45,7 +45,7 @@ export function dateBadge(value) {
     for (const { type, value: text } of badgeFormatter.formatToParts(date)) parts[type] = text;
     return {
         month: parts.month.toUpperCase(),
-        day: parts.day,
+        day: parts.day.padStart(2, "0"),
         weekday: parts.weekday.toUpperCase(),
     };
 }
@@ -54,4 +54,35 @@ export function dateBadge(value) {
 export function normalizeTab(value) {
     const tab = Array.isArray(value) ? value[0] : value;
     return TABS.includes(tab) ? tab : "upcoming";
+}
+
+const SMALL_WORDS = new Set(["a", "an", "and", "at", "for", "in", "of", "on", "or", "the", "to"]);
+
+// The first act, then the event title: "SB19 · WAKAS AT SIMULA". The title is left alone when it
+// already starts with the act. Capitals are the caller's job (the ticket card sets them in CSS).
+export function bookingHeadline(event) {
+    const title = String(event?.title ?? "");
+    const lead = event?.acts?.[0];
+    if (!lead || title.toLowerCase().startsWith(lead.toLowerCase())) return title;
+    return `${lead} · ${title}`;
+}
+
+// The same in mixed case for the list: "SB19 · Wakas at Simula". A title that is all capitals
+// ("WAKAS AT SIMULA") is set in title-style capitals, with the small words left low.
+// TODO(EBS-42): the API should send the display title, so no guessing is needed here.
+export function bookingTitle(event) {
+    const title = String(event?.title ?? "");
+    const mixed =
+        title === title.toUpperCase() && title.includes(" ")
+            ? title
+                  .split(" ")
+                  .map((word, i) => {
+                      if (/\d/.test(word)) return word; // "SB19" stays as it is
+                      const low = word.toLowerCase();
+                      if (i > 0 && SMALL_WORDS.has(low)) return low;
+                      return low.charAt(0).toUpperCase() + low.slice(1);
+                  })
+                  .join(" ")
+            : title;
+    return bookingHeadline({ ...event, title: mixed });
 }

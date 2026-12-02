@@ -5,7 +5,11 @@ import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import BookingDetailPage from "../src/pages/BookingDetailPage.vue";
 import { POLL_MS } from "../src/utils/useBookingPoll.js";
-import { createTestApp, resetEnvironment } from "./helpers.js";
+import { bookFor, createTestApp, resetEnvironment } from "./helpers.js";
+
+vi.mock("../src/utils/download.js", () => ({ downloadText: vi.fn() }));
+const notifyOpen = vi.hoisted(() => vi.fn());
+vi.mock("../src/notify.js", () => ({ notify: () => ({ open: notifyOpen }) }));
 
 const START = new Date("2026-12-01T10:00:00.000Z");
 const mounted = [];
@@ -41,6 +45,8 @@ const qr = (wrapper) => wrapper.find("[data-test=booking-qr]");
 
 beforeEach(async () => {
     resetEnvironment();
+    bookFor([VIP, CANCELLED]); // seeded for other buyers; these tests open them as the first user
+    notifyOpen.mockClear();
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     vi.setSystemTime(START);
     await signIn();
@@ -54,19 +60,73 @@ afterEach(() => {
 });
 
 describe("BookingDetailPage: confirmed booking", () => {
-    it("shows reference, status, event, date, venue, tier, quantity and amount", async () => {
+    it("shows the card: Admit one, Confirmed, the title, the date line, the venue and the caption", async () => {
         const wrapper = await open(GA);
-        const text = wrapper.text();
-        expect(text).toContain(GA);
-        expect(text).toContain("Booking confirmed");
-        expect(wrapper.get("h1").text()).toContain("WAKAS AT SIMULA");
-        expect(text).toContain("WAKAS AT SIMULA");
-        expect(text).toContain("1 × General admission");
-        expect(text).toContain("₱2,500");
-        expect(text).toContain("GCash");
-        expect(text).toContain("SMDC Festival Grounds");
-        expect(text).toContain("Gates 15:00 PHT");
-        expect(text).toContain("Show at the gate · " + GA);
+        const card = wrapper.get("[data-test=booking-ticket]");
+        expect(card.text()).toContain("Admit one");
+        expect(card.get(".booking-status").text()).toBe("Confirmed");
+        expect(wrapper.get("h1").text()).toBe("SB19 · WAKAS AT SIMULA");
+        expect(card.text()).toMatch(
+            /(MON|TUE|WED|THU|FRI|SAT|SUN), [A-Z]{3} \d+ · Gates 15:00 PHT/,
+        );
+        expect(card.text()).toContain("SMDC Festival Grounds");
+        expect(card.text()).toContain("Show at the gate · " + GA);
+    });
+
+    it("shows the order rows ORDER, TICKETS, PAID, NAME and no STATUS row", async () => {
+        const wrapper = await open(GA);
+        const rows = wrapper.findAll(".booking-order-row").map((row) => row.text());
+        expect(rows).toEqual([
+            `Order${GA}`,
+            "Tickets1 × General admission",
+            "Paid₱2,500 · GCash · Apr 1",
+            "NameKenneth Masing",
+        ]);
+        expect(wrapper.get("[data-test=booking-order]").text()).not.toMatch(/status/i);
+    });
+
+    it("has a back link with a long arrow to My bookings", async () => {
+        const wrapper = await open(GA);
+        const back = wrapper.get(".booking-detail-back");
+        expect(back.text()).toBe("My bookings");
+        expect(back.attributes("href")).toBe("/my-bookings");
+        expect(back.classes()).toContain("text-link--back");
+    });
+
+    it("has the red Download ticket (PDF) button, which says PDFs are coming", async () => {
+        const wrapper = await open(GA);
+        const button = wrapper.get("[data-test=download-ticket]");
+        expect(button.text()).toBe("Download ticket (PDF)");
+        expect(button.classes()).toContain("btn-primary");
+        await button.trigger("click");
+        expect(notifyOpen).toHaveBeenCalledWith({
+            type: "info",
+            message: "PDF tickets are coming soon",
+        });
+    });
+
+    it("has the three links under the button", async () => {
+        const wrapper = await open(GA);
+        const links = wrapper.get("[data-test=booking-actions]").findAll(".text-link");
+        expect(links.map((l) => l.text())).toEqual([
+            "Add to calendar",
+            "Getting there",
+            "Change name",
+        ]);
+    });
+
+    it("tells a paid booking to message the organiser, with a Contact organiser button", async () => {
+        const wrapper = await open(GA);
+        const manage = wrapper.get("[data-test=booking-manage]");
+        expect(manage.text()).toContain("Need to cancel? /");
+        expect(manage.get("[data-test=contact-organiser-text]").text()).toBe(
+            "Paid tickets can't be cancelled in the app. Message the organiser, Live Nation PH, about refunds or changes. They usually reply within 2 working days.",
+        );
+        const contact = manage.get("[data-test=contact-organiser]");
+        expect(contact.text()).toBe("Contact organiser");
+        expect(contact.classes()).toContain("btn-outline");
+        expect(contact.attributes("href")).toMatch(/^mailto:/);
+        expect(manage.find("[data-test=cancel-booking]").exists()).toBe(false);
     });
 
     it("shows the date as a time element in UTC and Manila text", async () => {
@@ -93,15 +153,14 @@ describe("BookingDetailPage: confirmed booking", () => {
         }
     });
 
-    it("has no red button, and says cancel is not available inside 24 hours", async () => {
+    it("keeps the organiser help inside 24 hours, with no cancel button", async () => {
         const today = mockEvents.find((e) => e.id === "1");
         vi.setSystemTime(Date.parse(today.startsAt) - 2 * 3600000);
         const wrapper = await open(GA);
-        expect(wrapper.findAll(".btn-primary")).toHaveLength(0);
-        expect(wrapper.get("[data-test=booking-manage]").text()).toContain(
-            "Cancel is not available",
-        );
-        expect(wrapper.get("a").attributes("href")).toBe("/my-bookings");
+        const text = wrapper.get("[data-test=booking-manage]").text();
+        expect(text).toContain("Message the organiser");
+        expect(text).not.toContain("Cancel is not available");
+        expect(wrapper.find("[data-test=cancel-booking]").exists()).toBe(false);
     });
 
     it("shows a past confirmed booking too", async () => {
@@ -144,12 +203,14 @@ describe("BookingDetailPage: pending, failed and cancelled", () => {
         expect(wrapper.text()).toContain("Processing");
         expect(wrapper.text()).toContain("Payment being checked.");
         expect(qr(wrapper).exists()).toBe(false);
-        expect(wrapper.text()).not.toContain("Booking confirmed");
+        expect(wrapper.text()).not.toContain("Confirmed");
+        expect(wrapper.find("[data-test=booking-actions]").exists()).toBe(false);
 
         await advance(POLL_MS);
         expect(qr(wrapper).exists()).toBe(false);
         await advance(POLL_MS + 1000); // the mock confirms 6 s after the first read
-        expect(wrapper.text()).toContain("Booking confirmed");
+        expect(wrapper.text()).toContain("Confirmed");
+        expect(wrapper.find("[data-test=booking-actions]").exists()).toBe(true);
         expect(qr(wrapper).get("svg").attributes("aria-label")).toContain(PENDING);
     });
 
@@ -169,7 +230,7 @@ describe("BookingDetailPage: pending, failed and cancelled", () => {
 
     it("says the payment was not completed and shows no QR code", async () => {
         const wrapper = await open(FAILED);
-        expect(wrapper.text()).toContain("Payment not completed");
+        expect(wrapper.text()).toContain("Not completed");
         expect(wrapper.text()).toContain("Not paid");
         expect(qr(wrapper).exists()).toBe(false);
     });
@@ -239,7 +300,7 @@ describe("BookingDetailPage: other states", () => {
         expect(qr(wrapper).exists()).toBe(false);
         await wrapper.get("[role=alert] button").trigger("click");
         await flushPromises();
-        expect(wrapper.text()).toContain("Booking confirmed");
+        expect(wrapper.text()).toContain("Confirmed");
         expect(qr(wrapper).exists()).toBe(true);
     });
 });

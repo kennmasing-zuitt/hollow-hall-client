@@ -18,7 +18,13 @@ import {
     updateAdminEvent,
 } from "./adminEvents.js";
 import { exportAdminBookings, getAdminBooking, listAdminBookings } from "./adminBookings.js";
-import { cancelBooking, getBooking, listBookings, resetBookings } from "./bookings.js";
+import {
+    bookingOnlyEvents,
+    cancelBooking,
+    getBooking,
+    listBookings,
+    resetBookings,
+} from "./bookings.js";
 import {
     createEnquiry,
     getAdminEnquiry,
@@ -473,7 +479,9 @@ const routes = [
         method: "get",
         path: /^\/events\/([^/]+)$/,
         handle: ({ params }) => {
-            const event = mockEvents.find((e) => e.id === decodeURIComponent(params[0]));
+            const id = decodeURIComponent(params[0]);
+            // Events that only exist for a booking (EBS-42) are found by their link too.
+            const event = [...mockEvents, ...bookingOnlyEvents].find((e) => e.id === id);
             return event
                 ? [200, withPhoto(withPick(event))]
                 : [404, { message: "Event not found." }];

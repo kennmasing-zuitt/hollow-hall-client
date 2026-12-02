@@ -33,12 +33,12 @@ describe("GET /admin/bookings", () => {
     it("returns every buyer's bookings, 12 a page, newest first", async () => {
         await signInAdmin();
         const first = await list();
-        expect(first).toMatchObject({ page: 1, pageSize: 12, total: 31, totalPages: 3 });
+        expect(first).toMatchObject({ page: 1, pageSize: 12, total: 32, totalPages: 3 });
         expect(first.items).toHaveLength(12);
         const second = await list({ page: 2 });
         expect(second.items).toHaveLength(12);
         const third = await list({ page: 3 });
-        expect(third.items).toHaveLength(7);
+        expect(third.items).toHaveLength(8);
 
         const all = [...first.items, ...second.items, ...third.items];
         const times = all.map((item) => Date.parse(item.createdAt));

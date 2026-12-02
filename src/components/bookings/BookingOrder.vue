@@ -1,23 +1,24 @@
 <script setup>
-    // The ORDER rows on the booking details page: label left, value right.
+    // The ORDER rows on the booking details page (Figma 51-1306): label left, value right.
     import { computed } from "vue";
-    import BookingStatus from "../confirmation/BookingStatus.vue";
     import VipInclusions from "../confirmation/VipInclusions.vue";
     import RefundStatus from "./RefundStatus.vue";
-    import { formatDate, formatDateTime, formatPrice } from "../../utils/format.js";
+    import { formatDateTime, formatPaidDate, formatPrice } from "../../utils/format.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },
     });
 
+    // "₱2,500 · GCash · Apr 1": amount, how it was paid, and the day the payment was verified.
     const paid = computed(() => {
         const { status, total, payment } = props.booking;
         const amount = formatPrice(total);
         if (status === "pending") return `${amount} · payment being checked`;
         if (status === "failed") return "Not paid";
+        if (!(total > 0)) return "Free";
         const parts = [amount, payment.method];
         if (status === "confirmed" && payment.verifiedAt)
-            parts.push(formatDate(payment.verifiedAt));
+            parts.push(formatPaidDate(payment.verifiedAt));
         return parts.join(" · ");
     });
 </script>
@@ -31,16 +32,16 @@
                 <dd class="mono">{{ booking.ref }}</dd>
             </div>
             <div class="booking-order-row">
-                <dt class="label">Status</dt>
-                <dd><BookingStatus :status="booking.status" :live="false" /></dd>
-            </div>
-            <div class="booking-order-row">
                 <dt class="label">Tickets</dt>
                 <dd class="mono">{{ booking.qty }} × {{ booking.tier.name }}</dd>
             </div>
             <div class="booking-order-row">
                 <dt class="label">Paid</dt>
                 <dd class="mono" data-test="booking-amount">{{ paid }}</dd>
+            </div>
+            <div class="booking-order-row">
+                <dt class="label">Name</dt>
+                <dd class="mono" data-test="booking-name">{{ booking.name }}</dd>
             </div>
             <div
                 v-if="booking.status === 'cancelled' && booking.cancelledAt"
@@ -65,7 +66,7 @@
 
 <style scoped>
     .booking-order-heading {
-        margin: 0 0 8px;
+        margin: 0;
         color: var(--ah-ash);
     }
     .booking-order-rows {
@@ -76,7 +77,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 24px;
-        padding: 14px 0;
+        padding: 12px 0; /* 43px from one row to the next, like the frame */
         border-bottom: 1px solid var(--ah-rule);
     }
     .booking-order-row dt {

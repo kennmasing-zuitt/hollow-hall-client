@@ -105,7 +105,9 @@ describe("an empty hold", () => {
         }
         expect((await fetchHold(hold.id)).status).toBe("active");
         const list = await api.get("/bookings");
-        expect(JSON.stringify(list.data)).not.toContain('"total":0');
+        // The only free booking is the seeded Figma demo one (EBS-42).
+        const free = list.data.bookings.filter((b) => b.total === 0).map((b) => b.ref);
+        expect(free).toEqual(["HB-260509-0214"]);
     });
 });
 

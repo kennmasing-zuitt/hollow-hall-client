@@ -1,12 +1,14 @@
 <script setup>
     import { computed, nextTick, ref } from "vue";
     import { RouterLink, useRoute } from "vue-router";
+    import BookingActions from "../components/bookings/BookingActions.vue";
     import BookingManage from "../components/bookings/BookingManage.vue";
     import BookingOrder from "../components/bookings/BookingOrder.vue";
     import BookingTicket from "../components/bookings/BookingTicket.vue";
     import EmptyState from "../components/state/EmptyState.vue";
     import ErrorState from "../components/state/ErrorState.vue";
     import LoadingState from "../components/state/LoadingState.vue";
+    import TextLink from "../components/TextLink.vue";
     import { formatPrice } from "../utils/format.js";
     import { useBookingPoll } from "../utils/useBookingPoll.js";
 
@@ -44,7 +46,7 @@
 
 <template>
     <section class="booking-detail">
-        <RouterLink class="label booking-detail-back" to="/my-bookings">← My bookings</RouterLink>
+        <TextLink class="booking-detail-back" back to="/my-bookings">My bookings</TextLink>
 
         <LoadingState v-if="state === 'loading'" label="Loading your booking" />
 
@@ -77,8 +79,8 @@
             <p v-if="refundLine" class="booking-detail-band-text">{{ refundLine }}</p>
         </div>
 
-        <div v-if="state === 'ready'" class="row gy-5 booking-detail-body">
-            <div class="col-12 col-lg-5">
+        <div v-if="state === 'ready'" class="booking-detail-body">
+            <div class="booking-detail-left">
                 <BookingTicket :booking="booking" />
                 <div v-if="booking.status === 'pending' && gaveUp" class="booking-detail-wait">
                     <p>Still processing. This is taking longer than usual.</p>
@@ -87,8 +89,9 @@
                     </button>
                 </div>
             </div>
-            <div class="col-12 col-lg-6 offset-lg-1">
+            <div class="booking-detail-right">
                 <BookingOrder :booking="booking" />
+                <BookingActions v-if="booking.status === 'confirmed'" :booking="booking" />
                 <BookingManage :booking="booking" @cancelled="onCancelled" @refresh="checkAgain" />
             </div>
         </div>
@@ -97,13 +100,11 @@
 
 <style scoped>
     .booking-detail {
-        padding: 48px 0 128px;
+        padding: 28px 0 128px;
     }
     .booking-detail-back {
-        display: inline-block;
-        margin-bottom: 40px;
+        margin-bottom: 56px;
         color: var(--ah-ash);
-        text-decoration: none;
     }
     .booking-detail-back:hover {
         color: var(--ah-bone);
@@ -137,6 +138,19 @@
     }
     .booking-detail-wait {
         margin-top: 24px;
+    }
+    /* Figma 51-1306: the card is 480 wide, then 96, then 600 (x 64, 640, 1240). Under 992 the
+       two columns stack. */
+    .booking-detail-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 48px;
+    }
+    @media (min-width: 992px) {
+        .booking-detail-body {
+            grid-template-columns: minmax(0, 480px) minmax(0, 600px);
+            column-gap: 96px;
+        }
     }
     @media (max-width: 767.98px) {
         .booking-detail {
