@@ -91,7 +91,7 @@ function seed() {
             acts: [],
             startsAt: daysFromNow(30, "19:30"),
             gatesAt: daysFromNow(30, "18:30"),
-            venue: "Hollow Hall Main Stage",
+            venue: "Hollow Hall · Main Hall",
             ageLimit: "18 and up",
             photoId: "comedy",
             status: "on_sale",
@@ -191,9 +191,13 @@ function present(event) {
 const find = (id) => load().find((event) => event.id === id);
 const notFound = () => [404, { message: "Event not found." }];
 
-// Events without a date yet (new drafts) go last.
+// The list reads like the Figma frame: on sale first, then drafts, past, and cancelled last.
+// Inside a group the earlier show comes first. Events without a date yet (new drafts) go last.
+const STATUS_ORDER = { on_sale: 0, draft: 1, past: 2, cancelled: 3 };
+const groupOf = (event) => STATUS_ORDER[event.status] ?? 2;
 const startOf = (event) => Date.parse(event.startsAt) || Infinity;
 const byStart = (a, b) => (startOf(a) === startOf(b) ? 0 : startOf(a) < startOf(b) ? -1 : 1);
+const byGroupThenStart = (a, b) => groupOf(a) - groupOf(b) || byStart(a, b);
 
 // GET /admin/events?q=&status=&page= (12 per page). `counts` follow the search text only,
 // so the filter chips show how many events each one would list.
@@ -201,7 +205,7 @@ export function listAdminEvents(query = {}) {
     const matched = load()
         .filter((event) => matchesQuery(event, query.q))
         .map(present)
-        .sort(byStart);
+        .sort(byGroupThenStart);
     const counts = { all: matched.length, on_sale: 0, draft: 0, past: 0, cancelled: 0 };
     for (const event of matched) counts[event.status] += 1;
     const shown = query.status ? matched.filter((event) => event.status === query.status) : matched;

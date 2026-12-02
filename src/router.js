@@ -158,6 +158,20 @@ export const routes = [
         component: AdminRefundsPage,
         meta: adminMeta("Refunds"),
     },
+    // Organiser Reports and Settings (EBS-44): the menu shows them, the pages are not built.
+    // TODO(EBS-44): replace each placeholder when its page and backend exist.
+    {
+        path: "/admin/reports",
+        name: "AdminReports",
+        component: PlaceholderPage,
+        meta: adminMeta("Reports"),
+    },
+    {
+        path: "/admin/settings",
+        name: "AdminSettings",
+        component: PlaceholderPage,
+        meta: adminMeta("Settings"),
+    },
     // Header links with no page yet (EBS-25). They show the "coming soon" page.
     // TODO(EBS-n): replace each placeholder when its page and backend exist.
     {
