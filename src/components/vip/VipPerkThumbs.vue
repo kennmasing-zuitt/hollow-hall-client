@@ -31,13 +31,15 @@
 <style scoped>
     .vip-opens {
         margin-top: 33px;
+        /* Lets the grid react to its own column width, not the window (4 x 174 + 3 x 16 = 744 px). */
+        container-type: inline-size;
     }
     .vip-opens-heading {
         margin: 0 0 32px;
     }
     .vip-opens-strip {
         display: grid;
-        grid-template-columns: repeat(4, 174px);
+        grid-template-columns: repeat(4, minmax(0, 174px));
         gap: 16px;
         margin: 0;
         padding: 0;
@@ -48,13 +50,16 @@
         margin-top: 8px;
         white-space: nowrap;
     }
-    @media (max-width: 767.98px) {
-        .vip-opens {
-            margin-top: 32px;
-        }
+    /* Narrower than four full thumbnails: two columns, as on mobile. */
+    @container (max-width: 743.98px) {
         .vip-opens-strip {
             grid-template-columns: repeat(2, minmax(0, 1fr));
             row-gap: 20px;
+        }
+    }
+    @media (max-width: 767.98px) {
+        .vip-opens {
+            margin-top: 32px;
         }
         .vip-opens-caption {
             letter-spacing: 0.15em;

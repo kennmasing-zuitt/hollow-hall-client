@@ -177,6 +177,13 @@ describe("VipTicketsPage states", () => {
         expect(sold.wrapper.find("[data-test=vip-continue]").exists()).toBe(false);
     });
 
+    it("does not promise a held spot when every VIP tier is sold out", async () => {
+        const sold = await mountVip("/events/10/vip/tickets");
+        expect(sold.wrapper.find(".vip-tickets-strip").exists()).toBe(true);
+        expect(sold.wrapper.find(".vip-tickets-held").exists()).toBe(false);
+        expect(sold.wrapper.text()).not.toContain("held for");
+    });
+
     it("shows a retry after a network error", async () => {
         vi.spyOn(api, "get").mockRejectedValueOnce(new Error("offline"));
         const { wrapper } = await mountVip();

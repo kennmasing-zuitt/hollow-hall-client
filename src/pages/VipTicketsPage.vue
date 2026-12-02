@@ -57,7 +57,7 @@
                     <div class="mono vip-tickets-event">{{ stripLine(event) }}</div>
                 </div>
                 <!-- TODO(EBS-34): the hold length is static copy until the holds API gives it. -->
-                <div class="label vip-tickets-held">
+                <div v-if="tier" class="label vip-tickets-held">
                     <span class="vip-label vip-label-dot" aria-hidden="true"></span>
                     Your spot is held for 30 min
                 </div>
@@ -214,7 +214,8 @@
         color: var(--ah-ash);
         font: 400 0.9375rem/1.4 var(--ah-font-sans);
     }
-    @media (max-width: 991.98px) {
+    /* The two-column body needs 1440 px to give the left column its 744 px, so stack below 1200. */
+    @media (max-width: 1199.98px) {
         .vip-tickets-body {
             grid-template-columns: minmax(0, 1fr);
             row-gap: 32px;
