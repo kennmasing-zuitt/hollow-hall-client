@@ -2,6 +2,7 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import DateTime from "../src/components/DateTime.vue";
 import Price from "../src/components/Price.vue";
+import { formatSubBarDate } from "../src/utils/format.js";
 
 describe("DateTime", () => {
     it("renders a mono <time> with the ISO value and PHT text", () => {
@@ -29,5 +30,13 @@ describe("Price", () => {
         const wrapper = mount(Price, { props: { amount: 12500 } });
         expect(wrapper.classes()).toContain("mono");
         expect(wrapper.text()).toBe("₱12,500");
+    });
+});
+
+describe("formatSubBarDate", () => {
+    it("writes the sub-bar date with dots, in Manila time", () => {
+        expect(formatSubBarDate("2026-04-18T18:00:00+08:00")).toBe("SAT. APR. 18");
+        expect(formatSubBarDate("2026-04-18T23:30:00+08:00")).toBe("SAT. APR. 18");
+        expect(formatSubBarDate("nope")).toBe("");
     });
 });
