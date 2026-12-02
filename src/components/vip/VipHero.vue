@@ -1,8 +1,10 @@
 <script setup>
-    import { formatDate } from "../../utils/format.js";
+    import { RouterLink } from "vue-router";
+    import { backLabel } from "../../utils/vip.js";
     import EventPhoto from "../media/EventPhoto.vue";
 
-    // "VIP EXPERIENCES" in hollow type over the event poster (red duotone).
+    // "VIP EXPERIENCES" in hollow type over the event poster (red duotone), with the back link
+    // to the event on the image. No photo credit here (Figma).
     const props = defineProps({
         event: { type: Object, required: true },
     });
@@ -11,49 +13,56 @@
 
 <template>
     <header class="vip-hero">
-        <div class="vip-hero-strip">
-            <span class="label vip-label">VIP · {{ event.title }}</span>
-            <time class="mono vip-hero-date" :datetime="event.startsAt">
-                {{ formatDate(event.startsAt) }}
-            </time>
-        </div>
         <EventPhoto
             place="poster"
-            ratio="12 / 5"
+            ratio="1312 / 419"
             :src="photo?.src ?? ''"
             :alt="photo?.alt ?? ''"
-            :credit="photo?.credit ?? null"
         />
+        <RouterLink
+            class="label vip-hero-back"
+            :to="{ name: 'EventDetail', params: { id: event.id } }"
+        >
+            ← {{ backLabel(event) }}
+        </RouterLink>
         <h1 class="display hollow vip-hero-title">VIP experiences</h1>
     </header>
 </template>
 
 <style scoped>
-    .vip-hero-strip {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 4px 16px;
-        padding: 16px 0;
+    .vip-hero {
+        position: relative;
     }
-    .vip-hero-date {
-        color: var(--ah-ash);
-        text-transform: uppercase;
+    .vip-hero-back {
+        position: absolute;
+        top: 20px;
+        left: 24px;
+        z-index: 2;
+        color: var(--ah-bone);
+        text-decoration: none;
     }
     .vip-hero-title {
         position: relative;
         z-index: 2;
-        margin-top: -0.42em;
-        font-size: clamp(3.5rem, 9vw, 8rem);
+        margin: -77px 0 0 32px;
+        font-size: 9.1875rem;
         line-height: 0.85;
-        overflow-wrap: anywhere;
+        white-space: nowrap;
     }
     @media (max-width: 767.98px) {
         .vip-hero :deep(.photo) {
-            aspect-ratio: 4 / 3 !important;
+            aspect-ratio: 342 / 259 !important;
+        }
+        .vip-hero-back {
+            top: 19px;
+            left: 20px;
         }
         .vip-hero-title {
-            font-size: 4rem;
+            margin: -64px 0 0 8px;
+            font-size: 3.875rem;
+            line-height: 0.86;
+            white-space: normal;
+            overflow-wrap: anywhere;
         }
     }
 </style>
