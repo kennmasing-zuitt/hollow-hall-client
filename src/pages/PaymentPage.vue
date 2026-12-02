@@ -1,17 +1,14 @@
 <script setup>
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import CheckoutSteps from "../components/checkout/CheckoutSteps.vue";
-    import HoldCountdown from "../components/checkout/HoldCountdown.vue";
+    import CheckoutStrip from "../components/checkout/CheckoutStrip.vue";
     import TimesUpDialog from "../components/checkout/TimesUpDialog.vue";
-    import DateTime from "../components/DateTime.vue";
     import CheckField from "../components/form/CheckField.vue";
     import PaymentFailed from "../components/payment/PaymentFailed.vue";
     import PaymentMethods from "../components/payment/PaymentMethods.vue";
     import PaymentProcessing from "../components/payment/PaymentProcessing.vue";
     import PaymentSummary from "../components/payment/PaymentSummary.vue";
     import ProviderCardFields from "../components/payment/ProviderCardFields.vue";
-    import TestModeNote from "../components/payment/TestModeNote.vue";
     import EmptyState from "../components/state/EmptyState.vue";
     import ErrorState from "../components/state/ErrorState.vue";
     import LoadingState from "../components/state/LoadingState.vue";
@@ -40,7 +37,9 @@
 
     const eventId = computed(() => String(route.params.id));
     const holdId = computed(() => String(route.query.hold ?? ""));
-    const showDemo = import.meta.env.VITE_USE_MOCKS !== "false";
+    // The demo link is for mock mode only. It stays out of the way while Card is open (Figma 46-1280).
+    const mockMode = import.meta.env.VITE_USE_MOCKS !== "false";
+    const showDemo = computed(() => mockMode && method.value !== "card");
     const processing = computed(() => payment.value !== null);
     const retry = computed(() => failure.value?.method === method.value);
     const buttonText = computed(() =>
@@ -253,21 +252,13 @@
 
         <template v-else>
             <div :inert="state === 'expired' ? '' : undefined">
-                <div class="payment-strip">
-                    <div class="payment-event">
-                        <div class="label">{{ hold.event.title }}</div>
-                        <div class="mono payment-when">
-                            <DateTime :value="hold.event.startsAt" /> · {{ hold.event.venue }}
-                        </div>
-                        <TestModeNote v-if="options.testMode" class="payment-strip-test" />
-                    </div>
-                    <CheckoutSteps :current="2" />
-                    <HoldCountdown
-                        :expires-at="hold.expiresAt"
-                        :offset="offset"
-                        @expired="holdEnded"
-                    />
-                </div>
+                <CheckoutStrip
+                    :event="hold.event"
+                    :current="2"
+                    :expires-at="hold.expiresAt"
+                    :offset="offset"
+                    @expired="holdEnded"
+                />
 
                 <PaymentProcessing
                     v-if="processing"
@@ -277,7 +268,7 @@
                     :test-mode="options.testMode"
                 />
 
-                <div v-else class="payment-body">
+                <div v-else class="payment-grid">
                     <div class="payment-main">
                         <h1 class="visually-hidden">Payment</h1>
 
@@ -289,9 +280,9 @@
                         />
 
                         <section class="payment-block" aria-labelledby="contact-heading">
-                            <h2 id="contact-heading" class="label">Contact /</h2>
+                            <h2 id="contact-heading" class="label payment-heading">Contact /</h2>
                             <div class="payment-contact">
-                                <div>
+                                <div class="payment-contact-who">
                                     <div class="payment-contact-name">
                                         {{ hold.purchaser.name }}
                                     </div>
@@ -305,17 +296,18 @@
                             </div>
                         </section>
 
-                        <PaymentMethods
-                            v-model="method"
-                            class="payment-block"
-                            :methods="options.methods"
-                            :disabled="state === 'expired'"
-                        />
-                        <ProviderCardFields
-                            v-if="method === 'card'"
-                            ref="cardFields"
-                            :disabled="state === 'expired'"
-                        />
+                        <div class="payment-block">
+                            <PaymentMethods
+                                v-model="method"
+                                :methods="options.methods"
+                                :disabled="state === 'expired'"
+                            />
+                            <ProviderCardFields
+                                v-if="method === 'card'"
+                                ref="cardFields"
+                                :disabled="state === 'expired'"
+                            />
+                        </div>
 
                         <p class="payment-policy">
                             Paid tickets can't be cancelled here in v1. For changes, contact the
@@ -331,7 +323,7 @@
                         <button
                             v-if="showDemo"
                             type="button"
-                            class="payment-demo label"
+                            class="payment-demo"
                             @click="pay({ simulate: true })"
                         >
                             Demo: simulate a failed payment →
@@ -343,7 +335,6 @@
                         :lines="hold.lines"
                         :total="hold.total"
                         :provider-label="options.providerLabel"
-                        :test-mode="options.testMode"
                     >
                         <button
                             type="button"
@@ -373,45 +364,38 @@
     .payment {
         padding-bottom: 128px;
     }
-    .payment-strip {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 24px 48px;
-        padding: 32px 0;
-        border-bottom: 1px solid var(--ah-rule);
-    }
-    .payment-when {
-        margin-top: 8px;
-        text-transform: uppercase;
-    }
-    .payment-strip-test {
-        margin-top: 8px;
-    }
-    .payment-body {
+    /* Figma 46-1280: the form at x 64 to 808, the panel at x 904 to 1344, both from y 255.
+       The page ends after the last control, 128px below it. */
+    .payment-grid {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 400px;
+        grid-template-columns: minmax(0, 1fr) minmax(320px, 440px);
         gap: 24px 96px;
         align-items: start;
+        max-width: 1280px;
         margin-top: 64px;
     }
     .payment-block {
-        margin-bottom: 48px;
+        margin-bottom: 33px;
     }
+    .payment-heading {
+        margin: 0 0 32px;
+    }
+    /* Contact card: 89px high, content 21px in from the edge (1px border + 20px). */
     .payment-contact {
+        box-sizing: border-box;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 16px;
-        margin-top: 24px;
-        padding: 24px;
+        min-height: 89px;
+        padding: 20px;
         border: 1px solid var(--ah-rule);
         background: var(--ah-stage);
     }
     .payment-contact-name {
-        color: var(--ah-white);
-        font-size: 1.125rem;
+        color: var(--ah-bone);
+        font-size: 1.0625rem;
+        line-height: 1.4;
     }
     .payment-contact-email {
         margin-top: 4px;
@@ -423,28 +407,68 @@
         padding: 0;
         border: 0;
         background: none;
-        color: var(--ah-signal);
-        text-decoration: underline;
-        text-underline-offset: 4px;
     }
-    .payment-notyou:hover,
-    .payment-demo:hover {
+    .payment-notyou {
+        color: var(--ah-signal);
+        text-align: right;
+        text-decoration: none;
+    }
+    .payment-notyou:hover {
         color: var(--ah-bone);
     }
     .payment-demo {
+        display: block;
         margin-top: 32px;
         color: var(--ah-ash);
-        text-decoration: none;
+        font: 400 0.6875rem/1.4 var(--ah-font-mono);
+        letter-spacing: 0.045em;
+        text-align: left;
+        text-transform: uppercase;
+    }
+    .payment-demo:hover {
+        color: var(--ah-bone);
+    }
+    /* Figma 46-1280: the label starts 16px after the box on this screen. */
+    .payment-news {
+        gap: 16px;
     }
     .payment-policy {
-        max-width: 60ch;
-        margin: 36px 0 16px;
+        max-width: 702px;
+        margin: 0 0 12px;
         color: var(--ah-ash);
+        font-size: 0.875rem;
+        line-height: 1.5;
     }
-    @media (max-width: 991.98px) {
-        .payment-body {
+    @media (max-width: 1199.98px) {
+        .payment-grid {
+            column-gap: 48px;
+        }
+    }
+    /* Phone (Figma 43-1036): one column, the summary last and not pinned. */
+    @media (max-width: 767.98px) {
+        .payment {
+            padding-bottom: 48px;
+        }
+        .payment-grid {
             grid-template-columns: minmax(0, 1fr);
-            margin-top: 40px;
+            row-gap: 34px;
+            margin-top: 30px;
+        }
+        .payment-contact {
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 16px;
+        }
+        /* The email stays on one line: a little smaller, as Figma 43-1036 has it. */
+        .payment-contact-email {
+            font-size: 0.6875rem;
+        }
+        .payment-notyou {
+            text-align: left;
+        }
+        .payment-demo {
+            margin-top: 24px;
         }
     }
 </style>

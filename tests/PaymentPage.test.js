@@ -115,15 +115,189 @@ describe("PaymentPage ready state", () => {
         expect(wrapper.find("[data-test=card-fields]").exists()).toBe(false);
     });
 
-    it("labels the page as a test payment", async () => {
+    it("has no test-mode line (Figma has none); the Processing screen still says Test payment", async () => {
         const { wrapper } = await openHold(await makeHold());
-        expect(wrapper.findAll("[data-test=test-mode]")).toHaveLength(2);
-        expect(wrapper.text()).toContain("Test mode");
+        expect(wrapper.find("[data-test=test-mode]").exists()).toBe(false);
+        expect(wrapper.text()).not.toMatch(/test mode|no real money/i);
     });
 
     it("never shows Confirmed", async () => {
         const { wrapper } = await openHold(await makeHold());
         expect(wrapper.text()).not.toMatch(/confirmed|you're in/i);
+    });
+});
+
+// jsdom has no matchMedia: a stand-in whose "(max-width: ...)" queries match at a phone width.
+function setNarrow(narrow) {
+    window.matchMedia = (query) => ({
+        matches: narrow && query.includes("max-width"),
+        media: query,
+        addEventListener() {},
+        removeEventListener() {},
+    });
+}
+
+describe("PaymentPage Figma layout", () => {
+    afterEach(() => {
+        delete window.matchMedia;
+        vi.unstubAllEnvs();
+    });
+
+    it("uses the shared checkout strip with step 02 active", async () => {
+        const { wrapper } = await openHold(await makeHold());
+        expect(wrapper.get("[data-test=strip-label]").text()).toBe("SB19 · WAKAS AT SIMULA");
+        expect(wrapper.get("[data-test=strip-when]").text()).toContain("SMDC Festival Grounds");
+        expect(wrapper.text()).toContain("02 Payment");
+        expect(wrapper.find(".payment-strip").exists()).toBe(false);
+    });
+
+    it("shows the contact card with the email line and a plain NOT YOU? button", async () => {
+        const { wrapper } = await openHold(await makeHold());
+        expect(wrapper.get(".payment-contact-name").text()).toBe("Kenneth Masing");
+        expect(wrapper.get(".payment-contact-email").text()).toBe(
+            "kenneth@example.com · tickets go here",
+        );
+        const notYou = wrapper.get(".payment-notyou");
+        expect(notYou.text()).toBe("Not you?");
+        expect(notYou.classes()).toContain("label");
+    });
+
+    it("signs out and goes to sign-in from NOT YOU?", async () => {
+        const { wrapper, router } = await openHold(await makeHold());
+        await wrapper.get(".payment-notyou").trigger("click");
+        await flushPromises();
+        expect(router.currentRoute.value.name).toBe("SignIn");
+    });
+
+    it("names the rows and hints for a desktop screen", async () => {
+        setNarrow(false);
+        const { wrapper } = await openHold(await makeHold());
+        expect(wrapper.findAll(".pay-name").map((n) => n.text())).toEqual([
+            "GCash",
+            "Maya",
+            "Credit or debit card",
+        ]);
+        expect(wrapper.findAll(".pay-hint").map((n) => n.text())).toEqual([
+            "Opens the GCash app",
+            "Opens the Maya app",
+            "Visa · Mastercard · JCB",
+        ]);
+    });
+
+    it("names the rows and hints for a 390 wide screen", async () => {
+        setNarrow(true);
+        const { wrapper } = await openHold(await makeHold());
+        expect(wrapper.findAll(".pay-name").map((n) => n.text())).toEqual([
+            "GCash",
+            "Maya",
+            "Card",
+        ]);
+        expect(wrapper.findAll(".pay-hint").map((n) => n.text())).toEqual([
+            "App",
+            "App",
+            "Visa · MC · JCB",
+        ]);
+    });
+
+    it("marks only the picked row as selected", async () => {
+        const { wrapper } = await openHold(await makeHold());
+        const rows = () => wrapper.findAll(".pay-method").map((r) => r.classes("is-selected"));
+        expect(rows()).toEqual([true, false, false]);
+        await radios(wrapper)[2].setValue(true);
+        expect(rows()).toEqual([false, false, true]);
+    });
+
+    it("opens the card panel as its own box, with CARD NUMBER in the focus look until a field is focused", async () => {
+        const { wrapper } = await openHold(await makeHold());
+        radios(wrapper)[2].element.focus();
+        await radios(wrapper)[2].setValue(true);
+        const panel = wrapper.get("[data-test=card-fields]");
+        expect(panel.classes()).not.toContain("is-attached");
+        const number = wrapper.get("#card-number");
+        expect(number.classes()).toContain("is-open");
+        // Opening the panel does not move focus out of the radio group.
+        expect(document.activeElement).toBe(radios(wrapper)[2].element);
+        await wrapper.get("#card-expiry").trigger("focusin");
+        expect(number.classes()).not.toContain("is-open");
+    });
+
+    it("sets the name on card in capitals and the footnote in the small mono style", async () => {
+        const { wrapper } = await openHold(await makeHold());
+        await radios(wrapper)[2].setValue(true);
+        expect(wrapper.get("#card-name").classes()).toContain("is-upper");
+        const note = wrapper.get(".card-note");
+        expect(note.text()).toBe("No postal code needed · 3-D Secure may open your bank app");
+        expect(note.classes()).not.toContain("label");
+    });
+
+    it("keeps the card fields empty", async () => {
+        const { wrapper } = await openHold(await makeHold());
+        await radios(wrapper)[2].setValue(true);
+        for (const id of ["#card-number", "#card-expiry", "#card-cvc", "#card-name"]) {
+            expect(wrapper.get(id).element.value).toBe("");
+        }
+    });
+
+    it("shows the demo link for GCash and Maya, not for Card", async () => {
+        const { wrapper } = await openHold(await makeHold());
+        const demo = () => wrapper.findAll(".payment-demo");
+        expect(demo()).toHaveLength(1);
+        expect(demo()[0].text()).toBe("Demo: simulate a failed payment →");
+        await radios(wrapper)[1].setValue(true);
+        expect(demo()).toHaveLength(1);
+        await radios(wrapper)[2].setValue(true);
+        expect(demo()).toHaveLength(0);
+        await radios(wrapper)[0].setValue(true);
+        expect(demo()).toHaveLength(1);
+    });
+
+    it("leaves the demo link out when mocks are off", async () => {
+        vi.stubEnv("VITE_USE_MOCKS", "false");
+        vi.resetModules();
+        const { default: Fresh } = await import("../src/pages/PaymentPage.vue");
+        const { pinia, router } = await createTestApp({ guard: true });
+        const hold = await makeHold();
+        router.push(`/events/1/checkout/payment?hold=${hold.id}`);
+        await router.isReady();
+        const wrapper = mount(Fresh, { global: { plugins: [pinia, router] } });
+        mounted.push(wrapper);
+        await flushPromises();
+        expect(wrapper.find(".payment-demo").exists()).toBe(false);
+    });
+
+    it("keeps the terms, the checkbox and the pay button where Figma has them", async () => {
+        const { wrapper } = await openHold(await makeHold());
+        expect(wrapper.get(".payment-policy").text()).toBe(
+            "Paid tickets can't be cancelled here in v1. For changes, contact the organiser from My Bookings. Name changes allowed until 24 hours before gates.",
+        );
+        expect(wrapper.get(".check__label").text()).toBe(
+            "Send me news from Live Nation PH (optional)",
+        );
+        const panel = wrapper.get("[data-test=summary-panel]");
+        expect(panel.get("button.btn-primary").text()).toBe("Pay ₱2,500 with GCash");
+        expect(panel.get("[data-test=pay-secure]").text()).toBe(
+            "Secure checkout · PH payment provider",
+        );
+        // Summary is last, so on a phone it comes after the demo link.
+        const order = [".payment-main", "[data-test=summary-panel]"].map((sel) =>
+            wrapper.html().indexOf(wrapper.get(sel).html().slice(0, 40)),
+        );
+        expect(order[0]).toBeLessThan(order[1]);
+    });
+
+    it("has nothing pinned to the screen", async () => {
+        const { wrapper } = await openHold(await makeHold());
+        for (const el of wrapper.findAll("*")) {
+            expect(el.attributes("style") ?? "").not.toContain("fixed");
+        }
+        for (const file of [
+            "src/pages/PaymentPage.vue",
+            "src/components/payment/PaymentSummary.vue",
+            "src/components/payment/PaymentMethods.vue",
+            "src/components/payment/ProviderCardFields.vue",
+        ]) {
+            expect(readFileSync(resolve(file), "utf8"), file).not.toContain("position: fixed");
+        }
     });
 });
 
@@ -205,7 +379,6 @@ describe("PaymentPage paying", () => {
         expect(status.text()).toContain("Processing payment");
         expect(status.text()).toContain("Finish paying in the GCash app");
         expect(status.text()).toMatch(/Order HP-\w+ · ₱2,500/);
-        expect(wrapper.text()).toContain("Test mode");
         expect(wrapper.text()).toContain("Test payment");
         expect(wrapper.find("button.btn-primary").exists()).toBe(false);
 
@@ -313,7 +486,6 @@ describe("PaymentPage failures", () => {
         expect(banner.text()).toContain(
             "Reason from Credit or debit card: Card declined by your bank",
         );
-        expect(wrapper.text()).toContain("Test mode");
         expect(payButton(wrapper).text()).toBe("Try card again");
         expect(wrapper.get("[data-test=hold-time]").text()).toBe("19:58");
 
