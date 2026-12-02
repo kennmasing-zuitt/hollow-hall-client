@@ -209,6 +209,8 @@ export const mockEvents = [
                 ],
                 boxesLeft: 2,
                 boxesTotal: 6,
+                // TODO(EBS-43): the entry note is a guess until the API has it.
+                entryNote: "18+ · Valid ID for every guest",
             },
         ],
     },

@@ -205,7 +205,8 @@ describe("Admin enquiry details on a wide screen", () => {
             /^WAKAS AT SIMULA · .* PHT$/,
         );
         expect(dialog.find("[data-test=details-party]").text()).toBe("6");
-        expect(dialog.find("[data-test=details-contact]").text()).toBe("Email");
+        expect(dialog.find("[data-test=details-occasion]").text()).toBe("Friends or family");
+        expect(dialog.find("[data-test=details-company]").text()).toBe("—");
         expect(dialog.find("[data-test=details-email]").text()).toBe("ana.reyes@example.com");
         expect(dialog.find("[data-test=details-notes]").text()).toContain("Birthday group");
         expect(dialog.find("[data-test=details-status]").text()).toBe("New");

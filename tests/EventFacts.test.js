@@ -31,4 +31,12 @@ describe("EventFacts", () => {
         expect(css.match(/\.facts \{[^}]*\}/)[0]).not.toContain("uppercase");
         expect(css.match(/\.facts-label \{[^}]*\}/)[0]).toContain("text-transform: uppercase");
     });
+
+    it("keeps the hairline under each row, and `plain` drops it", () => {
+        const rows = [{ label: "Age", value: "7 and up" }];
+        const ruled = mount(EventFacts, { props: { rows } });
+        expect(ruled.get(".facts-row").classes()).toContain("facts-row--rule");
+        const plain = mount(EventFacts, { props: { rows, plain: true } });
+        expect(plain.get(".facts-row").classes()).not.toContain("facts-row--rule");
+    });
 });

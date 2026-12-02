@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { enquiryRef, NOTES_MAX, validateEnquiry } from "../src/utils/enquiry.js";
+import { COMPANY_MAX, enquiryRef, NOTES_MAX, validateEnquiry } from "../src/utils/enquiry.js";
 
-const good = { partySize: 6, contact: "email", mobile: "", notes: "" };
+const good = {
+    partySize: 6,
+    occasion: "company",
+    company: "",
+    mobile: "0917 555 0142",
+    notes: "",
+};
 
 describe("validateEnquiry", () => {
     it("accepts a complete enquiry", () => {
@@ -17,16 +23,25 @@ describe("validateEnquiry", () => {
         expect(validateEnquiry({ ...good, partySize: 8 }, { maxParty: 8 })).toEqual({});
     });
 
-    it("needs a known contact option", () => {
-        expect(validateEnquiry({ ...good, contact: "fax" }).contact).toBeTruthy();
-        expect(validateEnquiry({ ...good, contact: "" }).contact).toBeTruthy();
+    it("needs a known occasion", () => {
+        for (const value of ["friends", "company", "other"]) {
+            expect(validateEnquiry({ ...good, occasion: value })).toEqual({});
+        }
+        expect(validateEnquiry({ ...good, occasion: "fax" }).occasion).toBeTruthy();
+        expect(validateEnquiry({ ...good, occasion: "" }).occasion).toBeTruthy();
     });
 
-    it("needs a mobile number for phone and SMS, not for email", () => {
-        expect(validateEnquiry({ ...good, contact: "phone" }).mobile).toBeTruthy();
-        expect(validateEnquiry({ ...good, contact: "sms" }).mobile).toBeTruthy();
-        expect(validateEnquiry({ ...good, contact: "email" }).mobile).toBeUndefined();
-        expect(validateEnquiry({ ...good, contact: "sms", mobile: "0917 555 0142" })).toEqual({});
+    it("needs a mobile number", () => {
+        expect(validateEnquiry({ ...good, mobile: "" }).mobile).toContain("mobile number");
+        expect(validateEnquiry({ ...good, mobile: "   " }).mobile).toBeTruthy();
+    });
+
+    it("limits the company name", () => {
+        expect(validateEnquiry({ ...good, company: "a".repeat(COMPANY_MAX) })).toEqual({});
+        expect(
+            validateEnquiry({ ...good, company: "a".repeat(COMPANY_MAX + 1) }).company,
+        ).toBeTruthy();
+        expect(COMPANY_MAX).toBe(80);
     });
 
     it("checks the Philippine format when a number is given", () => {

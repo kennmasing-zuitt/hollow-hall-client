@@ -3,7 +3,7 @@
     // far and the reply box. Used in the drawer on wide screens and full screen on narrow ones.
     import { computed } from "vue";
     import DateTime from "../DateTime.vue";
-    import { contactLabel } from "../../utils/enquiry.js";
+    import { occasionLabel } from "../../utils/enquiry.js";
     import { formatDateTime } from "../../utils/format.js";
     import EnquiryReplyForm from "./EnquiryReplyForm.vue";
     import EnquiryStatusLabel from "./EnquiryStatusLabel.vue";
@@ -29,7 +29,8 @@
             { key: "tier", label: "Ticket", value: enquiry.tierName },
             { key: "party", label: "Party size", value: String(enquiry.partySize) },
             { key: "received", label: "Received", value: formatDateTime(enquiry.createdAt) },
-            { key: "contact", label: "Contact by", value: contactLabel(enquiry.contact) },
+            { key: "occasion", label: "Booking for", value: occasionLabel(enquiry.occasion) },
+            { key: "company", label: "Company", value: enquiry.company || "—" },
             { key: "mobile", label: "Mobile", value: enquiry.mobile || "—" },
             { key: "email", label: "Email", value: enquiry.email || "—" },
         ];

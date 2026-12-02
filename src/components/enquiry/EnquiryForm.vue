@@ -1,6 +1,11 @@
 <script setup>
     import { computed, reactive, ref, watch } from "vue";
-    import { CONTACT_OPTIONS, NOTES_MAX, validateEnquiry } from "../../utils/enquiry.js";
+    import {
+        COMPANY_MAX,
+        NOTES_MAX,
+        OCCASION_OPTIONS,
+        validateEnquiry,
+    } from "../../utils/enquiry.js";
     import QtyStepper from "../event/QtyStepper.vue";
     import CheckField from "../form/CheckField.vue";
     import FormField from "../form/FormField.vue";
@@ -17,11 +22,13 @@
     });
     const emit = defineEmits(["submit", "not-you"]);
 
-    // The party starts at a full box. The news checkbox starts unticked.
+    // The party starts at 6 (or a full box if the box is smaller). The news checkbox starts
+    // unticked.
     const form = reactive({
         mobile: props.initialMobile,
-        partySize: props.maxParty,
-        contact: "email",
+        partySize: Math.min(6, props.maxParty),
+        occasion: "company",
+        company: "",
         notes: "",
         newsOptIn: false,
     });
@@ -41,7 +48,8 @@
         if (Object.keys(localErrors.value).length) return;
         emit("submit", {
             partySize: form.partySize,
-            contact: form.contact,
+            occasion: form.occasion,
+            company: form.company.trim(),
             mobile: form.mobile.trim(),
             notes: form.notes.trim(),
             newsOptIn: form.newsOptIn,
@@ -52,7 +60,7 @@
 <template>
     <form class="enquiry-form" novalidate @submit.prevent="submit">
         <div v-if="user" class="enquiry-user" data-test="enquiry-user">
-            <div>
+            <div class="enquiry-user-who">
                 <p class="enquiry-user-name">{{ user.name }}</p>
                 <p class="mono enquiry-user-email">{{ user.email }}</p>
             </div>
@@ -61,6 +69,7 @@
             </button>
         </div>
 
+        <!-- TODO(EBS-43): required now; Figma shows no "(optional)". -->
         <FormField id="enquiry-mobile" label="Mobile number" :error="shown.mobile ?? ''">
             <template #default="{ id, invalid, describedby }">
                 <input
@@ -72,6 +81,7 @@
                     name="mobile"
                     autocomplete="tel"
                     placeholder="+63 917 555 0142"
+                    aria-required="true"
                     :readonly="busy"
                     :aria-invalid="invalid ? 'true' : undefined"
                     :aria-describedby="describedby"
@@ -81,7 +91,7 @@
 
         <div class="enquiry-party">
             <div>
-                <span id="enquiry-party-label" class="label">Party size</span>
+                <span id="enquiry-party-label" class="label">Group size</span>
                 <p class="enquiry-party-hint">Up to {{ maxParty }} per box</p>
                 <p v-if="shown.partySize" class="field-error mono">{{ shown.partySize }}</p>
             </div>
@@ -89,32 +99,51 @@
                 v-model="form.partySize"
                 :max="maxParty"
                 :ceiling="maxParty"
-                label="Party size"
+                size="vip"
+                label="Group size"
                 noun="guests"
                 :disabled="busy"
             />
         </div>
 
-        <fieldset class="enquiry-contact" :disabled="busy">
-            <legend class="label">Preferred contact /</legend>
+        <fieldset class="enquiry-occasion" :disabled="busy">
+            <legend class="label">Is it for? /</legend>
             <label
-                v-for="option in CONTACT_OPTIONS"
+                v-for="option in OCCASION_OPTIONS"
                 :key="option.value"
                 class="enquiry-card"
-                :class="{ 'is-selected': form.contact === option.value }"
+                :class="{ 'is-selected': form.occasion === option.value }"
             >
                 <input
-                    v-model="form.contact"
+                    v-model="form.occasion"
                     class="enquiry-card-input"
                     type="radio"
-                    name="contact"
+                    name="occasion"
                     :value="option.value"
                 />
                 <span class="enquiry-card-dot" aria-hidden="true"></span>
                 <span>{{ option.label }}</span>
             </label>
-            <p v-if="shown.contact" class="field-error mono">{{ shown.contact }}</p>
+            <p v-if="shown.occasion" class="field-error mono">{{ shown.occasion }}</p>
         </fieldset>
+
+        <FormField id="enquiry-company" label="Company (optional)" :error="shown.company ?? ''">
+            <template #default="{ id, invalid, describedby }">
+                <input
+                    :id="id"
+                    v-model="form.company"
+                    class="form-control enquiry-input"
+                    :class="{ 'is-invalid': invalid }"
+                    type="text"
+                    name="company"
+                    autocomplete="organization"
+                    :maxlength="COMPANY_MAX"
+                    :readonly="busy"
+                    :aria-invalid="invalid ? 'true' : undefined"
+                    :aria-describedby="describedby"
+                />
+            </template>
+        </FormField>
 
         <FormField id="enquiry-notes" label="Anything else? (optional)" :error="shown.notes ?? ''">
             <template #default="{ id, invalid, describedby }">
@@ -161,10 +190,13 @@
         align-items: center;
         justify-content: space-between;
         gap: 16px;
-        margin-bottom: 16px;
+        margin-bottom: 24px;
         padding: 20px 24px;
         border: 1px solid var(--ah-rule);
         background: var(--ah-stage);
+    }
+    .enquiry-user-who {
+        min-width: 0;
     }
     .enquiry-user-name,
     .enquiry-user-email {
@@ -176,7 +208,7 @@
     .enquiry-user-email {
         margin-top: 4px;
         color: var(--ah-ash);
-        overflow-wrap: anywhere;
+        white-space: nowrap;
     }
     .enquiry-user-action {
         flex: none;
@@ -192,12 +224,13 @@
         max-width: none;
         margin: 0;
         width: 100%;
+        color: var(--ah-ash);
     }
     .enquiry-notes {
         height: auto;
         min-height: 120px;
-        resize: vertical;
-        font-family: inherit;
+        resize: none;
+        font-family: var(--ah-font-sans);
         letter-spacing: normal;
         font-size: 1rem;
     }
@@ -207,14 +240,18 @@
         justify-content: space-between;
         gap: 16px;
         margin-bottom: 24px;
-        padding-bottom: 24px;
+        padding-bottom: 15px;
         border-bottom: 1px solid var(--ah-rule);
     }
-    .enquiry-party-hint {
-        margin: 8px 0 0;
-        color: var(--ah-bone);
+    .enquiry-party > div > .label {
+        display: block;
     }
-    .enquiry-contact {
+    .enquiry-party-hint {
+        margin: 4px 0 0;
+        color: var(--ah-ash);
+        font-size: 0.875rem;
+    }
+    .enquiry-occasion {
         display: flex;
         flex-direction: column;
         gap: 12px;
@@ -223,10 +260,10 @@
         padding: 0;
         border: 0;
     }
-    .enquiry-contact legend {
+    .enquiry-occasion legend {
         float: none;
         width: auto;
-        margin-bottom: 4px;
+        margin-bottom: 32px;
         padding: 0;
     }
     .enquiry-card {
@@ -234,7 +271,8 @@
         display: flex;
         align-items: center;
         gap: 16px;
-        padding: 22px 20px;
+        min-height: 68px;
+        padding: 0 20px;
         border: 1px solid var(--ah-rule);
         color: var(--ah-bone);
         cursor: pointer;
@@ -264,14 +302,28 @@
         outline-offset: 3px;
     }
     .enquiry-news {
-        margin: 8px 0 16px;
+        margin: 0 0 24px;
     }
     .enquiry-send {
         width: 100%;
         justify-content: center;
     }
     .enquiry-foot {
-        margin: 16px 0 0;
+        margin: 24px 0 0;
         color: var(--ah-ash);
+        font-size: 0.875rem;
+        line-height: 1.5;
+    }
+
+    /* Figma 97-4347: on a phone the account card stacks, with NOT YOU? under the email. */
+    @media (max-width: 767.98px) {
+        .enquiry-user {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0;
+        }
+        .enquiry-user-action {
+            padding: 12px 0 0;
+        }
     }
 </style>

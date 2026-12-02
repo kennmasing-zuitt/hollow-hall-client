@@ -6,7 +6,14 @@ import { resetEnvironment } from "./helpers.js";
 
 const signIn = () =>
     api.post("/auth/sign-in", { email: mockUsers[0].email, password: MOCK_PASSWORD });
-const body = { eventId: "1", tierId: "skybox", partySize: 6, contact: "email" };
+const body = {
+    eventId: "1",
+    tierId: "skybox",
+    partySize: 6,
+    occasion: "company",
+    company: "Masing Studio",
+    mobile: "0917 555 0142",
+};
 const status = async (promise) => {
     try {
         return (await promise).status;
@@ -29,7 +36,13 @@ describe("POST /enquiries", () => {
         expect(code).toBe(201);
         expect(data.enquiry.ref).toMatch(/^ENQ-\d{6}-\d{4}$/);
         expect(data.enquiry.ref.endsWith("-0093")).toBe(true);
-        expect(data.enquiry).toMatchObject({ partySize: 6, status: "new", tierName: "Skybox" });
+        expect(data.enquiry).toMatchObject({
+            partySize: 6,
+            occasion: "company",
+            company: "Masing Studio",
+            status: "new",
+            tierName: "Skybox",
+        });
     });
 
     it("counts up from one enquiry to the next", async () => {
@@ -45,9 +58,14 @@ describe("POST /enquiries", () => {
         expect(await status(api.post("/enquiries", { ...body, tierId: "ga" }))).toBe(409);
     });
 
-    it("answers 422 for a bad party size or phone contact without a mobile", async () => {
+    it("answers 422 for a bad party size, an unknown occasion or no mobile", async () => {
         await signIn();
-        for (const bad of [{ partySize: 0 }, { partySize: 9 }, { contact: "phone", mobile: "" }]) {
+        for (const bad of [
+            { partySize: 0 },
+            { partySize: 9 },
+            { occasion: "fax" },
+            { mobile: "" },
+        ]) {
             let error;
             try {
                 await api.post("/enquiries", { ...body, ...bad });

@@ -18,25 +18,25 @@ const FIRST_NEW_SEQ = 93;
 
 const HOUR_MS = 60 * 60 * 1000;
 
-// [buyer, email, party size, contact, mobile, notes, hours ago, replied]. Event 1 (SB19) is
+// [buyer, email, party size, occasion, mobile, notes, hours ago, replied]. Event 1 (SB19) is
 // the only event with a Skybox tier.
 const SEEDS = [
     [
         "Ana Reyes",
         "ana.reyes@example.com",
         6,
-        "email",
+        "friends",
         "",
         "Birthday group. Can we get a box near the left stage?",
         5,
         false,
     ],
-    ["Andrea Santos", "andrea.s@example.com", 8, "sms", "0917 555 0188", "", 20, false],
+    ["Andrea Santos", "andrea.s@example.com", 8, "friends", "0917 555 0188", "", 20, false],
     [
         "Miguel Reyes",
         "mreyes@example.com",
         4,
-        "phone",
+        "friends",
         "+63 917 555 0123",
         "Is food service included?",
         30,
@@ -46,51 +46,51 @@ const SEEDS = [
         "Paolo Lim",
         "paolo.lim@example.com",
         8,
-        "email",
+        "company",
         "",
         "Company outing. We need an invoice.",
         52,
         false,
     ],
-    ["Tina Garcia", "tina.garcia@example.com", 5, "email", "", "", 75, true],
+    ["Tina Garcia", "tina.garcia@example.com", 5, "friends", "", "", 75, true],
     [
         "Dan Mercado",
         "dan.mercado@example.com",
         6,
-        "sms",
+        "friends",
         "0918 555 0166",
         "Two guests use a wheelchair.",
         100,
         false,
     ],
-    ["Carla Dizon", "carla.dizon@example.com", 3, "email", "", "", 150, true],
+    ["Carla Dizon", "carla.dizon@example.com", 3, "friends", "", "", 150, true],
     [
         "Rico Villanueva",
         "rico.v@example.com",
         8,
-        "phone",
+        "other",
         "+63 920 555 0199",
         "Looking for the best view of the main stage.",
         200,
         true,
     ],
-    ["Bea Ocampo", "bea.ocampo@example.com", 7, "email", "", "", 270, false],
+    ["Bea Ocampo", "bea.ocampo@example.com", 7, "friends", "", "", 270, false],
     [
         "Joel Tan",
         "joel.tan@example.com",
         4,
-        "sms",
+        "friends",
         "0919 555 0144",
         "Can we bring a small cake?",
         340,
         true,
     ],
-    ["Lia Mendoza", "lia.mendoza@example.com", 6, "email", "", "", 410, true],
+    ["Lia Mendoza", "lia.mendoza@example.com", 6, "other", "", "", 410, true],
     [
         "Marco Bautista",
         "marco.b@example.com",
         2,
-        "phone",
+        "friends",
         "0917 555 0101",
         "Anniversary. Quiet corner if possible.",
         500,
@@ -100,13 +100,13 @@ const SEEDS = [
         "Gina Flores",
         "gina.flores@example.com",
         8,
-        "email",
+        "other",
         "",
         "Fan club group of eight.",
         580,
         true,
     ],
-    ["Noel Castro", "noel.castro@example.com", 5, "sms", "0922 555 0177", "", 650, true],
+    ["Noel Castro", "noel.castro@example.com", 5, "company", "0922 555 0177", "", 650, true],
 ];
 
 let enquiries = [];
@@ -116,7 +116,7 @@ function seed() {
     const now = Date.now();
     const event = mockEvents.find((e) => e.id === "1");
     return SEEDS.map(
-        ([name, email, partySize, contact, mobile, notes, hoursAgo, replied], index) => {
+        ([name, email, partySize, occasion, mobile, notes, hoursAgo, replied], index) => {
             const createdAt = new Date(now - hoursAgo * HOUR_MS).toISOString();
             return {
                 ref: enquiryRef(event.startsAt, 79 + index),
@@ -124,7 +124,8 @@ function seed() {
                 tierId: "skybox",
                 tierName: "Skybox",
                 partySize,
-                contact,
+                occasion,
+                company: "",
                 mobile,
                 notes,
                 newsOptIn: false,
@@ -154,7 +155,7 @@ export function resetEnquiries() {
 
 resetEnquiries();
 
-// POST /enquiries { eventId, tierId, partySize, contact, mobile, notes, newsOptIn }
+// POST /enquiries { eventId, tierId, partySize, occasion, company, mobile, notes, newsOptIn }
 export function createEnquiry(body, user) {
     const event = mockEvents.find((e) => e.id === String(body?.eventId ?? ""));
     if (!event) return [404, { message: "Event not found." }];
@@ -175,7 +176,8 @@ export function createEnquiry(body, user) {
         tierId: tier.id,
         tierName: tier.name,
         partySize: Number(body.partySize),
-        contact: body.contact,
+        occasion: body.occasion,
+        company: String(body.company ?? "").trim(),
         mobile: String(body.mobile ?? "").trim(),
         notes: String(body.notes ?? "").trim(),
         newsOptIn: body.newsOptIn === true,
