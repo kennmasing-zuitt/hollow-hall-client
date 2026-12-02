@@ -48,7 +48,7 @@
 
     // The chosen photo. It is not part of the form's dirty state. The preview lasts for this
     // visit only: the mock server keeps no image.
-    // TODO(EBS-n): photo storage; show the saved photo here once the backend has one.
+    // TODO(EBS-38): photo storage; show the saved photo here once the backend has one.
     const photoUrl = ref("");
     const photoFailed = ref(false);
 
@@ -152,7 +152,7 @@
                     >
                         Save changes
                     </button>
-                    <p class="label account-status" role="status">{{ status }}</p>
+                    <p class="mono account-status" role="status">{{ status }}</p>
                 </div>
                 <p v-if="saveFailed" class="signin-error mono" role="alert">
                     We could not save your changes. Check your connection and try again.

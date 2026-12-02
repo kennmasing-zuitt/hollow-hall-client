@@ -223,7 +223,7 @@ const routes = [
             return [200, { profile: toProfile(user), user: toPublicUser(user) }];
         },
     },
-    // TODO(EBS-n): photo storage. The mock says yes and stores no image.
+    // TODO(EBS-38): photo storage. The mock says yes and stores no image.
     {
         method: "post",
         path: /^\/account\/profile\/photo$/,

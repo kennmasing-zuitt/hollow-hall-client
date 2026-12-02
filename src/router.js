@@ -71,7 +71,7 @@ export const routes = [
         meta: { title: "Profile", requiresAuth: true },
     },
     // Account pages with no content yet (EBS-38). They show the "coming soon" page.
-    // TODO(EBS-n): replace each placeholder when its page and backend exist.
+    // TODO(EBS-38): replace each placeholder when its page and backend exist.
     {
         path: "/account/security",
         name: "AccountSecurity",

@@ -22,6 +22,7 @@
             @retry="load"
         />
         <div v-else class="account-hub">
+            <h1 class="visually-hidden">Account</h1>
             <div class="account-hub-head">
                 <AccountAvatar :profile="profile" :size="56" />
                 <div>

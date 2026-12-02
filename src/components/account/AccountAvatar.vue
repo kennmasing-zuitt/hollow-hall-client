@@ -3,7 +3,7 @@
     import { initialsOf } from "../../utils/profile.js";
 
     // Round avatar: the photo preview when there is one, otherwise initials.
-    // TODO(EBS-n): a saved photo needs file storage; the preview lasts for the session only.
+    // TODO(EBS-38): a saved photo needs file storage; the preview lasts for the session only.
     const props = defineProps({
         profile: { type: Object, required: true },
         size: { type: Number, default: 88 },

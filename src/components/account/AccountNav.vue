@@ -7,7 +7,7 @@
     // The account links.
     // "sidebar" sits beside the form on wide screens: name, four links, My bookings, Sign out.
     // "list" is the Account page itself: five rows with arrows, then Sign out.
-    // TODO(EBS-n): Sign-in and security, Payment methods and Notifications are placeholders.
+    // TODO(EBS-38): Sign-in and security, Payment methods and Notifications are placeholders.
     const props = defineProps({
         name: { type: String, default: "" },
         memberSince: { type: String, default: "" },

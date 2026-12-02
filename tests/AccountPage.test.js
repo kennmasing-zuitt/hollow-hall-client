@@ -20,12 +20,14 @@ async function openAccount() {
 }
 
 describe("AccountPage", () => {
-    it("shows the avatar row with the name and member since, no title", async () => {
+    it("shows the avatar row with the name and member since, and a visually hidden title", async () => {
         const { wrapper } = await openAccount();
         expect(wrapper.text()).toContain("Kenneth Masing");
         expect(wrapper.text()).toContain("Member since NOV 2026");
         expect(wrapper.text()).not.toContain("Account /");
-        expect(wrapper.find("h1").exists()).toBe(false);
+        const h1 = wrapper.get("h1");
+        expect(h1.text()).toBe("Account");
+        expect(h1.classes()).toContain("visually-hidden");
         const avatar = wrapper.get(".account-avatar");
         expect(avatar.text()).toBe("KM");
         expect(avatar.attributes("style")).toContain("56px");

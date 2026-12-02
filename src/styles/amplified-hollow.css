@@ -1230,12 +1230,15 @@ input:focus-visible,
 }
 
 .account-actions .btn-primary {
+    --bs-btn-disabled-opacity: 1;
+    justify-content: center;
     width: 100%;
     height: 56px;
 }
 
 .account-status {
     margin: 0;
+    text-transform: uppercase;
     color: var(--ah-ash);
 }
 

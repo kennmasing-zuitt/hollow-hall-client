@@ -16,7 +16,7 @@ export async function updateProfile(values) {
 }
 
 // Uploads the profile photo (a File) as multipart form data.
-// TODO(EBS-n): photo storage. The mock server accepts the file and keeps nothing.
+// TODO(EBS-38): photo storage. The mock server accepts the file and keeps nothing.
 export async function uploadPhoto(file) {
     const form = new FormData();
     form.append("photo", file);
