@@ -130,7 +130,7 @@ describe("HomePage", () => {
         );
         const { wrapper } = await mountHome();
         expect(wrapper.get("h1").text()).toContain("Nothing on yet");
-        expect(wrapper.get("a").attributes("href")).toBe("/events");
+        expect(wrapper.get("a").attributes("href")).toBe("/events?when=any");
         expect(wrapper.find(".hero").exists()).toBe(false);
     });
 
@@ -138,14 +138,23 @@ describe("HomePage", () => {
         const { wrapper } = await mountHome();
         const hrefs = wrapper.findAll(".home-chip").map((a) => a.attributes("href"));
         expect(hrefs).toEqual([
-            "/events",
-            "/events?category=P-Pop",
-            "/events?category=OPM",
-            "/events?category=Bands",
-            "/events?category=Comedy",
-            "/events?category=Festivals",
-            "/events?category=Free",
+            "/events?when=any",
+            "/events?category=P-Pop&when=any",
+            "/events?category=OPM&when=any",
+            "/events?category=Bands&when=any",
+            "/events?category=Comedy&when=any",
+            "/events?category=Festivals&when=any",
+            "/events?category=Free&when=any",
         ]);
+    });
+
+    it('"All events" links open every date; "See all" links open this week', async () => {
+        const { wrapper } = await mountHome();
+        const later = wrapper.findAll(".home-all").filter((a) => a.text().startsWith("All"));
+        const seeAll = wrapper.findAll(".home-all").filter((a) => a.text().startsWith("See all"));
+        expect(later.length).toBeGreaterThan(0);
+        later.forEach((a) => expect(a.attributes("href")).toBe("/events?when=any"));
+        seeAll.forEach((a) => expect(a.attributes("href")).toBe("/events"));
     });
 
     it("opens the event page when a card is clicked", async () => {

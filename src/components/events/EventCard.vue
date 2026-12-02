@@ -9,6 +9,10 @@
         event: { type: Object, required: true },
         // Photo beside the text instead of above it (the Tonight list).
         horizontal: { type: Boolean, default: false },
+        // A small mono line under the venue (the cancelled block says refunds are automatic).
+        note: { type: String, default: "" },
+        // Dim the whole card (cancelled events in their own block).
+        dimmed: { type: Boolean, default: false },
     });
 
     const CHIP_CLASS = {
@@ -28,7 +32,7 @@
 <template>
     <RouterLink
         class="event-card"
-        :class="{ 'event-card--horizontal': horizontal }"
+        :class="{ 'event-card--horizontal': horizontal, 'event-card--dimmed': dimmed }"
         :to="{ name: 'EventDetail', params: { id: event.id } }"
     >
         <div class="event-card-photo">
@@ -44,6 +48,7 @@
                 {{ event.title }}
             </h3>
             <div class="event-card-venue">{{ event.venue }}</div>
+            <div v-if="note" class="event-card-note mono">{{ note }}</div>
         </div>
     </RouterLink>
 </template>
@@ -85,6 +90,16 @@
     .event-card-venue {
         font: 400 0.875rem/1.4 var(--ah-font-sans);
         color: var(--ah-ash);
+    }
+    .event-card-note {
+        margin-top: 4px;
+        font-size: 0.625rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ah-ash);
+    }
+    .event-card--dimmed .event-card-photo {
+        opacity: 0.55;
     }
     .event-card--horizontal {
         display: flex;

@@ -22,8 +22,10 @@ export async function fetchPickOfWeek() {
     return data?.event ?? null;
 }
 
-// One page of the Events list. `params` is { q, when, date, venue, page }; empty values are fine.
-// Returns { items, page, pageSize, total, totalPages, venues }.
+// One page of the Events list. `params` is { q, when, date, venue, price, category, area, sort,
+// page }; empty values are fine. `when` is "today" | "week" | "month" | "date" | "any";
+// `price` is a band ("free", "under-1000", "1000-3000", "3000-plus"); `sort` is "soonest" |
+// "latest" | "price". Returns { items, page, pageSize, total, totalPages, venues, categories }.
 // TODO(EBS-5): the endpoint and the response shape are guesses until the backend exists.
 export async function searchEvents(params = {}) {
     const { data } = await api.get("/events/search", { params });

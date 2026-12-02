@@ -50,7 +50,7 @@ describe("HomeSearchBand", () => {
         await wrapper.get("input[name=q]").setValue("bini");
         await submit(wrapper);
         expect(router.currentRoute.value.path).toBe("/events");
-        expect(router.currentRoute.value.query).toEqual({ q: "bini" });
+        expect(router.currentRoute.value.query).toEqual({ q: "bini", when: "any" });
     });
 
     it("the Events page then lists only the matching events", async () => {
@@ -59,8 +59,10 @@ describe("HomeSearchBand", () => {
         await submit(wrapper);
         const events = mount(EventsPage, { global: { plugins: [router] } });
         await flushPromises();
-        const shown = events.findAll(".event-card, .pick").map((card) => card.attributes("href"));
-        const expected = searchEvents(mockEvents, { q: "bini" }, new Date()).map(
+        const shown = events
+            .findAll(".event-card, .featured")
+            .map((card) => card.attributes("href"));
+        const expected = searchEvents(mockEvents, { q: "bini", when: "any" }, new Date()).map(
             (event) => `/events/${event.id}`,
         );
         expect(expected.length).toBeGreaterThan(0);
@@ -69,17 +71,17 @@ describe("HomeSearchBand", () => {
         events.unmount();
     });
 
-    it("choosing This week adds when=week", async () => {
+    it("choosing This week leaves when out, because This week is the Events page default", async () => {
         const { wrapper, router } = await openBand();
         await wrapper.get("select[name=when]").setValue("week");
         await submit(wrapper);
         expect(router.currentRoute.value.path).toBe("/events");
-        expect(router.currentRoute.value.query).toEqual({ when: "week" });
+        expect(router.currentRoute.value.query).toEqual({});
     });
 
-    it("an empty submit opens /events with no query", async () => {
+    it("an empty submit opens /events?when=any (every date)", async () => {
         const { wrapper, router } = await openBand();
         await submit(wrapper);
-        expect(router.currentRoute.value.fullPath).toBe("/events");
+        expect(router.currentRoute.value.fullPath).toBe("/events?when=any");
     });
 });

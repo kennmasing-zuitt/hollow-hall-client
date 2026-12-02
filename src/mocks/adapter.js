@@ -428,7 +428,14 @@ const routes = [
                 query.page,
             );
             const venues = [...new Set(upcomingEvents().map((event) => event.venue))].sort();
-            return [200, { ...result, items: result.items.map(withPhoto), venues }];
+            const categories = [
+                ...new Set(
+                    upcomingEvents()
+                        .map((event) => event.category)
+                        .filter(Boolean),
+                ),
+            ].sort();
+            return [200, { ...result, items: result.items.map(withPhoto), venues, categories }];
         },
     },
     // Must stay before /events/:id. { event: null } when nobody is picked.

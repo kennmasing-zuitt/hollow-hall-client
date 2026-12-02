@@ -115,6 +115,63 @@ describe("searchEvents", () => {
     });
 });
 
+describe("searchEvents: when=any, price, category and sort (EBS-30)", () => {
+    const priced = (price) => ({ tiers: [{ id: "ga", price, soldOut: false }] });
+    const events = [
+        event("a", "2026-12-03T20:00:00+08:00", { ...priced(2500), category: "OPM" }),
+        event("b", "2026-12-20T20:00:00+08:00", { ...priced(0), category: "Bands" }),
+        event("c", "2026-12-10T20:00:00+08:00", { ...priced(650), category: "OPM" }),
+        event("d", "2026-12-05T20:00:00+08:00", { ...priced(4000), category: "P-Pop" }),
+        event("p", "2026-12-25T20:00:00+08:00", { ...priced(3500), pick: true }),
+        event("x", "2026-12-04T20:00:00+08:00", { tiers: [{ id: "sky", price: null }] }),
+    ];
+    const ids = (list) => list.map((e) => e.id);
+
+    it("treats when=any as every date", () => {
+        expect(ids(searchEvents(events, { when: "any" }, NOW))).toHaveLength(6);
+        expect(ids(searchEvents(events, { when: "week" }, NOW))).toEqual(["a", "x", "d"]);
+        expect(inWhen(events[1], "any", "", NOW)).toBe(true);
+    });
+
+    it("filters by price band from the lowest tier price", () => {
+        const band = (price) => ids(searchEvents(events, { price }, NOW));
+        expect(band("free")).toEqual(["b"]);
+        expect(band("under-1000")).toEqual(["c"]);
+        expect(band("1000-3000")).toEqual(["a"]);
+        expect(band("3000-plus")).toEqual(["p", "d"]);
+    });
+
+    it("filters by category", () => {
+        expect(ids(searchEvents(events, { category: "OPM" }, NOW))).toEqual(["a", "c"]);
+        expect(ids(searchEvents(events, { category: "Jazz" }, NOW))).toEqual([]);
+    });
+
+    it("sorts soonest (default), latest and by lowest price, the pick first and cancelled last", () => {
+        expect(ids(searchEvents(events, {}, NOW))).toEqual(["p", "a", "x", "d", "c", "b"]);
+        expect(ids(searchEvents(events, { sort: "latest" }, NOW))).toEqual([
+            "p",
+            "b",
+            "c",
+            "d",
+            "x",
+            "a",
+        ]);
+        expect(ids(searchEvents(events, { sort: "price" }, NOW))).toEqual([
+            "p",
+            "b",
+            "c",
+            "a",
+            "d",
+            "x",
+        ]);
+        const withCancelled = [
+            ...events,
+            event("z", "2026-12-02T20:00:00+08:00", { status: "cancelled" }),
+        ];
+        expect(ids(searchEvents(withCancelled, { sort: "latest" }, NOW)).at(-1)).toBe("z");
+    });
+});
+
 describe("paginate", () => {
     const list = Array.from({ length: 30 }, (_, i) => i + 1);
 

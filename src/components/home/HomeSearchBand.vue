@@ -15,7 +15,11 @@
     ];
 
     function submit() {
-        router.push({ path: "/events", query: toListingQuery({ q: q.value, when: when.value }) });
+        // The Events page shows THIS WEEK unless told otherwise, so "Any date" is sent as when=any.
+        router.push({
+            path: "/events",
+            query: toListingQuery({ q: q.value, when: when.value || "any" }),
+        });
     }
 </script>
 

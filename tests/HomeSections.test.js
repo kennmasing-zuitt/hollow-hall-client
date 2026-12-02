@@ -147,15 +147,16 @@ describe("Home Later this month (EBS-29)", () => {
         const rows = wrapper.findAll(".home .event-row");
         expect(rows).toHaveLength(3);
         for (const row of rows) expect(row.classes()).toContain("event-row--compact");
+        // Manila Music Fest (cancelled) moved into This week for the Events list frame (EBS-30).
         expect(rows.map((row) => flat(row.get(".event-row-venue").text()))).toEqual([
-            "BGC, Taguig · Cancelled",
             "The Basement · Standing",
             "Main Hall · Seated",
+            "The Basement, Manila",
         ]);
         expect(rows.map((row) => row.get(".event-row-name").text())).toEqual([
-            "Manila Music Fest",
             "Hollow Sessions 05",
             "Comedy Manila: Big Room",
+            "Hollow Sessions 06",
         ]);
     });
 
@@ -167,12 +168,11 @@ describe("Home Later this month (EBS-29)", () => {
         }
     });
 
-    it("dims the cancelled event's title", async () => {
+    it("has no cancelled row with the current seed (the cancelled event is in This week)", async () => {
         const wrapper = await mountHome();
-        const [cancelled, ...rest] = wrapper.findAll(".home .event-row");
-        expect(cancelled.classes()).toContain("is-cancelled");
-        expect(cancelled.get(".event-row-status").text()).toBe("Cancelled");
-        for (const row of rest) expect(row.classes()).not.toContain("is-cancelled");
+        for (const row of wrapper.findAll(".home .event-row")) {
+            expect(row.classes()).not.toContain("is-cancelled");
+        }
     });
 
     it("reads THIS MONTH / and ALL → on a phone through CSS-hidden spans", async () => {
