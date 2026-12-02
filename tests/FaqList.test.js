@@ -1,4 +1,6 @@
 import { mount } from "@vue/test-utils";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import FaqList from "../src/components/event/FaqList.vue";
 
@@ -36,5 +38,32 @@ describe("FaqList", () => {
         summary.focus();
         expect(document.activeElement).toBe(summary);
         wrapper.unmount();
+    });
+
+    it("openFirst opens only the first answer; the default keeps all closed", () => {
+        const wrapper = mount(FaqList, { props: { items, openFirst: true } });
+        expect(wrapper.findAll("details").map((row) => row.element.open)).toEqual([true, false]);
+        const closed = mount(FaqList, { props: { items } });
+        expect(closed.findAll("details").map((row) => row.element.open)).toEqual([false, false]);
+    });
+});
+
+describe("FaqList look (EBS-33)", () => {
+    const css = readFileSync(
+        join(import.meta.dirname, "../src/components/event/FaqList.vue"),
+        "utf8",
+    );
+
+    it("the plus is signal red and stays on an open item", () => {
+        expect(css).toMatch(
+            /\.faq-icon::after \{\s*content: "";\s*position: absolute;\s*background: var\(--ah-signal\)/,
+        );
+        expect(css).not.toContain("currentColor");
+        expect(css).not.toMatch(/\[open\][^{]*faq-icon/);
+    });
+
+    it("questions are Figma-sized and answers sit in ash", () => {
+        expect(css).toMatch(/\.faq-q \{[^}]*font-size: 1\.1rem/);
+        expect(css).toMatch(/\.faq-a \{[^}]*color: var\(--ah-ash\)/);
     });
 });

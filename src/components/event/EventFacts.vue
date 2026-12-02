@@ -20,30 +20,31 @@
 </template>
 
 <style scoped>
+    /* Figma 39-644: 43px rows with a hairline under each; labels tiny and tracked, values mono
+       in mixed case and right aligned. */
     .facts {
         margin: 0;
-        text-transform: uppercase;
     }
     .facts-row {
         display: flex;
+        align-items: center;
         justify-content: space-between;
         gap: 24px;
-        padding: 12px 0;
+        min-height: 43px;
         border-bottom: 1px solid var(--ah-rule);
-    }
-    .facts-row:first-child {
-        border-top: 1px solid var(--ah-rule);
     }
     .facts-label {
         flex: none;
-        font-weight: 400;
+        font: 500 0.6875rem/1.2 var(--ah-font-label);
+        letter-spacing: 0.32em;
+        text-transform: uppercase;
         color: var(--ah-ash);
     }
     .facts-value {
         min-width: 0;
         margin: 0;
         text-align: right;
+        white-space: nowrap;
         color: var(--ah-bone);
-        overflow-wrap: anywhere;
     }
 </style>
