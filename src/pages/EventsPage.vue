@@ -222,8 +222,8 @@
                 <section v-if="featured" class="events-featured" aria-label="Pick of the week">
                     <PickOfWeek :event="featured" />
                 </section>
-                <ul v-if="cards.length" class="events-grid row g-4">
-                    <li v-for="event in cards" :key="event.id" class="col-12 col-md-6 col-lg-4">
+                <ul v-if="cards.length" class="events-grid">
+                    <li v-for="event in cards" :key="event.id">
                         <EventCard :event="event" />
                     </li>
                 </ul>
@@ -261,12 +261,27 @@
         margin-bottom: 48px;
     }
     .events-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 40px;
         padding: 0;
         margin-bottom: 0;
         list-style: none;
     }
     .events-grid > li {
         display: block;
+        min-width: 0;
+    }
+    @media (min-width: 768px) {
+        .events-grid {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 32px;
+        }
+    }
+    @media (min-width: 1104px) {
+        .events-grid {
+            grid-template-columns: repeat(3, 1fr);
+        }
     }
     @media (max-width: 767.98px) {
         .events-page {

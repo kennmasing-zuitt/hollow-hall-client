@@ -52,6 +52,21 @@ describe("EventsPage results", () => {
         expect(wrapper.findAll(".photo--duotone")).toHaveLength(0);
     });
 
+    it("shows one chip per card, from the real mock set, and no card panel", async () => {
+        const { wrapper } = await mountEvents("/events?page=2");
+        const cards = wrapper.findAll(".event-card");
+        expect(cards.length).toBeGreaterThan(0);
+        for (const card of cards) expect(card.findAll(".photo .chip")).toHaveLength(1);
+        const all = [
+            ...wrapper.findAll(".events-grid .chip"),
+            ...(await mountEvents("/events")).wrapper.findAll(".events-grid .chip"),
+        ].map((chip) => chip.text());
+        expect(all.some((t) => t.startsWith("FEW LEFT · ₱"))).toBe(true);
+        expect(all.some((t) => t.startsWith("FROM ₱"))).toBe(true);
+        expect(all).toContain("CANCELLED");
+        expect(wrapper.find(".events-grid.row").exists()).toBe(false);
+    });
+
     it("puts cancelled events last with a Cancelled chip", async () => {
         const { wrapper, router } = await mountEvents("/events?page=2");
         expect(router.currentRoute.value.query.page).toBe("2");
@@ -60,7 +75,7 @@ describe("EventsPage results", () => {
         expect(cancelled.length).toBeGreaterThan(0);
         expect(all.slice(-cancelled.length).map((e) => e.id)).toEqual(cancelled.map((e) => e.id));
         const last = wrapper.findAll(".event-card").at(-1);
-        expect(last.text()).toContain("Cancelled");
+        expect(last.get(".chip").text()).toBe("CANCELLED");
     });
 
     it("has pagination with 12 per page and links that keep the filters", async () => {

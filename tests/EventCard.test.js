@@ -16,6 +16,9 @@ const base = {
     photo: { src: "/photo.jpg", alt: "A stage", credit: null },
 };
 
+const manilaDate = (days) =>
+    new Date(Date.now() + 8 * 3600 * 1000 + days * 86400000).toISOString().slice(0, 10);
+
 const mountCard = async (event, props = {}) => {
     const { pinia, router } = await createTestApp();
     router.push("/");
@@ -24,21 +27,61 @@ const mountCard = async (event, props = {}) => {
 };
 
 describe("EventCard", () => {
-    it("shows name, date in Manila time, venue and the lowest price", async () => {
+    it("shows date, name and venue in that order, with no price line", async () => {
         const wrapper = await mountCard(base);
-        const text = wrapper.text();
-        expect(text).toContain("Test Show");
-        expect(text).toContain("SAT, APR 18 · 15:00 PHT");
-        expect(text).toContain("The Basement, Manila");
-        expect(text).toContain("From ₱1,500");
+        const lines = wrapper.get(".event-card-body").element.children;
+        expect([...lines].map((el) => el.textContent.trim())).toEqual([
+            "SAT, APR 18 · 15:00 PHT",
+            "Test Show",
+            "The Basement, Manila",
+        ]);
+        expect(wrapper.get("h3").text()).toBe("Test Show");
+        expect(wrapper.text()).not.toContain("From ₱");
+        expect(wrapper.find(".event-card-price").exists()).toBe(false);
     });
 
-    it("shows the sold-out chip only when sold out", async () => {
-        expect((await mountCard(base)).find(".chip-sold-out").exists()).toBe(false);
-        const flagged = await mountCard({ ...base, soldOut: true });
-        expect(flagged.get(".chip-sold-out").text()).toBe("Sold out");
-        const tiers = base.tiers.map((tier) => ({ ...tier, soldOut: true }));
-        expect((await mountCard({ ...base, tiers })).find(".chip-sold-out").exists()).toBe(true);
+    it("says TODAY or TOMORROW for near dates", async () => {
+        const today = await mountCard({ ...base, startsAt: `${manilaDate(0)}T21:00:00+08:00` });
+        expect(today.get("time").text()).toBe("TODAY · 21:00 PHT");
+        const tomorrow = await mountCard({ ...base, startsAt: `${manilaDate(1)}T20:00:00+08:00` });
+        expect(tomorrow.get("time").text()).toBe("TOMORROW · 20:00 PHT");
+    });
+
+    it.each([
+        ["price", base, "FROM ₱1,500", "chip-price"],
+        ["free", { ...base, tiers: [{ id: "ga", price: 0 }] }, "FREE", "chip-price"],
+        [
+            "few left",
+            { ...base, tiers: [{ id: "ga", price: 2200, remaining: 40 }] },
+            "FEW LEFT · ₱2,200",
+            null,
+        ],
+        ["sold out", { ...base, soldOut: true }, "SOLD OUT · WAITLIST", "chip-sold-out"],
+        ["cancelled", { ...base, status: "cancelled" }, "CANCELLED", "chip-dim"],
+    ])("shows one chip on the image for %s", async (_name, event, label, extraClass) => {
+        const wrapper = await mountCard(event);
+        const chips = wrapper.findAll(".chip");
+        expect(chips).toHaveLength(1);
+        expect(chips[0].text()).toBe(label);
+        expect(wrapper.get(".photo .chip").exists()).toBe(true);
+        if (extraClass) expect(chips[0].classes()).toContain(extraClass);
+        else expect(chips[0].classes()).toEqual(expect.not.arrayContaining(["chip-price"]));
+    });
+
+    it("shows no chip without tiers", async () => {
+        expect((await mountCard({ ...base, tiers: [] })).find(".chip").exists()).toBe(false);
+    });
+
+    it("strikes through a cancelled name", async () => {
+        const wrapper = await mountCard({ ...base, status: "cancelled" });
+        expect(wrapper.get("h3").classes()).toContain("is-cancelled");
+    });
+
+    it("has no panel and never shows the photo credit", async () => {
+        const credit = { author: "A. Photographer", license: "CC BY 4.0" };
+        const wrapper = await mountCard({ ...base, photo: { ...base.photo, credit } });
+        expect(wrapper.find(".photo-credit").exists()).toBe(false);
+        expect(wrapper.html()).not.toMatch(/stage|panel/);
     });
 
     it("links to the event page", async () => {
@@ -54,10 +97,11 @@ describe("EventCard", () => {
         expect(wrapper.find(".photo--faded").exists()).toBe(false);
     });
 
-    it("says Free for a free event and shows no price without tiers", async () => {
-        expect((await mountCard({ ...base, tiers: [{ id: "ga", price: 0 }] })).text()).toContain(
-            "Free",
-        );
-        expect((await mountCard({ ...base, tiers: [] })).text()).not.toContain("From");
+    it("still renders beside the text when horizontal", async () => {
+        const wrapper = await mountCard(base, { horizontal: true });
+        expect(wrapper.classes()).toContain("event-card--horizontal");
+        expect(wrapper.get(".photo").attributes("style")).toContain("269 / 180");
+        expect(wrapper.get(".photo .chip").text()).toBe("FROM ₱1,500");
+        expect(wrapper.get("h3").text()).toBe("Test Show");
     });
 });
