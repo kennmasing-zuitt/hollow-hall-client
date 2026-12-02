@@ -1,12 +1,19 @@
 <script setup>
-    import { RouterView } from "vue-router";
+    import { computed } from "vue";
+    import { RouterView, useRoute } from "vue-router";
     import AppFooter from "./components/layout/AppFooter.vue";
     import AppHeader from "./components/layout/AppHeader.vue";
+
+    // The organiser pages (meta.layout "admin") bring their own header and navigation.
+    const route = useRoute();
+    const isAdmin = computed(() => route.meta.layout === "admin");
 </script>
 
 <template>
     <a class="skip-link" href="#main">Skip to content</a>
-    <AppHeader />
-    <main id="main" class="page" tabindex="-1"><RouterView /></main>
-    <AppFooter />
+    <AppHeader v-if="!isAdmin" />
+    <main id="main" class="page" :class="{ 'page-admin': isAdmin }" tabindex="-1">
+        <RouterView />
+    </main>
+    <AppFooter v-if="!isAdmin" />
 </template>

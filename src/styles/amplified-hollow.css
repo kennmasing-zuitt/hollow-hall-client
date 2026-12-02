@@ -157,6 +157,11 @@ input:focus-visible,
     padding: 0 var(--ah-margin);
 }
 
+/* The organiser pages bring their own header, side nav and margins. */
+.page.page-admin {
+    padding: 0;
+}
+
 /* Nav bar */
 
 .ah-nav {

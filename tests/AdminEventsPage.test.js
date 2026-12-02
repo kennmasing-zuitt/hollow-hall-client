@@ -1,0 +1,161 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../src/api.js";
+import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
+import AdminEventsPage from "../src/pages/AdminEventsPage.vue";
+import * as service from "../src/services/adminEvents.js";
+import { createTestApp, resetEnvironment } from "./helpers.js";
+
+const signInAdmin = () =>
+    api.post("/auth/sign-in", { email: mockUsers[1].email, password: MOCK_PASSWORD });
+
+async function settle() {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await flushPromises();
+}
+
+async function open(path = "/admin/events") {
+    const { pinia, router } = await createTestApp({ guard: true });
+    router.push(path);
+    await router.isReady();
+    const wrapper = mount(AdminEventsPage, { global: { plugins: [pinia, router] } });
+    await settle();
+    return { wrapper, router };
+}
+
+const rows = (wrapper) => wrapper.findAll("[data-test=admin-event-row]");
+const rowFor = (wrapper, title) => rows(wrapper).find((row) => row.text().includes(title));
+
+beforeEach(async () => {
+    resetEnvironment();
+    await signInAdmin();
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("Admin events list", () => {
+    it("shows status, date (PHT), sold / capacity and gross for each event", async () => {
+        const { wrapper } = await open();
+        expect(rows(wrapper)).toHaveLength(5);
+
+        const sb19 = rowFor(wrapper, "SB19");
+        expect(sb19.find("[data-test=row-status]").text()).toBe("On sale");
+        expect(sb19.find("[data-test=row-date]").text()).toMatch(
+            /^[A-Z]{3}, [A-Z]{3} \d{1,2} · 18:00 PHT$/,
+        );
+        expect(sb19.find("[data-test=row-sold]").text()).toBe("18,420 / 25,000");
+        expect(sb19.find("[data-test=row-gross]").text()).toBe("₱52.4M");
+        expect(sb19.text()).toContain("SMDC Festival Grounds");
+
+        expect(rowFor(wrapper, "BINI").find("[data-test=row-gross]").text()).toBe("₱96.7M");
+        expect(rowFor(wrapper, "Comedy Manila").find("[data-test=row-gross]").text()).toBe("₱254K");
+
+        const draft = rowFor(wrapper, "Hollow Sessions 05");
+        expect(draft.find("[data-test=row-status]").text()).toBe("Draft");
+        expect(draft.find("[data-test=row-sold]").text()).toBe("0 / 180");
+        expect(draft.find("[data-test=row-gross]").text()).toBe("—");
+
+        const cancelled = rowFor(wrapper, "Manila Music Fest");
+        expect(cancelled.find("[data-test=row-status]").text()).toBe("Cancelled");
+        expect(cancelled.find("[data-test=row-gross]").text()).toBe("Refunded");
+    });
+
+    it("each row has an Edit link to step 1 of that event", async () => {
+        const { wrapper } = await open();
+        const link = rowFor(wrapper, "BINI")
+            .findAll("a")
+            .find((a) => a.text().startsWith("Edit"));
+        expect(link.attributes("href")).toBe("/admin/events/a2/details");
+    });
+
+    it("has one Create event link to the new event page", async () => {
+        const { wrapper } = await open();
+        const links = wrapper.findAll("a").filter((a) => a.text() === "+ Create event");
+        expect(links).toHaveLength(1);
+        expect(links[0].attributes("href")).toBe("/admin/events/new");
+    });
+
+    it("shows the filter chips with counts and filters by status", async () => {
+        const { wrapper, router } = await open();
+        const chips = () => wrapper.findAll(".status-chip").map((c) => c.text());
+        expect(chips()).toEqual(["All · 5", "On sale · 3", "Draft · 1", "Past · 0"]);
+
+        await wrapper.findAll(".status-chip")[2].trigger("click");
+        await settle();
+        expect(router.currentRoute.value.query.status).toBe("draft");
+        expect(rows(wrapper)).toHaveLength(1);
+        expect(rows(wrapper)[0].text()).toContain("Hollow Sessions 05");
+        expect(wrapper.findAll(".status-chip")[2].attributes("aria-pressed")).toBe("true");
+    });
+
+    it("opens the status named in the address", async () => {
+        const { wrapper } = await open("/admin/events?status=on_sale");
+        expect(rows(wrapper)).toHaveLength(3);
+    });
+
+    it("searches by title", async () => {
+        const { wrapper, router } = await open();
+        await wrapper.get("#admin-search").setValue("bini");
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        await settle();
+        expect(router.currentRoute.value.query.q).toBe("bini");
+        expect(rows(wrapper)).toHaveLength(1);
+        // The search box stays on screen while it searches.
+        expect(wrapper.find("#admin-search").exists()).toBe(true);
+    });
+
+    it("says so when nothing matches, and clears the filters", async () => {
+        const { wrapper, router } = await open("/admin/events?status=past");
+        expect(wrapper.text()).toContain("No events match");
+        await wrapper
+            .findAll("button")
+            .find((b) => b.text().startsWith("Clear"))
+            .trigger("click");
+        await settle();
+        expect(router.currentRoute.value.query).toEqual({});
+        expect(rows(wrapper)).toHaveLength(5);
+    });
+
+    it("shows a loading state first", async () => {
+        const { pinia, router } = await createTestApp({ guard: true });
+        router.push("/admin/events");
+        await router.isReady();
+        const wrapper = mount(AdminEventsPage, { global: { plugins: [pinia, router] } });
+        expect(wrapper.find("[role=status]").text()).toBe("Loading events");
+        await settle();
+        expect(wrapper.text()).not.toContain("Loading events");
+    });
+
+    it("shows the empty state with a Create your first event button", async () => {
+        vi.spyOn(service, "listAdminEvents").mockResolvedValue({
+            items: [],
+            page: 1,
+            pageSize: 12,
+            total: 0,
+            totalPages: 1,
+            counts: { all: 0, on_sale: 0, draft: 0, past: 0, cancelled: 0 },
+        });
+        const { wrapper } = await open();
+        expect(wrapper.find("h1").text()).toBe("Create your first event");
+        const buttons = wrapper.findAll("a").filter((a) => a.text() === "+ Create event");
+        expect(buttons).toHaveLength(1);
+        expect(buttons[0].attributes("href")).toBe("/admin/events/new");
+    });
+
+    it("shows an error state and retries", async () => {
+        const spy = vi.spyOn(service, "listAdminEvents").mockRejectedValueOnce(new Error("down"));
+        const { wrapper } = await open();
+        expect(wrapper.find("[role=alert]").text()).toContain("We could not load the events");
+        spy.mockRestore();
+        await wrapper.get("button.btn-outline").trigger("click");
+        await settle();
+        expect(rows(wrapper)).toHaveLength(5);
+    });
+
+    it("pages 12 events at a time", async () => {
+        for (let i = 0; i < 9; i += 1) await api.post("/admin/events");
+        const { wrapper } = await open();
+        expect(rows(wrapper)).toHaveLength(12);
+        const next = wrapper.findAll("a").find((a) => a.text().includes("Next"));
+        expect(next.attributes("href")).toBe("/admin/events?page=2");
+    });
+});
