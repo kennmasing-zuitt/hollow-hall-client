@@ -3,6 +3,7 @@
     import { RouterLink } from "vue-router";
     import { isSoldOut, lowestPrice } from "../../utils/events.js";
     import { formatDate, formatPrice, formatTime } from "../../utils/format.js";
+    import { splitTitle } from "../../utils/heroTitle.js";
     import EventPhoto from "../media/EventPhoto.vue";
     import StatBlock from "../StatBlock.vue";
 
@@ -20,19 +21,7 @@
         props.event.tagline ? `Featured · ${props.event.tagline} /` : "Featured /",
     );
 
-    // Figma sets the title on two lines: split at the space nearest the middle
-    // ("WAKAS AT" / "SIMULA"). A one-word title stays on one line.
-    const lines = computed(() => {
-        const title = props.event.title.trim();
-        const middle = title.length / 2;
-        let at = -1;
-        for (let i = 0; i < title.length; i += 1) {
-            if (title[i] === " " && (at < 0 || Math.abs(i - middle) < Math.abs(at - middle))) {
-                at = i;
-            }
-        }
-        return at < 0 ? [title] : [title.slice(0, at), title.slice(at + 1)];
-    });
+    const lines = computed(() => splitTitle(props.event.title));
 
     // The stat strip shows the venue name only ("SMDC Festival Grounds"), not the city.
     const venueName = computed(() => props.event.venue.split(",")[0]);
