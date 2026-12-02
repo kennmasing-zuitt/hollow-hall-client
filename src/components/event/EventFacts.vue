@@ -5,6 +5,8 @@
 
     const props = defineProps({
         rows: { type: Array, required: true },
+        // plain drops the hairline under each row (the Skybox enquiry panel).
+        plain: { type: Boolean, default: false },
     });
 
     const shown = computed(() => props.rows.filter((row) => row.value));
@@ -12,7 +14,12 @@
 
 <template>
     <dl v-if="shown.length" class="facts mono">
-        <div v-for="row in shown" :key="row.label" class="facts-row">
+        <div
+            v-for="row in shown"
+            :key="row.label"
+            class="facts-row"
+            :class="{ 'facts-row--rule': !plain }"
+        >
             <dt class="facts-label">{{ row.label }}</dt>
             <dd class="facts-value">{{ row.value }}</dd>
         </div>
@@ -31,6 +38,8 @@
         justify-content: space-between;
         gap: 24px;
         min-height: 43px;
+    }
+    .facts-row--rule {
         border-bottom: 1px solid var(--ah-rule);
     }
     .facts-label {
