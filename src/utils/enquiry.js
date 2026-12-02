@@ -1,15 +1,18 @@
 // Skybox enquiry: the options, the checks and the reference. The mock server runs the same
 // checks as the form, so the real API can replace it later.
 //
-// TODO(EBS-17): the contact options, the notes limit and the reference format are guesses
-// until the backend exists.
-export const CONTACT_OPTIONS = [
-    { value: "email", label: "Email" },
-    { value: "phone", label: "Phone call" },
-    { value: "sms", label: "SMS" },
+// TODO(EBS-17): the notes limit and the reference format are guesses until the backend
+// exists.
+// TODO(EBS-43): the occasion options and the company limit follow the Figma frame; the API
+// does not have them yet.
+export const OCCASION_OPTIONS = [
+    { value: "friends", label: "Friends or family" },
+    { value: "company", label: "Company or clients" },
+    { value: "other", label: "Something else" },
 ];
 
 export const NOTES_MAX = 500;
+export const COMPANY_MAX = 80;
 
 const TIME_ZONE = "Asia/Manila";
 
@@ -18,8 +21,8 @@ const MOBILE_PATTERN = /^(\+63|0)9\d{9}$/;
 
 const text = (value) => String(value ?? "").trim();
 
-export const contactLabel = (value) =>
-    CONTACT_OPTIONS.find((option) => option.value === value)?.label ?? "";
+export const occasionLabel = (value) =>
+    OCCASION_OPTIONS.find((option) => option.value === value)?.label ?? "";
 
 // Returns { field: message } for each problem. An empty object means the enquiry is fine.
 // `maxParty` is the most guests one box takes.
@@ -30,16 +33,21 @@ export function validateEnquiry(form, { maxParty = 8 } = {}) {
         errors.partySize = `Choose between 1 and ${maxParty} guests.`;
     }
 
-    const contact = form?.contact;
-    if (!CONTACT_OPTIONS.some((option) => option.value === contact)) {
-        errors.contact = "Choose how we should reach you.";
+    if (!OCCASION_OPTIONS.some((option) => option.value === form?.occasion)) {
+        errors.occasion = "Choose who the box is for.";
     }
 
+    // TODO(EBS-43): the mobile number is required because Figma drops "(optional)" and the
+    // contact-method choice that made it conditional is gone.
     const mobile = text(form?.mobile);
-    if (!mobile && (contact === "phone" || contact === "sms")) {
+    if (!mobile) {
         errors.mobile = "Enter a mobile number so we can reach you.";
-    } else if (mobile && !MOBILE_PATTERN.test(mobile.replace(/[\s-]/g, ""))) {
+    } else if (!MOBILE_PATTERN.test(mobile.replace(/[\s-]/g, ""))) {
         errors.mobile = "Use a Philippine mobile number, like +63 917 555 0142 or 0917 555 0142.";
+    }
+
+    if (text(form?.company).length > COMPANY_MAX) {
+        errors.company = `Use ${COMPANY_MAX} characters or fewer.`;
     }
 
     if (text(form?.notes).length > NOTES_MAX) {

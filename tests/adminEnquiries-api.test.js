@@ -97,7 +97,8 @@ describe("GET /admin/enquiries/:ref", () => {
             ref: items[0].ref,
             name: "Ana Reyes",
             email: "ana.reyes@example.com",
-            contact: "email",
+            occasion: "friends",
+            company: "",
             mobile: "",
             replies: [],
         });
@@ -166,7 +167,8 @@ describe("enquiries from buyers reach the inbox", () => {
             eventId: "1",
             tierId: "skybox",
             partySize: 4,
-            contact: "email",
+            occasion: "friends",
+            mobile: "0917 555 0142",
             notes: "Near the stage please.",
         });
         expect(sent.data.enquiry.ref.endsWith("-0093")).toBe(true);
