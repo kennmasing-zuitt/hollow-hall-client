@@ -14,6 +14,7 @@ import {
     resetAdminEvents,
     updateAdminEvent,
 } from "./adminEvents.js";
+import { getAdminBooking, listAdminBookings } from "./adminBookings.js";
 import { getBooking, listBookings, resetBookings } from "./bookings.js";
 import { mockEvents } from "./events.js";
 import { createHold, getHold, releaseHold, resetHolds } from "./holds.js";
@@ -278,6 +279,22 @@ const routes = [
         auth: true,
         admin: true,
         handle: ({ params }) => cancelAdminEvent(decodeURIComponent(params[0])),
+    },
+    // Every booking, for the organiser (EBS-15). Admin only. Done in mocks/adminBookings.js.
+    // TODO(EBS-15): paths and shapes are guesses until the backend exists.
+    {
+        method: "get",
+        path: /^\/admin\/bookings$/,
+        auth: true,
+        admin: true,
+        handle: ({ query }) => listAdminBookings(query),
+    },
+    {
+        method: "get",
+        path: /^\/admin\/bookings\/([^/]+)$/,
+        auth: true,
+        admin: true,
+        handle: ({ params }) => getAdminBooking(decodeURIComponent(params[0])),
     },
     // Upcoming events, earliest first. Paged /events (12 per page) is the Events list ticket.
     { method: "get", path: /^\/events$/, handle: () => [200, upcomingEvents().map(withPhoto)] },
