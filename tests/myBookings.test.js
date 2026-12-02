@@ -67,6 +67,10 @@ describe("dateBadge", () => {
         });
     });
 
+    it("pads a one-digit day, like the frame (MAY 09)", () => {
+        expect(dateBadge("2026-05-09T12:00:00Z").day).toBe("09");
+    });
+
     it("moves to the next day when PHT is past midnight", () => {
         expect(dateBadge("2026-04-17T16:30:00Z")).toEqual({
             month: "APR",

@@ -26,6 +26,7 @@ function getParts(value) {
         mixed: `${parts.weekday}, ${parts.month} ${parts.day}`,
         mixedYear: `${parts.weekday}, ${parts.month} ${parts.day}, ${parts.year}`,
         short: `${parts.month} ${parts.day}`.toUpperCase(),
+        monthDayMixed: `${parts.month} ${parts.day}`,
         monthDay: `${parts.month} ${parts.day.padStart(2, "0")}`.toUpperCase(),
         dotted: `${parts.weekday}. ${parts.month}. ${parts.day}`.toUpperCase(),
         time: `${parts.hour}:${parts.minute}`,
@@ -61,6 +62,11 @@ export function formatTime(value) {
 // "APR 18" (no weekday)
 export function formatShortDate(value) {
     return getParts(value)?.short ?? "";
+}
+
+// "Apr 1" (mixed case, no weekday, no zero: the paid date on the booking details page)
+export function formatPaidDate(value) {
+    return getParts(value)?.monthDayMixed ?? "";
 }
 
 // "APR 17", "MAR 02" (no weekday, two-digit day)

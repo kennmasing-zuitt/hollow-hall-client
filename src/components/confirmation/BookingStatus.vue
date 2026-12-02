@@ -7,6 +7,8 @@
         status: { type: String, required: true }, // pending | confirmed | failed | cancelled
         // false in lists: only a single status that can change is read out.
         live: { type: Boolean, default: true },
+        // The short words of the list and the ticket card: "Confirmed", not "Booking confirmed".
+        short: { type: Boolean, default: false },
     });
 
     const LABELS = {
@@ -15,7 +17,13 @@
         failed: "Payment not completed",
         cancelled: "Cancelled",
     };
-    const label = computed(() => LABELS[props.status] ?? "");
+    const SHORT_LABELS = {
+        confirmed: "Confirmed",
+        pending: "Processing",
+        failed: "Not completed",
+        cancelled: "Cancelled",
+    };
+    const label = computed(() => (props.short ? SHORT_LABELS : LABELS)[props.status] ?? "");
 </script>
 
 <template>

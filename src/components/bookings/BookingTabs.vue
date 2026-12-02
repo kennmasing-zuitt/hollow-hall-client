@@ -62,7 +62,7 @@
     }
     .booking-tab {
         flex: none;
-        padding: 16px 0;
+        padding: 16px 0 13px;
         border: 0;
         border-bottom: 2px solid transparent;
         margin-bottom: -1px;
@@ -74,6 +74,6 @@
     }
     .booking-tab.is-active {
         color: var(--ah-bone);
-        border-bottom-color: var(--ah-signal);
+        border-bottom-color: var(--ah-primary); /* #E21638, the red of the frame */
     }
 </style>

@@ -83,7 +83,7 @@
                 tabindex="0"
                 :aria-labelledby="`bookings-tab-${tab}`"
             >
-                <div v-if="rows.length">
+                <div v-if="rows.length" class="my-bookings-list">
                     <BookingRow v-for="booking in rows" :key="booking.ref" :booking="booking" />
                 </div>
                 <EmptyState v-else :title="emptyTitle">
@@ -101,7 +101,8 @@
             </div>
 
             <p class="my-bookings-note">
-                Tickets are also in your email. Open a booking to see the full details.
+                Tickets are also in your email. Lost one? Open the booking to show the QR at the
+                gate.
             </p>
         </template>
     </section>
@@ -112,7 +113,10 @@
         padding: 64px 0 128px;
     }
     .my-bookings-title {
-        margin: 8px 0 32px;
+        margin: 11px 0 32px;
+    }
+    .my-bookings-list {
+        margin-top: 36px;
     }
     .my-bookings-cta {
         display: inline-flex;
@@ -133,6 +137,7 @@
     .my-bookings-note {
         margin: 32px 0 0;
         color: var(--ah-ash);
+        font: 400 0.9375rem/1.4 var(--ah-font-sans);
     }
     @media (max-width: 575.98px) {
         .my-bookings {

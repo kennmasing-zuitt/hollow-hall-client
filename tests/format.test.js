@@ -5,10 +5,19 @@ import {
     formatDateYear,
     formatDateTime,
     formatMonthDay,
+    formatPaidDate,
     formatPrice,
     formatRelativeDateTime,
     formatTime,
 } from "../src/utils/format.js";
+
+describe("formatPaidDate", () => {
+    it("is the month and day in mixed case, with no zero, in Manila time", () => {
+        expect(formatPaidDate("2026-04-01T02:00:00Z")).toBe("Apr 1");
+        expect(formatPaidDate("2026-03-31T17:00:00Z")).toBe("Apr 1"); // 01:00 in Manila
+        expect(formatPaidDate("nope")).toBe("");
+    });
+});
 
 describe("date and time (Asia/Manila)", () => {
     it("converts a UTC instant to Manila time with the PHT label", () => {
