@@ -12,7 +12,7 @@
     import LoadingState from "../components/state/LoadingState.vue";
     import { notify } from "../notify.js";
     import { createHold, fetchHold, releaseHold } from "../services/checkout.js";
-    import { clampQty } from "../utils/booking.js";
+    import { clampQty, tierType, tierTypeLabel } from "../utils/booking.js";
     import { clockOffset } from "../utils/hold.js";
 
     const route = useRoute();
@@ -194,7 +194,12 @@
                     <section class="checkout-block" aria-labelledby="tickets-heading">
                         <h2 id="tickets-heading" class="label">Your tickets /</h2>
                         <div class="checkout-tier" data-test="checkout-tier">
-                            <div v-if="hold.tier.vip" class="label vip-label">VIP lane</div>
+                            <div v-if="tierType(hold.tier) === 'vip'" class="label vip-label">
+                                VIP lane
+                            </div>
+                            <div v-else class="label checkout-type">
+                                {{ tierTypeLabel(hold.tier) }}
+                            </div>
                             <div class="checkout-tier-name">{{ hold.tier.name }}</div>
                             <div class="mono checkout-qty">
                                 {{ hold.qty }} {{ hold.qty === 1 ? "ticket" : "tickets" }}
@@ -202,6 +207,9 @@
                             <ul v-if="hold.tier.inclusions?.length" class="checkout-inclusions">
                                 <li v-for="item in hold.tier.inclusions" :key="item">{{ item }}</li>
                             </ul>
+                            <p class="mono checkout-hold-note" data-test="hold-note">
+                                We hold these tickets for {{ hold.holdMinutes }} minutes.
+                            </p>
                         </div>
                     </section>
 
@@ -276,6 +284,13 @@
         padding: 24px;
         border: 1px solid var(--ah-rule);
         background: var(--ah-stage);
+    }
+    .checkout-type {
+        color: var(--ah-ash);
+    }
+    .checkout-hold-note {
+        margin: 12px 0 0;
+        color: var(--ah-ash);
     }
     .checkout-tier-name {
         color: var(--ah-white);

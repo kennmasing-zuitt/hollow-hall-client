@@ -1,6 +1,13 @@
 <script setup>
+    import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { isSelectable, tierAvailability } from "../../utils/booking.js";
+    import {
+        isSelectable,
+        orderedTiers,
+        tierAvailability,
+        tierType,
+        tierTypeLabel,
+    } from "../../utils/booking.js";
     import PriceText from "../Price.vue";
 
     // Pick one ticket tier. v-model is the tier id.
@@ -12,6 +19,11 @@
     });
     const emit = defineEmits(["update:modelValue"]);
 
+    // Tiers in the order the administrator set. Every tier shows, sold out or not.
+    const sorted = computed(() => orderedTiers(props.tiers));
+    const isSoldOut = (tier) =>
+        Boolean(tier.soldOut) || (Number.isFinite(tier.remaining) && tier.remaining <= 0);
+
     const LOW_STOCK = 20;
     const isLow = (tier) => Number.isFinite(tier.remaining) && tier.remaining <= LOW_STOCK;
     const pick = (tier) => {
@@ -20,13 +32,17 @@
 </script>
 
 <template>
-    <div class="tiers" role="radiogroup" aria-label="Ticket type">
-        <template v-for="tier in props.tiers" :key="tier.id">
+    <p v-if="!sorted.length" class="mono tiers-empty">No tickets on sale yet.</p>
+    <div v-else class="tiers" role="radiogroup" aria-label="Ticket type">
+        <template v-for="(tier, index) in sorted" :key="tier.id">
             <!-- TODO(EBS-6): skybox enquiry belongs to EBS-17; the link only sets ?enquire=. -->
             <div v-if="tier.onRequest" class="tier tier--request">
                 <div class="tier-main">
                     <span class="tier-name">{{ tier.name }}</span>
-                    <span class="tier-note mono">{{ tierAvailability(tier) }}</span>
+                    <span class="tier-note mono">
+                        Tier {{ index + 1 }} · {{ tierTypeLabel(tier) }} ·
+                        {{ tierAvailability(tier) }}
+                    </span>
                 </div>
                 <RouterLink class="tier-enquire label" :to="{ query: { enquire: tier.id } }">
                     Enquire
@@ -39,6 +55,7 @@
                     'is-selected': modelValue === tier.id,
                     'is-disabled': !isSelectable(tier),
                 }"
+                :aria-disabled="!isSelectable(tier) ? 'true' : undefined"
             >
                 <input
                     class="tier-input"
@@ -52,11 +69,20 @@
                 <span class="tier-main">
                     <span class="tier-name">{{ tier.name }}</span>
                     <span class="tier-note mono" :class="{ 'tier-note--low': isLow(tier) }">
-                        {{ tierAvailability(tier) }}
+                        Tier {{ index + 1 }} ·
+                        <span :class="{ 'vip-label': tierType(tier) === 'vip' }">{{
+                            tierTypeLabel(tier)
+                        }}</span>
+                        · {{ tierAvailability(tier) }}
                     </span>
                 </span>
                 <span class="tier-side">
-                    <span v-if="tier.soldOut" class="chip chip-sold-out">Sold out</span>
+                    <template v-if="isSoldOut(tier)">
+                        <span v-if="Number.isFinite(tier.price)" class="tier-price is-muted">
+                            <PriceText :amount="tier.price" />
+                        </span>
+                        <span class="chip chip-sold-out">Sold out</span>
+                    </template>
                     <span v-else-if="tier.price === 0" class="tier-price mono">Free</span>
                     <PriceText v-else class="tier-price" :amount="tier.price" />
                 </span>
@@ -117,12 +143,29 @@
     .tier-note {
         color: var(--ah-ash);
         text-transform: uppercase;
+        overflow-wrap: anywhere;
     }
     .tier-note--low {
         color: var(--ah-signal);
     }
     .tier-price {
         color: var(--ah-white);
+    }
+    .tier-price.is-muted {
+        color: var(--ah-ash);
+    }
+    .tier-side {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex: none;
+    }
+    .tiers-empty {
+        margin: 0;
+        padding: 14px 16px;
+        color: var(--ah-ash);
+        border-top: 1px solid var(--ah-rule);
+        border-bottom: 1px solid var(--ah-rule);
     }
     .tier--request {
         display: flex;

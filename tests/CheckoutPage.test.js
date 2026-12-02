@@ -56,6 +56,23 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
+describe("CheckoutPage hold time", () => {
+    it("tells a general admission buyer the hold is 20 minutes", async () => {
+        const { wrapper } = await open("/events/1/checkout?tier=ga&qty=1");
+        const note = wrapper.get("[data-test=hold-note]").text();
+        expect(note).toBe("We hold these tickets for 20 minutes.");
+        expect(wrapper.get("[data-test=checkout-tier]").text()).toContain("General admission");
+    });
+
+    it("tells a VIP buyer the hold is 30 minutes", async () => {
+        const { wrapper } = await open("/events/1/checkout?tier=vip&qty=1");
+        expect(wrapper.get("[data-test=hold-note]").text()).toBe(
+            "We hold these tickets for 30 minutes.",
+        );
+        expect(time(wrapper)).toBe("30:00");
+    });
+});
+
 describe("CheckoutPage review", () => {
     it("shows the event, one tier, the quantity, what is included and the total", async () => {
         const { wrapper } = await open("/events/1/checkout?tier=ga&qty=2");
