@@ -207,7 +207,11 @@
         router.push({
             name: "Checkout",
             params: { id: eventId.value },
-            query: { tier: hold.value.tier.id, qty: hold.value.qty },
+            query: {
+                tier: hold.value.tier.id,
+                qty: hold.value.qty,
+                lines: (hold.value.items ?? []).map((i) => `${i.tierId}:${i.qty}`).join(","),
+            },
         });
     }
 

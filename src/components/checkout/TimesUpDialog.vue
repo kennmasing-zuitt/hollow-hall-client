@@ -7,6 +7,8 @@
         qty: { type: Number, required: true },
         tierName: { type: String, required: true },
         eventId: { type: String, required: true },
+        // What was held, when it is more than one tier: "2 × VIP, 1 × General admission".
+        summary: { type: String, default: "" },
     });
     defineEmits(["again"]);
 
@@ -46,7 +48,7 @@
             </h2>
             <p id="times-up-copy" class="times-up-copy">
                 We held your tickets for {{ holdMinutes }} minutes. They are open to others now.
-                Your choice is saved: {{ qty }} × {{ tierName }}.
+                Your choice is saved: {{ summary || `${qty} × ${tierName}` }}.
             </p>
             <div class="times-up-actions">
                 <button type="button" class="btn btn-primary" @click="$emit('again')">
