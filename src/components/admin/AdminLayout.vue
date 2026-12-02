@@ -2,8 +2,8 @@
     // The organiser frame: top bar, side navigation (a tab row on small screens) and the page.
     import { RouterLink } from "vue-router";
 
-    // TODO(EBS-14): Bookings, Reports and Settings are other tickets. They show as "soon".
-    const SOON = ["Bookings", "Reports", "Settings"];
+    // TODO(EBS-14): Reports and Settings are other tickets. They show as "soon".
+    const SOON = ["Reports", "Settings"];
 </script>
 
 <template>
@@ -19,6 +19,9 @@
             <nav class="admin-nav" aria-label="Organiser">
                 <RouterLink class="label admin-link" :to="{ name: 'AdminEvents' }">
                     Events
+                </RouterLink>
+                <RouterLink class="label admin-link" :to="{ name: 'AdminBookings' }">
+                    Bookings
                 </RouterLink>
                 <span
                     v-for="name in SOON"
