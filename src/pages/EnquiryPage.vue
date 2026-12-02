@@ -12,7 +12,7 @@
     import { fetchEvent } from "../services/events.js";
     import { getProfile } from "../services/profile.js";
     import { useAuthStore } from "../stores/auth.js";
-    import { formatDate } from "../utils/format.js";
+    import { formatSubBarDate } from "../utils/format.js";
 
     const route = useRoute();
     const router = useRouter();
@@ -28,6 +28,10 @@
     const eventId = computed(() => String(route.params.id));
     const tier = computed(() => event.value?.tiers?.find((t) => t.id === route.params.tierId));
     const tierName = computed(() => tier.value?.name ?? "Skybox");
+    // The eyebrow names the headliner, not the tour title.
+    const headliner = computed(
+        () => event.value?.lineup?.headliner ?? event.value?.acts?.[0] ?? event.value?.title ?? "",
+    );
 
     // Only the latest request may change the page.
     let requestId = 0;
@@ -123,16 +127,16 @@
 
         <EnquirySent v-else-if="state === 'sent'" :enquiry="sent" :event="event" />
 
-        <div v-else class="row g-5">
-            <div class="col-12 col-lg-7">
+        <div v-else class="enquiry-grid">
+            <div class="enquiry-main">
                 <RouterLink
                     class="label enquiry-back"
-                    :to="{ name: 'EventDetail', params: { id: eventId } }"
+                    :to="{ name: 'VipEvent', params: { id: eventId } }"
                 >
-                    ← Back to the event
+                    ← VIP experiences
                 </RouterLink>
                 <p class="label enquiry-kicker">
-                    {{ tierName }} · {{ event.title }} · {{ formatDate(event.startsAt) }}
+                    {{ tierName }} · {{ headliner }} · {{ formatSubBarDate(event.startsAt) }}
                 </p>
                 <h1 class="display page-title enquiry-title">Enquire about a {{ tierName }}</h1>
                 <p class="enquiry-lead">
@@ -149,7 +153,7 @@
                     @not-you="notYou"
                 />
             </div>
-            <div class="col-12 col-lg-5 col-xl-4 offset-xl-1">
+            <div class="enquiry-side">
                 <EnquirySummary :event="event" :tier="tier" />
             </div>
         </div>
@@ -157,12 +161,20 @@
 </template>
 
 <style scoped>
+    /* Figma 97-3445: form 64-744 and panel 840-1280 at 1440, both starting at y 112 (the
+       header is 72 px, so 40 px of top padding). Below lg it is one column. */
     .enquiry {
-        padding: 32px 0 64px;
+        padding: 40px 0 64px;
+    }
+    .enquiry-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 32px;
     }
     .enquiry-back {
-        display: inline-block;
-        margin-bottom: 24px;
+        display: block;
+        width: fit-content;
+        margin-bottom: 31px;
         text-decoration: none;
     }
     .enquiry-back:hover {
@@ -172,9 +184,28 @@
         margin: 0 0 12px;
     }
     .enquiry-lead {
-        max-width: 60ch;
-        margin: 16px 0 32px;
+        max-width: 680px;
+        margin: 12px 0 32px;
         color: var(--ah-bone);
-        font-size: 1.125rem;
+        /* The frame sets 656 px for "...usually within 2" and a 26 px line pitch: that is
+           16 px Instrument Sans (17 px would need 689 px and wrap before "within"). */
+        font-size: 1rem;
+        line-height: 26px;
+    }
+    /* Figma 97-4347: the phone frame starts 24 px under the header and sets the title on
+       a 40 px line. */
+    @media (max-width: 767.98px) {
+        .enquiry {
+            padding-top: 24px;
+        }
+        .enquiry-title {
+            line-height: 1;
+        }
+    }
+    @media (min-width: 992px) {
+        .enquiry-grid {
+            grid-template-columns: 680px 440px;
+            column-gap: 96px;
+        }
     }
 </style>

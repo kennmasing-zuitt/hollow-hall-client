@@ -1,8 +1,11 @@
 import { flushPromises, mount } from "@vue/test-utils";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
+import { formatDateYear, formatSubBarDate } from "../src/utils/format.js";
 import EnquiryPage from "../src/pages/EnquiryPage.vue";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
@@ -51,20 +54,93 @@ describe("EnquiryPage access", () => {
 });
 
 describe("EnquiryPage form", () => {
-    it("asks for party size, preferred contact and notes, and shows no price", async () => {
+    it("asks for group size, who it is for, company and notes, and shows no price", async () => {
         const { wrapper } = await open();
         expect(wrapper.get("h1").text()).toBe("Enquire about a Skybox");
         expect(wrapper.get("[data-test=enquiry-user]").text()).toContain(mockUsers[0].email);
         expect(wrapper.get("[role=group][aria-label='Party size']").exists()).toBe(true);
-        expect(wrapper.get("output").text()).toBe("8");
+        expect(wrapper.get("output").text()).toBe("6");
         expect(wrapper.text()).toContain("Up to 8 per box");
-        const radios = wrapper.findAll("input[type=radio]");
-        expect(radios.map((r) => r.element.value)).toEqual(["email", "phone", "sms"]);
+        expect(wrapper.text()).toContain("Group size");
         expect(wrapper.get("textarea").exists()).toBe(true);
         expect(wrapper.get("label[for=enquiry-mobile]").text()).toBe("Mobile number");
         expect(wrapper.text()).toContain("On request");
         expect(wrapper.text()).not.toMatch(/₱/);
         expect(wrapper.find("input[type=password], input[name*=card]").exists()).toBe(false);
+    });
+
+    it("asks who the box is for, with Company or clients chosen, and no preferred contact", async () => {
+        const { wrapper } = await open();
+        expect(wrapper.get("legend").text()).toBe("Is it for? /");
+        const cards = wrapper.findAll(".enquiry-card");
+        expect(cards.map((c) => c.text())).toEqual([
+            "Friends or family",
+            "Company or clients",
+            "Something else",
+        ]);
+        const radios = wrapper.findAll("input[type=radio]");
+        expect(radios.map((r) => r.element.value)).toEqual(["friends", "company", "other"]);
+        expect(radios.filter((r) => r.element.checked).map((r) => r.element.value)).toEqual([
+            "company",
+        ]);
+        expect(wrapper.text().toLowerCase()).not.toContain("preferred contact");
+    });
+
+    it("puts the company field between the radios and the notes", async () => {
+        const { wrapper } = await open();
+        const label = wrapper.get("label[for=enquiry-company]");
+        expect(label.text()).toBe("Company (optional)");
+        const fieldset = wrapper.get("fieldset").element;
+        const company = wrapper.get("#enquiry-company").element;
+        const notes = wrapper.get("#enquiry-notes").element;
+        expect(
+            fieldset.compareDocumentPosition(company) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(
+            company.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(wrapper.get("#enquiry-company").element.value).toBe("");
+    });
+
+    it("links back to the VIP page and names the headliner in the eyebrow", async () => {
+        const { wrapper } = await open();
+        const back = wrapper.get("a.enquiry-back");
+        expect(back.attributes("href")).toBe("/events/1/vip");
+        expect(back.text()).toBe("← VIP experiences");
+        expect(wrapper.get(".enquiry-kicker").text()).toBe(
+            `Skybox · SB19 · ${formatSubBarDate(mockEvents[0].startsAt)}`,
+        );
+    });
+
+    it("shows the panel values and the entry note from the ticket", async () => {
+        const { wrapper } = await open();
+        const panel = wrapper.get("aside");
+        const values = panel.findAll("dd").map((dd) => dd.text());
+        expect(values).toEqual([formatDateYear(mockEvents[0].startsAt), "2 of 6", "On request"]);
+        expect(panel.findAll(".facts-row--rule")).toHaveLength(0);
+        expect(panel.get(".enquiry-age").text()).toBe("18+ · Valid ID for every guest");
+    });
+
+    it("lists the account card name, email, then Not you?", async () => {
+        const { wrapper } = await open();
+        const texts = wrapper.get("[data-test=enquiry-user]").findAll("p, button");
+        expect(texts.map((node) => node.text())).toEqual([
+            mockUsers[0].name,
+            mockUsers[0].email,
+            "Not you?",
+        ]);
+    });
+
+    it("sets the textarea so it cannot be dragged and uses the sans font", async () => {
+        const { wrapper } = await open();
+        expect(wrapper.get("textarea").classes()).toContain("enquiry-notes");
+        const css = readFileSync(
+            join(import.meta.dirname, "../src/components/enquiry/EnquiryForm.vue"),
+            "utf8",
+        );
+        const rule = css.match(/\.enquiry-notes \{[^}]*\}/)[0];
+        expect(rule).toContain("resize: none");
+        expect(rule).toContain("font-family: var(--ah-font-sans)");
     });
 
     it("starts with the news checkbox unticked", async () => {
@@ -77,18 +153,19 @@ describe("EnquiryPage form", () => {
     it("stops the party size at the box size", async () => {
         const { wrapper } = await open();
         const plus = wrapper.get("button[aria-label='More guests']");
-        expect(plus.attributes("disabled")).toBeDefined();
         const minus = wrapper.get("button[aria-label='Fewer guests']");
-        await minus.trigger("click");
-        expect(wrapper.get("output").text()).toBe("7");
+        expect(wrapper.get("[role=group]").classes()).toContain("stepper--vip");
+        await plus.trigger("click");
         await plus.trigger("click");
         expect(wrapper.get("output").text()).toBe("8");
+        expect(plus.attributes("disabled")).toBeDefined();
+        await minus.trigger("click");
+        expect(wrapper.get("output").text()).toBe("7");
     });
 
-    it("shows a field error and sends nothing when SMS has no mobile number", async () => {
+    it("shows a field error and sends nothing when the mobile number is empty", async () => {
         const { wrapper } = await open();
         await wrapper.get("#enquiry-mobile").setValue("");
-        await wrapper.get("input[value=sms]").setValue(true);
         await send(wrapper);
         expect(wrapper.get("#enquiry-mobile-error").text()).toContain("mobile number");
         expect(posts("/enquiries")).toHaveLength(0);
@@ -99,7 +176,8 @@ describe("EnquiryPage send", () => {
     it("posts the enquiry and shows the reference without a hold or payment", async () => {
         const { wrapper } = await open();
         await wrapper.get("#enquiry-mobile").setValue("0917 555 0142");
-        await wrapper.get("input[value=sms]").setValue(true);
+        await wrapper.get("input[value=friends]").setValue(true);
+        await wrapper.get("#enquiry-company").setValue("Masing Studio");
         await wrapper.get("textarea").setValue("Birthday for the team.");
         await wrapper.get("button[aria-label='Fewer guests']").trigger("click");
         await send(wrapper);
@@ -108,8 +186,9 @@ describe("EnquiryPage send", () => {
         expect(posts("/enquiries")[0][1]).toEqual({
             eventId: "1",
             tierId: "skybox",
-            partySize: 7,
-            contact: "sms",
+            partySize: 5,
+            occasion: "friends",
+            company: "Masing Studio",
             mobile: "0917 555 0142",
             notes: "Birthday for the team.",
             newsOptIn: false,
@@ -121,7 +200,7 @@ describe("EnquiryPage send", () => {
         const ref = wrapper.get("[data-test=enquiry-ref]").text();
         expect(ref).toMatch(/ENQ-\d{6}-\d{4}/);
         expect(ref).toContain("SKYBOX");
-        expect(ref).toContain("7 GUESTS");
+        expect(ref).toContain("5 GUESTS");
         expect(wrapper.get("h1").text()).toBe("We’ll be in touch");
         expect(wrapper.text()).toContain("No payment taken · Nothing reserved yet");
         expect(wrapper.text()).toContain(mockUsers[0].email);

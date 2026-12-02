@@ -1,6 +1,6 @@
 <script setup>
     import { computed } from "vue";
-    import { formatDateTime } from "../../utils/format.js";
+    import { formatDateYear } from "../../utils/format.js";
     import EventFacts from "../event/EventFacts.vue";
 
     // The panel beside the form: what the box includes and the facts of the night.
@@ -18,7 +18,7 @@
             : String(props.tier.boxesLeft);
     });
     const rows = computed(() => [
-        { label: "Date", value: formatDateTime(props.event.startsAt) },
+        { label: "Date", value: formatDateYear(props.event.startsAt) },
         { label: "Boxes left", value: boxesLeft.value },
         { label: "Price", value: "On request" },
     ]);
@@ -31,20 +31,23 @@
             <li v-for="benefit in benefits" :key="benefit">{{ benefit }}</li>
         </ul>
         <div class="enquiry-divider" aria-hidden="true"></div>
-        <EventFacts :rows="rows" />
-        <p v-if="event.ageLimit" class="mono enquiry-age">{{ event.ageLimit }}</p>
+        <EventFacts plain :rows="rows" />
+        <p v-if="tier.entryNote" class="mono enquiry-age">{{ tier.entryNote }}</p>
     </aside>
 </template>
 
 <style scoped>
+    /* Figma 97-3445: benefits 15px on a 37px pitch, facts on a 34px pitch with no hairlines. */
     .enquiry-benefits {
         display: flex;
         flex-direction: column;
-        gap: 12px;
-        margin: 20px 0 0;
+        gap: 14px;
+        margin: 16px 0 0;
         padding: 0;
         list-style: none;
         color: var(--ah-bone);
+        font-size: 0.9375rem;
+        line-height: 1.5;
     }
     .enquiry-benefits li {
         display: flex;
@@ -57,11 +60,14 @@
         font-family: var(--ah-font-mono);
     }
     .enquiry-divider {
-        margin: 20px 0;
+        margin: 16px 0 7px;
         border-top: 1px dashed var(--ah-ash);
     }
+    .enquiry-summary :deep(.facts-row) {
+        min-height: 34px;
+    }
     .enquiry-age {
-        margin: 16px 0 0;
+        margin: 8px 0 0;
         color: var(--ah-ash);
     }
 </style>
