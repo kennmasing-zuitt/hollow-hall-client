@@ -4,9 +4,12 @@ import {
     defaultQuantities,
     defaultTierId,
     isSelectable,
+    clampLines,
     lineMax,
     maxQtyFor,
+    ORDER_MAX,
     orderedTiers,
+    parseLines,
     salesWindow,
     selectableTiers,
     tierAvailability,
@@ -223,6 +226,48 @@ describe("quantities per tier", () => {
         expect(lineMax(ev.tiers[1], { vip: 6, ga: 0 })).toBe(0);
         expect(lineMax({ id: "few", remaining: 2 }, {})).toBe(2);
         expect(lineMax({ id: "none", remaining: 0 }, {})).toBe(0);
+    });
+
+    it("caps a line at 4 across all tiers when checkout asks for it", () => {
+        expect(ORDER_MAX).toBe(4);
+        expect(lineMax(ev.tiers[0], { vip: 0, ga: 1 }, ORDER_MAX)).toBe(3);
+        expect(lineMax(ev.tiers[1], { vip: 2, ga: 2 }, ORDER_MAX)).toBe(2);
+        expect(lineMax(ev.tiers[0], { vip: 2, ga: 2 }, ORDER_MAX)).toBe(2);
+        expect(lineMax(ev.tiers[1], { vip: 4, ga: 0 }, ORDER_MAX)).toBe(0);
+        expect(lineMax(ev.tiers[1], { vip: 0, ga: 4 }, ORDER_MAX)).toBe(4);
+        expect(lineMax({ id: "few", remaining: 2 }, {}, ORDER_MAX)).toBe(2);
+    });
+});
+
+describe("parseLines and clampLines", () => {
+    it("reads vip:1,ga:2 and drops bad parts", () => {
+        expect(parseLines("vip:1,ga:2")).toEqual([
+            { tierId: "vip", qty: 1 },
+            { tierId: "ga", qty: 2 },
+        ]);
+        expect(parseLines("vip:0,:2,ga:x,gold,ga:3")).toEqual([{ tierId: "ga", qty: 3 }]);
+        expect(parseLines(undefined)).toEqual([]);
+        expect(parseLines("")).toEqual([]);
+    });
+
+    it("keeps the first 4 tickets, in the order given", () => {
+        const lines = [
+            { tierId: "vip", qty: 3 },
+            { tierId: "ga", qty: 3 },
+        ];
+        expect(clampLines(lines)).toEqual([
+            { tierId: "vip", qty: 3 },
+            { tierId: "ga", qty: 1 },
+        ]);
+        expect(clampLines([{ tierId: "ga", qty: 6 }], 4)).toEqual([{ tierId: "ga", qty: 4 }]);
+        expect(
+            clampLines([
+                { tierId: "vip", qty: 4 },
+                { tierId: "ga", qty: 2 },
+            ]),
+        ).toEqual([{ tierId: "vip", qty: 4 }]);
+        expect(clampLines([{ tierId: "ga", qty: 0 }])).toEqual([]);
+        expect(clampLines(undefined)).toEqual([]);
     });
 });
 
