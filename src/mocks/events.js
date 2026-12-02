@@ -82,6 +82,8 @@ export const mockEvents = [
         // TODO(EBS-29): `featured` (the Home hero) and `tagline` are guesses until the API has them.
         featured: true,
         tagline: "The trilogy finale",
+        // TODO(EBS-31): `organiser` (right side of the event page sub-bar) is a guess until the API has it.
+        organiser: "Live Nation PH × 1Z Entertainment",
         photoId: "sb19-crimzone",
         status: "scheduled",
         soldOut: false,

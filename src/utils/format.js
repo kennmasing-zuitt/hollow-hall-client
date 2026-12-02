@@ -23,6 +23,7 @@ function getParts(value) {
     return {
         date: `${parts.weekday}, ${parts.month} ${parts.day}`.toUpperCase(),
         short: `${parts.month} ${parts.day}`.toUpperCase(),
+        dotted: `${parts.weekday}. ${parts.month}. ${parts.day}`.toUpperCase(),
         time: `${parts.hour}:${parts.minute}`,
     };
 }
@@ -30,6 +31,11 @@ function getParts(value) {
 // "SAT, APR 18"
 export function formatDate(value) {
     return getParts(value)?.date ?? "";
+}
+
+// "SAT. APR. 18" (the event page sub-bar)
+export function formatSubBarDate(value) {
+    return getParts(value)?.dotted ?? "";
 }
 
 // "15:00 PHT"
