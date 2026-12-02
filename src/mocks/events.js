@@ -144,20 +144,28 @@ export const mockEvents = [
                 photoId: "after",
             },
         ],
-        vipNotIncluded: [
-            "Meet and greet with SB19",
-            "A seat in the main stand",
-            "Parking",
-            "Re-entry after 19:00",
-        ],
+        vipNotIncluded: ["Meet and greet with SB19", "A seat", "Parking", "Re-entry after 19:00"],
         // EBS-32: the four tiers of the Figma ticket panel. GA has no `remaining`; its sales end
         // the day before the show. Gold ended on a fixed date.
         tiers: [
-            ga(2500, { sortOrder: 2, salesEndAt: daysFromNow(1, "23:59") }),
+            ga(2500, {
+                sortOrder: 2,
+                salesEndAt: daysFromNow(1, "23:59"),
+                // TODO(EBS-16): `summary` (the one-line list on the VIP page) is a guess until the
+                // backend exists.
+                summary: ["Festival grounds", "All stages", "Food village"],
+            }),
             vip(12500, {
                 name: "VIP standing",
                 sortOrder: 1,
                 remaining: 38,
+                summary: [
+                    "Front pit",
+                    "Gate 1",
+                    "VIP bar and restrooms",
+                    "Soundcheck",
+                    "Merch pack",
+                ],
                 description:
                     "Standing room at the front pit, with your own gate and the VIP bar. Soundcheck included.",
                 benefits: [
@@ -175,6 +183,7 @@ export const mockEvents = [
                 sortOrder: 3,
                 price: 7800,
                 soldOut: true,
+                summary: ["Raised section", "Own bars"],
                 salesEndAt: "2026-03-02T23:59:00+08:00",
             },
             {
@@ -185,6 +194,7 @@ export const mockEvents = [
                 price: null,
                 soldOut: false,
                 onRequest: true,
+                photoId: "skybox",
                 // TODO(EBS-17): maxParty, benefits, boxesLeft and boxesTotal are guesses until
                 // the backend exists.
                 maxParty: 8,

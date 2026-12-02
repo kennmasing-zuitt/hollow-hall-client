@@ -27,6 +27,8 @@ export const mockPhotos = [
     stage("vip-gate", "Benlisquare", "CC BY-SA 4.0", "People queuing at a venue gate"),
     stage("vip-pit", "PinkBeachPlanet", "CC BY-SA 4.0", "Stage lights over the pit"),
     stage("vip-bar", "Kenneth C. Zirkel", "CC BY-SA 4.0", "A busy bar"),
+    // TODO(EBS-2): author and licence of the Skybox photo are placeholders until the real file is chosen.
+    stage("skybox", "Placeholder", "CC BY-SA 4.0", "An arena seen from the upper tier"),
     stage("after", "PattayaPatrol", "CC BY-SA 4.0", "People filming a show on phones"),
     // Our own abstract light study: no credit needed.
     {
