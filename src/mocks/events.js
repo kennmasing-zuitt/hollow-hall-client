@@ -62,11 +62,12 @@ const STANDARD_FAQ = [
         a: "Yes, up to 48 hours before gates. Open My bookings and choose the ticket.",
     },
 ];
+// TODO(EBS-33): the Good to know copy is the Figma sample; the real values come from the API.
 const STANDARD_FACTS = [
-    { label: "Weather", value: "Rain or shine" },
-    { label: "Photos", value: "Phones only, no pro cameras" },
-    { label: "Policy", value: "Paid tickets are not refunded" },
-    { label: "Access", value: "Ramp and lift at the east gate" },
+    { label: "Weather", value: "Open-air · No umbrellas" },
+    { label: "Photos", value: "No pro cameras" },
+    { label: "Policy", value: "Paid: ask organiser" },
+    { label: "Access", value: "PWD lane at Gate 2" },
 ];
 
 export const mockEvents = [
@@ -90,11 +91,21 @@ export const mockEvents = [
         pick: false,
         description:
             "SB19 close the Simula at Wakas era where it began: a homecoming trilogy finale under the open sky, with four stages, fireworks and the full trilogy setlist.",
+        // TODO(EBS-33): `lineup`, `venueName` and `venueDetail` are guesses until the API has them.
+        lineup: { headliner: "SB19", members: ["Pablo", "Josh", "Stell", "Ken", "Justin"] },
         guestsNote: "Special guests to be announced",
         ageLimit: "7 and up",
         venueAddress: "SMDC Festival Grounds, Parañaque",
+        venueName: "SMDC Festival Grounds",
+        venueDetail: "Aseana City, Parañaque City · Shuttle from SM Mall of Asia",
         goodToKnow: STANDARD_FACTS,
-        faq: STANDARD_FAQ,
+        faq: [
+            {
+                q: "Is the venue outdoors?",
+                a: "Yes. Bring a poncho; umbrellas are not allowed inside.",
+            },
+            ...STANDARD_FAQ.slice(1),
+        ],
         vipHeadline: "Soundcheck at two. Your own gate at three. The barrier at six.",
         vipStory: [
             {

@@ -22,10 +22,10 @@ describe("VipIndexPage", () => {
 });
 
 describe("EventDetailPage VIP link", () => {
-    it("shows a VIP experiences link only when the event has VIP tiers", async () => {
+    it("shows a Compare VIP and GA link (EBS-33) only when the event has VIP tiers", async () => {
         const withVip = await mountDetail("/events/1");
-        expect(withVip.wrapper.get("a.event-vip").attributes("href")).toBe("/events/1/vip");
+        expect(withVip.wrapper.get("a.event-compare").attributes("href")).toBe("/events/1/vip");
         const without = await mountDetail("/events/4");
-        expect(without.wrapper.find("a.event-vip").exists()).toBe(false);
+        expect(without.wrapper.find("a.event-compare").exists()).toBe(false);
     });
 });
