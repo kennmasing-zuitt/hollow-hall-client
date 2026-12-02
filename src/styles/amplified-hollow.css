@@ -213,32 +213,18 @@ input:focus-visible,
     transition: color 0.3s ease-out;
 }
 
-.ah-nav .nav-link.router-link-exact-active {
-    position: relative;
-}
-
-.ah-nav .nav-link.router-link-exact-active::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0.24em;
-    bottom: 0;
-    height: 1px;
-    background: currentColor;
-}
-
 .ah-nav .ah-nav-account {
     align-items: center;
 }
 
-.ah-nav .ah-nav-user {
+/* Right side (sign in, cart, first name, my bookings): ash, signal on hover. */
+.ah-nav .ah-nav-account .nav-link {
     color: var(--ah-ash);
 }
 
-.ah-nav .ah-nav-button {
-    border: 0;
-    background: none;
-    cursor: pointer;
+.ah-nav .ah-nav-account .nav-link:hover,
+.ah-nav .ah-nav-account .nav-link:focus-visible {
+    color: var(--ah-signal);
 }
 
 @media (min-width: 768px) {
