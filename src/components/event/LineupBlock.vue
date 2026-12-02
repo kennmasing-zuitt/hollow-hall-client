@@ -15,7 +15,7 @@
         <h2 class="label lineup-label">Lineup /</h2>
         <h3 v-if="headliner" class="display lineup-headliner">{{ headliner }}</h3>
         <ul v-if="members.length" class="lineup-names">
-            <li v-for="name in members" :key="name" class="lineup-name">{{ name }}</li>
+            <li v-for="(name, index) in members" :key="index" class="lineup-name">{{ name }}</li>
         </ul>
         <p v-if="note" class="label lineup-note">{{ note }}</p>
     </section>
@@ -56,7 +56,7 @@
         width: 6px;
         height: 6px;
         margin: 0 24px;
-        background: var(--ah-primary);
+        background: var(--ah-signal);
     }
     .lineup-note {
         margin: 28px 0 0;

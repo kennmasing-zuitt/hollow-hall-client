@@ -29,6 +29,9 @@ describe("LineupBlock", () => {
     it("draws a square after every name but the last (N-1 separators, in CSS)", () => {
         expect(css).toMatch(/\.lineup-name:not\(:last-child\)::after/);
         expect(css).toMatch(/width: 6px;\s*height: 6px;/);
+        // Figma draws the squares in signal red (#FF3355), not the darker primary.
+        expect(css).toMatch(/::after \{[^}]*background: var\(--ah-signal\);/);
+        expect(css).not.toContain("--ah-primary");
         // No separator text sits in the markup, so a screen reader hears only the names.
         const wrapper = mount(LineupBlock, { props });
         expect(wrapper.get("ul").text()).toBe(members.join(""));
