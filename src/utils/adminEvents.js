@@ -37,6 +37,22 @@ export const TIER_TYPES = [
     { value: "vip", label: "VIP" },
 ];
 
+// Pick of the week (EBS-19): only a published event that is not past can have the highlight.
+export const canBePicked = (status) => status === "on_sale";
+
+// One source for the copy, so the component and the tests agree.
+export const PICK_COPY = {
+    label: "Pick of the week",
+    switchLabel: "Highlight this event",
+    help: "Shows in faded colour as Pick of the week on Home and first in listings. One event at a time. Chosen by the team, not paid.",
+    isPick: "This event is the Pick of the week.",
+    draft: "Publish the event first.",
+    closed: "Past and cancelled events cannot have the highlight.",
+    unknownReplace: "When you save, the current pick loses the highlight.",
+    preview: "Preview · faded colour",
+    replace: (title) => `When you save, ${title || "the current pick"} loses the highlight.`,
+};
+
 const PHT_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 export function statusLabel(status) {
@@ -130,6 +146,7 @@ export function detailsOf(event) {
 export function toDraft(event) {
     return {
         ...detailsOf(event),
+        pick: Boolean(event.pick),
         tiers: (event.tiers ?? []).map((tier) => ({ ...tier, benefits: [...tier.benefits] })),
     };
 }
@@ -144,6 +161,7 @@ export function toPayload(draft) {
         venue: draft.venue.trim(),
         ageLimit: draft.ageLimit,
         photoId: draft.photoId,
+        pick: Boolean(draft.pick),
         tiers: draft.tiers,
     };
 }

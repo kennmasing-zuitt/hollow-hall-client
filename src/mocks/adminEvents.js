@@ -9,6 +9,9 @@
 // TODO(EBS-14): paths, field names and shapes are guesses until the backend exists.
 // TODO(EBS-14): this store is separate from the public mock events (mocks/events.js):
 // publishing here does not add the event to the public listing yet.
+// TODO(EBS-19): the `pick` field and the /admin/events/pick path are guesses until the backend
+// exists. Admin events link to public mock events through `publicId`; new drafts have none, so
+// they cannot reach the public listing until the two stores merge (the EBS-14 gap above).
 import { matchesQuery, paginate } from "../utils/eventSearch.js";
 import { isReady, readyCheck } from "../utils/adminEvents.js";
 import { daysFromNow } from "./events.js";
@@ -37,6 +40,7 @@ function seed() {
     return [
         base({
             id: "a1",
+            publicId: "1",
             title: "SB19 · Wakas at Simula",
             acts: ["SB19"],
             startsAt: daysFromNow(20, "18:00"),
@@ -56,6 +60,8 @@ function seed() {
         }),
         base({
             id: "a2",
+            publicId: "2",
+            pick: true,
             title: "BINI",
             acts: ["BINI"],
             startsAt: daysFromNow(21, "18:00"),
@@ -72,6 +78,7 @@ function seed() {
         }),
         base({
             id: "a3",
+            publicId: "10",
             title: "Comedy Manila: Big Room",
             acts: [],
             startsAt: daysFromNow(30, "19:30"),
@@ -88,6 +95,7 @@ function seed() {
         }),
         base({
             id: "a4",
+            publicId: null,
             title: "Hollow Sessions 05",
             acts: [],
             startsAt: daysFromNow(28, "20:00"),
@@ -106,6 +114,7 @@ function seed() {
         }),
         base({
             id: "a5",
+            publicId: "9",
             title: "Manila Music Fest",
             acts: [],
             startsAt: daysFromNow(27, "14:00"),
@@ -161,6 +170,8 @@ function present(event) {
     return {
         ...event,
         status: statusOf(event),
+        // Only a published event that is not past keeps the highlight.
+        pick: Boolean(event.pick) && statusOf(event) === "on_sale",
         capacity: sum(event.tiers, (t) => t.quantity ?? 0),
         sold: sum(event.tiers, (t) => t.sold),
         gross: sum(event.tiers, (t) => (t.price ?? 0) * t.sold),
@@ -194,6 +205,20 @@ export function getAdminEvent(id) {
     return event ? [200, { event: present(event) }] : notFound();
 }
 
+// The event that holds the highlight now, or undefined. Draft, past and cancelled never do.
+const currentPick = () => load().find((event) => event.pick && statusOf(event) === "on_sale");
+
+// GET /admin/events/pick: { event: { id, title } | null }.
+export function getAdminPick() {
+    const event = currentPick();
+    return [200, { event: event ? { id: event.id, title: event.title } : null }];
+}
+
+// The public event id of the current pick, for the public listing. null when nobody is picked.
+export function pickedPublicId() {
+    return currentPick()?.publicId ?? null;
+}
+
 // POST /admin/events: an empty draft, to be filled in step by step.
 export function createAdminEvent() {
     const now = new Date().toISOString();
@@ -208,6 +233,8 @@ export function createAdminEvent() {
         ageLimit: "",
         photoId: "",
         status: "draft",
+        publicId: null,
+        pick: false,
         bookingCount: 0,
         refundedCount: 0,
         tiers: [],
@@ -242,10 +269,16 @@ function cleanTier(input, before) {
 export function updateAdminEvent(id, body) {
     const event = find(id);
     if (!event) return notFound();
+    const input = body ?? {};
+    if (input.pick === true && statusOf(event) !== "on_sale") {
+        return [
+            409,
+            { message: "Only a published event that is not past can be the Pick of the week." },
+        ];
+    }
     if (event.status === "cancelled") {
         return [409, { message: "A cancelled event cannot be changed." }];
     }
-    const input = body ?? {};
     if ("title" in input && !text(input.title)) {
         return [422, { errors: { title: "Enter the event title." } }];
     }
@@ -265,6 +298,13 @@ export function updateAdminEvent(id, body) {
             ),
             sortOrder: index + 1,
         }));
+    }
+
+    // One pick at a time: choosing this event takes the highlight from every other one.
+    if (input.pick === true) {
+        for (const other of load()) other.pick = other.id === event.id;
+    } else if (input.pick === false) {
+        event.pick = false;
     }
 
     Object.assign(event, {
@@ -314,6 +354,7 @@ export function cancelAdminEvent(id) {
         return [409, { message: "This event is already cancelled." }];
     }
     event.status = "cancelled";
+    event.pick = false;
     event.refundedCount = event.bookingCount;
     event.updatedAt = new Date().toISOString();
     save();

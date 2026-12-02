@@ -2,7 +2,6 @@ import { AxiosHeaders } from "axios";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { api } from "../src/api.js";
 import { mockAdapter } from "../src/mocks/adapter.js";
-import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { createTestApp, resetEnvironment, storedKeys } from "./helpers.js";
 
@@ -106,7 +105,8 @@ describe("api client", () => {
         const { data } = await api.get("/events/pick");
         expect(data.event.pick).toBe(true);
         expect(data.event.photo.src).toBeTruthy();
-        expect(mockEvents.filter((event) => event.pick)).toHaveLength(1);
+        const all = (await api.get("/events")).data;
+        expect(all.filter((event) => event.pick).map((event) => event.id)).toEqual([data.event.id]);
     });
 });
 

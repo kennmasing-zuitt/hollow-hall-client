@@ -9,7 +9,9 @@ import {
     cancelAdminEvent,
     createAdminEvent,
     getAdminEvent,
+    getAdminPick,
     listAdminEvents,
+    pickedPublicId,
     publishAdminEvent,
     resetAdminEvents,
     updateAdminEvent,
@@ -70,8 +72,12 @@ const withPhoto = (event) => ({
         : {}),
 });
 
+// The pick is the team's choice, made in the organiser pages (EBS-19), not a flag on the event.
+const withPick = (event) => ({ ...event, pick: event.id === pickedPublicId() });
+
 const upcomingEvents = () =>
     mockEvents
+        .map(withPick)
         .filter((event) => new Date(event.startsAt).getTime() >= Date.now())
         .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
 
@@ -268,6 +274,15 @@ const routes = [
         admin: true,
         handle: () => createAdminEvent(),
     },
+    // Which event has the Pick of the week now (EBS-19). Must stay before /admin/events/:id.
+    // TODO(EBS-19): path and shape are guesses until the backend exists.
+    {
+        method: "get",
+        path: /^\/admin\/events\/pick$/,
+        auth: true,
+        admin: true,
+        handle: () => getAdminPick(),
+    },
     {
         method: "get",
         path: /^\/admin\/events\/([^/]+)$/,
@@ -344,7 +359,10 @@ const routes = [
         method: "get",
         path: /^\/events\/search$/,
         handle: ({ query }) => {
-            const result = paginate(searchEvents(mockEvents, query, new Date()), query.page);
+            const result = paginate(
+                searchEvents(mockEvents.map(withPick), query, new Date()),
+                query.page,
+            );
             const venues = [...new Set(upcomingEvents().map((event) => event.venue))].sort();
             return [200, { ...result, items: result.items.map(withPhoto), venues }];
         },
@@ -363,7 +381,9 @@ const routes = [
         path: /^\/events\/([^/]+)$/,
         handle: ({ params }) => {
             const event = mockEvents.find((e) => e.id === decodeURIComponent(params[0]));
-            return event ? [200, withPhoto(event)] : [404, { message: "Event not found." }];
+            return event
+                ? [200, withPhoto(withPick(event))]
+                : [404, { message: "Event not found." }];
         },
     },
 ];
