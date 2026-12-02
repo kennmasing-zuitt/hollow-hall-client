@@ -1,11 +1,13 @@
 <script setup>
     // All · 5 / On sale · 3 / Draft · 1 / Past · 0. The parent owns the selection.
+    // Other lists pass their own `options` ([{ key, label }], "" is All), like the enquiries inbox.
     import { STATUS_FILTERS } from "../../utils/adminEvents.js";
 
     defineProps({
         modelValue: { type: String, default: "" },
         // { all, on_sale, draft, past }
         counts: { type: Object, required: true },
+        options: { type: Array, default: () => STATUS_FILTERS },
     });
     defineEmits(["update:modelValue"]);
 </script>
@@ -13,7 +15,7 @@
 <template>
     <div class="status-filter" role="group" aria-label="Filter by status">
         <button
-            v-for="item in STATUS_FILTERS"
+            v-for="item in options"
             :key="item.key"
             type="button"
             class="label status-chip"

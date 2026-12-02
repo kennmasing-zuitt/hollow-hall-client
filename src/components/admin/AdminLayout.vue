@@ -2,6 +2,11 @@
     // The organiser frame: top bar, side navigation (a tab row on small screens) and the page.
     import { RouterLink } from "vue-router";
 
+    defineProps({
+        // How many enquiries are New. Only the inbox page knows it, so nothing else asks for it.
+        newEnquiries: { type: Number, default: null },
+    });
+
     // TODO(EBS-14): Reports and Settings are other tickets. They show as "soon".
     const SOON = ["Reports", "Settings"];
 </script>
@@ -22,6 +27,12 @@
                 </RouterLink>
                 <RouterLink class="label admin-link" :to="{ name: 'AdminBookings' }">
                     Bookings
+                </RouterLink>
+                <RouterLink class="label admin-link" :to="{ name: 'AdminEnquiries' }">
+                    Enquiries
+                    <span v-if="newEnquiries" class="mono admin-count" data-test="new-count">
+                        {{ newEnquiries }}<span class="visually-hidden"> new</span>
+                    </span>
                 </RouterLink>
                 <span
                     v-for="name in SOON"
@@ -102,6 +113,10 @@
     }
     .admin-link.is-soon {
         opacity: 0.5;
+    }
+    .admin-count {
+        margin-left: 8px;
+        color: var(--ah-signal);
     }
     .admin-content {
         min-width: 0;

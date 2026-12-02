@@ -3,6 +3,7 @@ import AccountPage from "./pages/AccountPage.vue";
 import AdminEventEditPage from "./pages/AdminEventEditPage.vue";
 import AdminEventNewPage from "./pages/AdminEventNewPage.vue";
 import AdminBookingsPage from "./pages/AdminBookingsPage.vue";
+import AdminEnquiriesPage from "./pages/AdminEnquiriesPage.vue";
 import AdminEventsPage from "./pages/AdminEventsPage.vue";
 import BookingDetailPage from "./pages/BookingDetailPage.vue";
 import CheckoutPage from "./pages/CheckoutPage.vue";
@@ -114,6 +115,19 @@ export const routes = [
         name: "AdminBookingDetail",
         component: AdminBookingsPage,
         meta: adminMeta("Booking"),
+    },
+    // The Skybox enquiry inbox (EBS-18). Same pattern: one page, details with a ref.
+    {
+        path: "/admin/enquiries",
+        name: "AdminEnquiries",
+        component: AdminEnquiriesPage,
+        meta: adminMeta("Enquiries"),
+    },
+    {
+        path: "/admin/enquiries/:ref",
+        name: "AdminEnquiryDetail",
+        component: AdminEnquiriesPage,
+        meta: adminMeta("Enquiry"),
     },
     { path: "/sign-in", name: "SignIn", component: SignInPage, meta: { title: "Sign in" } },
     { path: "/no-access", name: "NoAccess", component: NoAccessPage, meta: { title: "No access" } },
