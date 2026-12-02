@@ -1,0 +1,185 @@
+<script setup>
+    import { computed, onBeforeUnmount, ref, watch } from "vue";
+    import { RouterLink, useRoute, useRouter } from "vue-router";
+    import EnquiryForm from "../components/enquiry/EnquiryForm.vue";
+    import EnquirySent from "../components/enquiry/EnquirySent.vue";
+    import EnquirySummary from "../components/enquiry/EnquirySummary.vue";
+    import EmptyState from "../components/state/EmptyState.vue";
+    import ErrorState from "../components/state/ErrorState.vue";
+    import LoadingState from "../components/state/LoadingState.vue";
+    import { notify } from "../notify.js";
+    import { sendEnquiry } from "../services/enquiries.js";
+    import { fetchEvent } from "../services/events.js";
+    import { getProfile } from "../services/profile.js";
+    import { useAuthStore } from "../stores/auth.js";
+    import { formatDate } from "../utils/format.js";
+
+    const route = useRoute();
+    const router = useRouter();
+    const auth = useAuthStore();
+
+    const state = ref("loading"); // loading | error | missing | ready | sent
+    const event = ref(null);
+    const mobile = ref("");
+    const errors = ref({});
+    const busy = ref(false);
+    const sent = ref(null);
+
+    const eventId = computed(() => String(route.params.id));
+    const tier = computed(() => event.value?.tiers?.find((t) => t.id === route.params.tierId));
+    const tierName = computed(() => tier.value?.name ?? "Skybox");
+
+    // Only the latest request may change the page.
+    let requestId = 0;
+    let alive = true;
+    onBeforeUnmount(() => {
+        alive = false;
+    });
+
+    async function load() {
+        const id = ++requestId;
+        state.value = "loading";
+        sent.value = null;
+        errors.value = {};
+        try {
+            const data = await fetchEvent(eventId.value);
+            if (!alive || id !== requestId) return;
+            event.value = data;
+        } catch (error) {
+            if (!alive || id !== requestId) return;
+            event.value = null;
+            state.value = error.response?.status === 404 ? "missing" : "error";
+            return;
+        }
+        // Only a tier that is taken on request has an enquiry form.
+        state.value = tier.value?.onRequest ? "ready" : "missing";
+
+        // The saved mobile number is a nice-to-have: the form works without it.
+        try {
+            const profile = await getProfile();
+            if (alive && id === requestId) mobile.value = profile?.mobile ?? "";
+        } catch {
+            // The field stays empty.
+        }
+    }
+
+    watch(() => [route.params.id, route.params.tierId], load, { immediate: true });
+
+    async function send(values) {
+        if (busy.value) return;
+        busy.value = true;
+        errors.value = {};
+        try {
+            sent.value = await sendEnquiry({
+                eventId: eventId.value,
+                tierId: tier.value.id,
+                ...values,
+            });
+            state.value = "sent";
+        } catch (error) {
+            // 401 is handled by the API client.
+            const status = error.response?.status;
+            if (status === 422 && error.response.data?.errors) {
+                errors.value = error.response.data.errors;
+            } else if (status === 409 || status === 404) {
+                state.value = "missing";
+            } else if (status !== 401) {
+                notify().error("We could not send your enquiry. Try again.");
+            }
+        } finally {
+            busy.value = false;
+        }
+    }
+
+    // Sign out, then sign in as someone else and come back to this form.
+    async function notYou() {
+        await auth.signOut();
+        router.push({ name: "SignIn", query: { redirect: route.fullPath } });
+    }
+</script>
+
+<template>
+    <section class="enquiry">
+        <LoadingState v-if="state === 'loading'" label="Loading the enquiry form" />
+
+        <ErrorState
+            v-else-if="state === 'error'"
+            title="The enquiry form did not load"
+            message="We could not load this event. Check your connection and try again."
+            retryable
+            @retry="load"
+        />
+
+        <EmptyState
+            v-else-if="state === 'missing'"
+            heading-tag="h1"
+            title="No enquiry for this ticket"
+            message="This ticket type cannot be requested for this event."
+        >
+            <RouterLink class="ghost" :to="{ name: 'EventDetail', params: { id: eventId } }">
+                Back to the event
+            </RouterLink>
+        </EmptyState>
+
+        <EnquirySent v-else-if="state === 'sent'" :enquiry="sent" :event="event" />
+
+        <div v-else class="row g-5">
+            <div class="col-12 col-lg-7">
+                <RouterLink
+                    class="label enquiry-back"
+                    :to="{ name: 'EventDetail', params: { id: eventId } }"
+                >
+                    ← Back to the event
+                </RouterLink>
+                <p class="label enquiry-kicker">
+                    {{ tierName }} · {{ event.title }} · {{ formatDate(event.startsAt) }}
+                </p>
+                <h1 class="display enquiry-title">Enquire about a {{ tierName }}</h1>
+                <p class="enquiry-lead">
+                    No payment now. Live Nation PH replies with availability and the final price,
+                    usually within 2 working days.
+                </p>
+                <EnquiryForm
+                    :user="auth.user"
+                    :max-party="tier.maxParty ?? 8"
+                    :initial-mobile="mobile"
+                    :errors="errors"
+                    :busy="busy"
+                    @submit="send"
+                    @not-you="notYou"
+                />
+            </div>
+            <div class="col-12 col-lg-5 col-xl-4 offset-xl-1">
+                <EnquirySummary :event="event" :tier="tier" />
+            </div>
+        </div>
+    </section>
+</template>
+
+<style scoped>
+    .enquiry {
+        padding: 32px 0 64px;
+    }
+    .enquiry-back {
+        display: inline-block;
+        margin-bottom: 24px;
+        text-decoration: none;
+    }
+    .enquiry-back:hover {
+        color: var(--ah-bone);
+    }
+    .enquiry-kicker {
+        margin: 0 0 12px;
+    }
+    .enquiry-title {
+        font-size: clamp(2.5rem, 6vw, 4rem);
+        line-height: 1;
+        color: var(--ah-white);
+    }
+    .enquiry-lead {
+        max-width: 60ch;
+        margin: 16px 0 32px;
+        color: var(--ah-bone);
+        font-size: 1.125rem;
+    }
+</style>
