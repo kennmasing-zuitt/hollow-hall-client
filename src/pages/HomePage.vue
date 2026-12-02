@@ -12,6 +12,8 @@
     import { fetchPickOfWeek, fetchUpcomingEvents } from "../services/events.js";
     import { groupByWhen, pickHero } from "../utils/events.js";
 
+    // The Events page shows THIS WEEK unless told otherwise, so "all events" links send when=any.
+    const ALL_EVENTS = { path: "/events", query: { when: "any" } };
     const CATEGORIES = ["All", "P-Pop", "OPM", "Bands", "Comedy", "Festivals", "Free"];
 
     const state = ref("loading"); // loading | ready | error
@@ -94,7 +96,7 @@
             title="Nothing on yet /"
             message="No upcoming events right now. Check back soon."
         >
-            <RouterLink class="ghost" to="/events">All events</RouterLink>
+            <RouterLink class="ghost" :to="ALL_EVENTS">All events</RouterLink>
         </EmptyState>
         <template v-else>
             <HomeHero v-if="hero" :event="hero" />
@@ -108,8 +110,8 @@
                     :class="{ 'home-chip--all': category === 'All' }"
                     :to="
                         category === 'All'
-                            ? { path: '/events' }
-                            : { path: '/events', query: { category } }
+                            ? ALL_EVENTS
+                            : { path: '/events', query: { category, when: 'any' } }
                     "
                 >
                     {{ category }}
@@ -159,7 +161,7 @@
                         <span class="home-wide">Later this month</span
                         ><span class="home-narrow">This month</span> /
                     </h2>
-                    <RouterLink class="label home-all" to="/events">
+                    <RouterLink class="label home-all" :to="ALL_EVENTS">
                         All <span class="home-wide">events </span>→
                     </RouterLink>
                 </div>
