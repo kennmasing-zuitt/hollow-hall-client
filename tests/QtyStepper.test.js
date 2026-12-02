@@ -61,3 +61,30 @@ describe("QtyStepper", () => {
         expect(buttons(wrapper)[1].attributes("disabled")).toBeDefined();
     });
 });
+
+describe("QtyStepper with min 0 and size sm", () => {
+    it("can go down to 0 and stops there", async () => {
+        const wrapper = mount(QtyStepper, { props: { modelValue: 1, min: 0 } });
+        const [minus] = buttons(wrapper);
+        expect(minus.attributes("disabled")).toBeUndefined();
+        await minus.trigger("click");
+        expect(wrapper.emitted("update:modelValue")).toEqual([[0]]);
+        const zero = mount(QtyStepper, { props: { modelValue: 0, min: 0 } });
+        expect(zero.get("output").text()).toBe("0");
+        expect(buttons(zero)[0].attributes("disabled")).toBeDefined();
+    });
+
+    it("a max of 0 disables both buttons", () => {
+        const wrapper = mount(QtyStepper, { props: { modelValue: 0, min: 0, max: 0 } });
+        expect(buttons(wrapper).every((b) => b.attributes("disabled") !== undefined)).toBe(true);
+    });
+
+    it("size sm adds the small class, the default does not", () => {
+        expect(mount(QtyStepper, { props: { modelValue: 1, size: "sm" } }).classes()).toContain(
+            "stepper--sm",
+        );
+        expect(mount(QtyStepper, { props: { modelValue: 1 } }).classes()).not.toContain(
+            "stepper--sm",
+        );
+    });
+});

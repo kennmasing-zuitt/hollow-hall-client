@@ -2,10 +2,13 @@
     import { computed } from "vue";
     import { clampQty, MAX_QTY, MIN_QTY } from "../../utils/booking.js";
 
-    // One quantity: 1 to `max`, and never above `ceiling` (6 tickets by default; the Skybox
-    // party size raises it to the box size). `label` and `noun` name it for screen readers.
+    // One quantity: `min` (1 by default) to `max`, and never above `ceiling` (6 tickets by
+    // default; the Skybox party size raises it to the box size). `label` and `noun` name it for
+    // screen readers. size="sm" is the 118 x 38 stepper in the event page ticket rows.
     const props = defineProps({
         modelValue: { type: Number, required: true },
+        min: { type: Number, default: MIN_QTY },
+        size: { type: String, default: "md" },
         max: { type: Number, default: MAX_QTY },
         ceiling: { type: Number, default: MAX_QTY },
         label: { type: String, default: "Quantity" },
@@ -15,15 +18,16 @@
     const emit = defineEmits(["update:modelValue"]);
 
     const top = computed(() => Math.min(props.max, props.ceiling));
-    const value = computed(() => clampQty(props.modelValue, top.value));
-    const atMin = computed(() => value.value <= MIN_QTY);
+    const value = computed(() => clampQty(props.modelValue, top.value, props.min));
+    const atMin = computed(() => value.value <= props.min);
     const atMax = computed(() => value.value >= top.value);
 
-    const change = (step) => emit("update:modelValue", clampQty(value.value + step, top.value));
+    const change = (step) =>
+        emit("update:modelValue", clampQty(value.value + step, top.value, props.min));
 </script>
 
 <template>
-    <div class="stepper" role="group" :aria-label="label">
+    <div class="stepper" :class="{ 'stepper--sm': size === 'sm' }" role="group" :aria-label="label">
         <button
             type="button"
             class="stepper-btn"
@@ -77,5 +81,23 @@
         border-left: 1px solid var(--ah-rule);
         color: var(--ah-white);
         font-size: 1rem;
+    }
+    /* Figma 39-644: 118 x 38, cells 38 wide with a hairline between them. */
+    .stepper--sm {
+        box-sizing: border-box;
+        width: 118px;
+        height: 38px;
+        background: var(--ah-ink);
+    }
+    .stepper--sm .stepper-btn {
+        flex: none;
+        width: 38px;
+        height: 36px;
+        font-size: 1rem;
+    }
+    .stepper--sm .stepper-value {
+        flex: 1;
+        min-width: 0;
+        font-size: 0.875rem;
     }
 </style>
