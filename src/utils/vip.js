@@ -1,5 +1,5 @@
 // Pure helpers for the VIP pages (EBS-7).
-import { isSelectable, tierAvailability } from "./booking.js";
+import { isSelectable, tierAvailability, tierMeta } from "./booking.js";
 import { formatDateMixed, formatTime } from "./format.js";
 
 export const GA_TIER_ID = "ga";
@@ -75,7 +75,21 @@ export function stripLine(event) {
     return parts.filter(Boolean).join(" · ");
 }
 
-// The first four wristband steps that have a clock time (the page leaves out "After the last song").
+// The back link text in the VIP hero: "SB19 · WAKAS AT SIMULA" (lead act + title, upper case).
+// The act is left out when the title already has it.
+export function backLabel(event) {
+    if (!event) return "";
+    const title = String(event.title ?? "").toUpperCase();
+    const lead = String(event.acts?.[0] ?? "").toUpperCase();
+    return lead && !title.includes(lead) ? `${lead} · ${title}` : title;
+}
+
+// The label over the VIP price: "VIP STANDING · TIER 1 · 38 LEFT". `number` is the tier's place
+// among the VIP tiers, from 1.
+export const tierLine = (tier, number = 1, now = new Date()) =>
+    `${String(tier?.name ?? "").toUpperCase()} · ${tierMeta(tier, number - 1, now)}`;
+
+// The first four steps that have a clock time (the page leaves out "After the last song").
 export const perkSteps = (event) =>
     (event?.vipStory ?? []).filter((step) => /^\d{2}:\d{2}$/.test(String(step.time))).slice(0, 4);
 

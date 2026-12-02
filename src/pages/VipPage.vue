@@ -1,15 +1,15 @@
 <script setup>
     import { computed, ref } from "vue";
-    import { RouterLink, useRouter } from "vue-router";
-    import MobileBookBar from "../components/event/MobileBookBar.vue";
+    import { useRouter } from "vue-router";
     import PriceText from "../components/Price.vue";
     import VipCompare from "../components/vip/VipCompare.vue";
     import VipGate from "../components/vip/VipGate.vue";
     import VipHero from "../components/vip/VipHero.vue";
     import VipStory from "../components/vip/VipStory.vue";
     import VipTierCard from "../components/vip/VipTierCard.vue";
-    import { isSelectable, tierAvailability } from "../utils/booking.js";
-    import { defaultVipTierId, vipTiers } from "../utils/vip.js";
+    import { formatDate } from "../utils/format.js";
+    import { isSelectable } from "../utils/booking.js";
+    import { defaultVipTierId, tierLine, vipTiers } from "../utils/vip.js";
     import { useVipEvent } from "../utils/useVipEvent.js";
 
     const router = useRouter();
@@ -26,6 +26,11 @@
     const soldOut = computed(
         () => tiers.value.length > 0 && !tiers.value.some((t) => isSelectable(t)),
     );
+    const tierNumber = computed(() => tiers.value.findIndex((t) => t.id === tierId.value) + 1);
+    const priceNote = computed(() => {
+        const age = event.value?.ageLimit;
+        return age ? `All-in price. ${age}, under 12 with an adult.` : "All-in price.";
+    });
     const headline = computed(() => event.value?.vipHeadline || "Your night, up close.");
 
     function book() {
@@ -43,45 +48,37 @@
         <VipGate :status="status" :not-found="notFound" :event="event" @retry="load">
             <VipHero :event="event" />
 
-            <div class="row g-5 vip-body">
-                <div class="col-12 col-lg-7">
-                    <h2 class="display vip-headline">{{ headline }}</h2>
-                    <p class="vip-links">
-                        <a class="ghost" href="#compare">Compare VIP and general admission</a>
-                        <RouterLink
-                            class="ghost"
-                            :to="{ name: 'EventDetail', params: { id: event.id } }"
-                        >
-                            Back to the event
-                        </RouterLink>
+            <div class="vip-body">
+                <div class="vip-intro">
+                    <p class="label vip-label vip-intro-label">
+                        YOUR NIGHT · {{ formatDate(event.startsAt) }} /
                     </p>
+                    <h2 class="display vip-headline">{{ headline }}</h2>
                 </div>
-                <div class="col-12 col-lg-5">
-                    <aside class="vip-panel" aria-label="Book VIP">
-                        <template v-if="tier">
-                            <div class="label vip-label">
-                                {{ tier.name }} · {{ tierAvailability(tier) }}
-                            </div>
-                            <div class="vip-panel-price">
-                                <PriceText :amount="tier.price" />
-                            </div>
-                            <p class="mono vip-panel-note">All-in. Includes general admission.</p>
-                        </template>
-                        <button
-                            type="button"
-                            class="btn btn-primary vip-panel-btn d-none d-md-flex"
-                            data-test="vip-book"
-                            :disabled="!canBook"
-                            @click="book"
-                        >
-                            {{ soldOut ? "Sold out" : "Book VIP" }}
-                        </button>
-                    </aside>
-                </div>
+                <aside class="vip-panel" aria-label="Book VIP">
+                    <template v-if="tier">
+                        <div class="label vip-label" data-test="vip-tier-line">
+                            {{ tierLine(tier, tierNumber) }}
+                        </div>
+                        <div class="vip-panel-price">
+                            <PriceText :amount="tier.price" />
+                        </div>
+                        <p class="vip-panel-note">{{ priceNote }}</p>
+                    </template>
+                    <button
+                        type="button"
+                        class="btn btn-primary vip-panel-btn"
+                        data-test="vip-book"
+                        :disabled="!canBook"
+                        @click="book"
+                    >
+                        {{ soldOut ? "Sold out" : "Book VIP" }}
+                    </button>
+                </aside>
             </div>
 
-            <section v-if="event.vipStory?.length" class="vip-section">
-                <h2 class="label vip-label vip-heading">The VIP night /</h2>
+            <section v-if="event.vipStory?.length" class="vip-section vip-section--night">
+                <h2 class="label vip-label vip-heading vip-heading--night">The VIP night /</h2>
                 <VipStory :steps="event.vipStory" />
             </section>
 
@@ -101,42 +98,32 @@
             <div class="vip-section">
                 <VipCompare :event="event" :tier="tier" />
             </div>
-
-            <MobileBookBar
-                label="From"
-                :amount="tier?.price ?? 0"
-                :disabled="!canBook"
-                :button-text="soldOut ? 'Sold out' : 'Book VIP'"
-                @book="book"
-            />
         </VipGate>
     </section>
 </template>
 
 <style scoped>
     .vip-page {
-        padding: 16px 0 128px;
+        padding: 32px 0 128px;
     }
     .vip-body {
-        margin-top: 48px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 360px;
+        gap: 48px;
+        align-items: end;
+        margin-top: 113px;
+    }
+    .vip-intro-label {
+        margin: 0 0 20px;
     }
     .vip-headline {
-        max-width: 18ch;
+        max-width: 840px;
         color: var(--ah-white);
-        font-size: clamp(2.5rem, 4.5vw, 3.5rem);
+        font-size: 3rem;
         line-height: 1;
     }
-    .vip-links {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 16px 32px;
-        margin: 32px 0 0;
-    }
-    .vip-panel {
-        padding: 24px 0 0;
-    }
     .vip-panel-price {
-        margin-top: 12px;
+        margin-top: 14px;
         color: var(--ah-white);
         font: 800 2.5rem/1 var(--ah-font-display);
     }
@@ -145,19 +132,27 @@
         letter-spacing: normal;
     }
     .vip-panel-note {
-        margin: 8px 0 0;
+        margin: 16px 0 0;
         color: var(--ah-ash);
+        font: 400 0.8125rem/1.4 var(--ah-font-sans);
     }
     .vip-panel-btn {
         width: 100%;
+        height: 56px;
         justify-content: center;
-        margin-top: 20px;
+        margin-top: 15px;
     }
     .vip-section {
         margin-top: 96px;
     }
+    .vip-section--night {
+        margin-top: 155px;
+    }
     .vip-heading {
         margin: 0 0 32px;
+    }
+    .vip-heading--night {
+        margin-bottom: 120px;
     }
     .vip-tiers {
         display: grid;
@@ -166,13 +161,26 @@
     }
     @media (max-width: 767.98px) {
         .vip-page {
-            padding: 0 0 64px;
+            padding: 20px 0 64px;
         }
         .vip-body {
-            margin-top: 32px;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 20px;
+            margin-top: 57px;
+        }
+        .vip-headline {
+            color: var(--ah-white);
+            font: 500 1.5rem/1.3 var(--ah-font-sans);
+            text-transform: none;
+        }
+        .vip-heading--night {
+            margin-bottom: 64px;
         }
         .vip-section {
             margin-top: 56px;
+        }
+        .vip-section--night {
+            margin-top: 80px;
         }
     }
 </style>
