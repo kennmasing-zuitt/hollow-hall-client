@@ -4,13 +4,16 @@
     import { computed } from "vue";
 
     const props = defineProps({
-        status: { type: String, required: true }, // pending | confirmed | failed
+        status: { type: String, required: true }, // pending | confirmed | failed | cancelled
+        // false in lists: only a single status that can change is read out.
+        live: { type: Boolean, default: true },
     });
 
     const LABELS = {
         confirmed: "Booking confirmed",
         pending: "Processing",
         failed: "Payment not completed",
+        cancelled: "Cancelled",
     };
     const label = computed(() => LABELS[props.status] ?? "");
 </script>
@@ -19,8 +22,8 @@
     <div
         class="label booking-status"
         :class="`booking-status--${status}`"
-        role="status"
-        aria-live="polite"
+        :role="live ? 'status' : null"
+        :aria-live="live ? 'polite' : null"
     >
         <span class="booking-status-dot" aria-hidden="true"></span>
         <span>{{ label }}</span>
@@ -43,6 +46,9 @@
         color: var(--ah-success);
     }
     .booking-status--pending {
+        color: var(--ah-ash);
+    }
+    .booking-status--cancelled {
         color: var(--ah-ash);
     }
     .booking-status--failed {
