@@ -41,7 +41,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 16px;
+        gap: 0;
         padding: 12px 24px;
         border-top: 1px solid var(--ah-rule);
         background: var(--ah-stage);
@@ -57,6 +57,7 @@
     }
     .bookbar-btn {
         flex: 0 0 270px;
+        margin-left: auto;
         height: 56px;
         justify-content: center;
     }
