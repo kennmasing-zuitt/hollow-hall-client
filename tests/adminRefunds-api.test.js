@@ -52,7 +52,7 @@ describe("GET /admin/refunds", () => {
         const item = await row(FAILED);
         expect(item).toEqual({
             ref: FAILED,
-            name: "Kenneth Masing",
+            name: "Gabe Flores",
             event: { id: "4", title: expect.any(String) },
             amount: expect.any(Number),
             paid: expect.any(Number),

@@ -113,15 +113,16 @@
         }
     }
     @media (max-width: 575.98px) {
-        /* One line each at 390 wide: the card is 342px, 294px inside */
+        /* The Figma title and caption fit on one line at 390 (card 342px, 294px inside). A longer
+           one wraps inside the card instead of running out of it. */
         .booking-ticket-title {
             font-size: 1.375rem;
-            white-space: nowrap;
+            overflow-wrap: anywhere;
         }
         .booking-ticket-caption {
             font-size: 0.75rem;
             letter-spacing: 0.04em;
-            white-space: nowrap;
+            overflow-wrap: anywhere;
         }
     }
 </style>

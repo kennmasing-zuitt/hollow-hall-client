@@ -1,8 +1,9 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import BookingActions from "../src/components/bookings/BookingActions.vue";
+import EventDetailPage from "../src/pages/EventDetailPage.vue";
 import { downloadText } from "../src/utils/download.js";
-import { createTestApp } from "./helpers.js";
+import { createTestApp, mountAt, resetEnvironment } from "./helpers.js";
 
 vi.mock("../src/utils/download.js", () => ({ downloadText: vi.fn() }));
 const notifyOpen = vi.hoisted(() => vi.fn());
@@ -57,6 +58,26 @@ describe("BookingActions", () => {
         const wrapper = await mountActions();
         const there = wrapper.findAll("a.text-link").find((l) => l.text() === "Getting there");
         expect(there.attributes("href")).toBe("/events/1#getting-here");
+    });
+
+    it("links GETTING THERE to an event page that opens, for the free demo and a past booking", async () => {
+        for (const id of ["extra-1", "past-1"]) {
+            resetEnvironment();
+            const { pinia, router } = await createTestApp();
+            const wrapper = mount(BookingActions, {
+                props: { booking: { ...booking, event: { ...booking.event, id } } },
+                global: { plugins: [pinia, router] },
+            });
+            const there = wrapper.findAll("a.text-link").find((l) => l.text() === "Getting there");
+            expect(there.attributes("href")).toBe(`/events/${id}#getting-here`);
+
+            // The page behind the link is not "Event not found".
+            const page = await mountAt(EventDetailPage, there.attributes("href"));
+            await flushPromises();
+            expect(page.wrapper.text()).not.toContain("Event not found");
+            expect(page.wrapper.find("#getting-here").exists()).toBe(true);
+            page.wrapper.unmount();
+        }
     });
 
     it("has CHANGE NAME as the third link, to the account page for now", async () => {

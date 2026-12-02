@@ -58,6 +58,10 @@ const EXTRA_EVENTS = [
     },
 ];
 
+// Events that only exist for a booking (not listed in Events or Home). GET /events/:id still
+// opens them, so Getting there on a booking works for these too.
+export const bookingOnlyEvents = [...PAST_EVENTS, ...EXTRA_EVENTS];
+
 // What a seeded booking is made from:
 // [ref, event id, tier id, qty, status, payment ref, buyer, days ago].
 // `buyer` is a mock user index, or { name, email } for a guest buyer (EBS-15): a guest gets the
@@ -65,7 +69,15 @@ const EXTRA_EVENTS = [
 // `days ago` (optional) sets when the booking was made, for the organiser list and its filters.
 const SEEDS = [
     ["HB-260418-0731", "1", "ga", 1, "confirmed", "7731 0418", 0],
-    ["HB-260418-0802", "1", "vip", 2, "confirmed", "7802 0418", 0],
+    [
+        "HB-260418-0802",
+        "1",
+        "vip",
+        2,
+        "confirmed",
+        "7802 0418",
+        guest("Rico Mendoza", "rico.mendoza@example.com"),
+    ],
     ["HB-260418-0915", "2", "ga", 1, "pending", "7915 0418", 0],
     ["HB-260418-0644", "3", "ga", 1, "failed", "7644 0418", 0],
     // Past, cancelled, and one that belongs to the admin (must never show for the first user).
@@ -81,14 +93,50 @@ const SEEDS = [
         guest("Mia Roque", "mia.roque@example.com"),
         0,
     ],
-    ["HB-260418-0520", "4", "ga", 1, "cancelled", "7520 0418", 0],
+    [
+        "HB-260418-0520",
+        "4",
+        "ga",
+        1,
+        "cancelled",
+        "7520 0418",
+        guest("Tina Aquino", "tina.aquino@example.com"),
+    ],
     ["HB-260418-0999", "6", "ga", 1, "confirmed", "7999 0418", 1],
-    // Cancel and refund seeds for the first user (EBS-22). Event 2 starts in 3 days, so the
+    // Cancel and refund seeds (EBS-22), now for guest buyers so the first user keeps the Figma sample;
+    // tests hand them over with bookFor() in tests/helpers.js. Event 2 starts in 3 days, so the
     // first one can still be cancelled; event 1 (the first seeds above) starts today, so it cannot.
     // The second and third are cancelled with a refund that failed and one still pending.
-    ["HB-260418-0610", "2", "ga", 2, "confirmed", "7610 0418", 0, 0.01],
-    ["HB-260418-0611", "4", "ga", 1, "cancelled", "7611 0418", 0, 0.02],
-    ["HB-260418-0612", "5", "ga", 1, "cancelled", "7612 0418", 0, 0.03],
+    [
+        "HB-260418-0610",
+        "2",
+        "ga",
+        2,
+        "confirmed",
+        "7610 0418",
+        guest("Nina Bautista", "nina.bautista@example.com"),
+        0.01,
+    ],
+    [
+        "HB-260418-0611",
+        "4",
+        "ga",
+        1,
+        "cancelled",
+        "7611 0418",
+        guest("Gabe Flores", "gabe.flores@example.com"),
+        0.02,
+    ],
+    [
+        "HB-260418-0612",
+        "5",
+        "ga",
+        1,
+        "cancelled",
+        "7612 0418",
+        guest("Lia Ocampo", "lia.ocampo@example.com"),
+        0.03,
+    ],
     // The Figma demo booking of a free show (EBS-42), the second row of My bookings.
     ["HB-260509-0214", "extra-1", "free", 2, "confirmed", "0214 0509", 0],
     // Guest buyers for the organiser Bookings page (EBS-15). Booked from today to 45 days ago.
@@ -403,9 +451,7 @@ function build({
 function seed() {
     const now = Date.now();
     return SEEDS.map(([ref, eventId, tierId, qty, status, payRef, buyer, daysAgo], index) => {
-        const event = [...mockEvents, ...PAST_EVENTS, ...EXTRA_EVENTS].find(
-            (e) => e.id === eventId,
-        );
+        const event = [...mockEvents, ...bookingOnlyEvents].find((e) => e.id === eventId);
         const tier = event.tiers.find((t) => t.id === tierId);
         return build({
             ref,
@@ -621,6 +667,16 @@ export function failNextRefund(ref) {
     const booking = load().find((b) => b.ref === ref);
     if (booking) {
         booking.failRefund = true;
+        save();
+    }
+}
+
+// Not an endpoint. Test hook: hands a seeded booking to a user, so a test can set up its own
+// bookings for the first user (the seeds of that user are only the Figma sample).
+export function giveBooking(ref, userId) {
+    const booking = load().find((b) => b.ref === ref);
+    if (booking) {
+        booking.userId = userId;
         save();
     }
 }

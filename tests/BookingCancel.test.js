@@ -6,7 +6,7 @@ import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import BookingDetailPage from "../src/pages/BookingDetailPage.vue";
 import { POLL_MS } from "../src/utils/useBookingPoll.js";
-import { createTestApp, resetEnvironment } from "./helpers.js";
+import { bookFor, createTestApp, resetEnvironment } from "./helpers.js";
 
 const HOUR = 3600000;
 const MINUTE = 60000;
@@ -66,6 +66,8 @@ async function confirmCancel(wrapper) {
 
 beforeEach(async () => {
     resetEnvironment();
+    // These seeds belong to other buyers; this file opens them as the first user.
+    bookFor([PAID, REFUNDED, REFUND_FAILED, REFUND_PENDING]);
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     at(PAID_START - 3 * 24 * HOUR);
     await signIn();

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ConfirmationPage from "../src/pages/ConfirmationPage.vue";
 import { POLL_MS, MAX_POLLS } from "../src/utils/useBookingPoll.js";
-import { createTestApp, resetEnvironment } from "./helpers.js";
+import { bookFor, createTestApp, resetEnvironment } from "./helpers.js";
 
 const START = new Date("2026-12-01T10:00:00.000Z");
 const mounted = [];
@@ -48,6 +48,7 @@ const statValue = (wrapper, label) => {
 
 beforeEach(async () => {
     resetEnvironment();
+    bookFor(VIP); // seeded for another buyer; these tests open it as the first user
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     vi.setSystemTime(START);
     await signIn();

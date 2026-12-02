@@ -28,32 +28,52 @@
 </script>
 
 <template>
-    <div class="booking-tabs" role="tablist" aria-label="Bookings">
-        <button
-            v-for="(tab, index) in tabs"
-            :id="`bookings-tab-${tab.key}`"
-            :key="tab.key"
-            ref="buttons"
-            type="button"
-            role="tab"
-            class="label booking-tab"
-            :class="{ 'is-active': tab.key === modelValue }"
-            :aria-selected="tab.key === modelValue"
-            aria-controls="bookings-panel"
-            :tabindex="tab.key === modelValue ? 0 : -1"
-            @click="emit('update:modelValue', tab.key)"
-            @keydown="onKey($event, index)"
-        >
-            {{ tab.label }} · {{ tab.count }}
-        </button>
+    <div class="booking-tabs-wrap">
+        <div class="booking-tabs" role="tablist" aria-label="Bookings">
+            <button
+                v-for="(tab, index) in tabs"
+                :id="`bookings-tab-${tab.key}`"
+                :key="tab.key"
+                ref="buttons"
+                type="button"
+                role="tab"
+                class="label booking-tab"
+                :class="{ 'is-active': tab.key === modelValue }"
+                :aria-selected="tab.key === modelValue"
+                aria-controls="bookings-panel"
+                :tabindex="tab.key === modelValue ? 0 : -1"
+                @click="emit('update:modelValue', tab.key)"
+                @keydown="onKey($event, index)"
+            >
+                {{ tab.label }} · {{ tab.count }}
+            </button>
+        </div>
     </div>
 </template>
 
 <style scoped>
+    /* The 1px rule runs edge to edge in the frames (x 0-1440, x 0-390) while the tabs stay on the
+       container grid. It is drawn under the scroll box, so the 2px red underline of the open tab
+       sits on top of it and is not clipped by the sideways scroll. */
+    .booking-tabs-wrap {
+        position: relative;
+        padding-bottom: 1px;
+    }
+    .booking-tabs-wrap::after {
+        content: "";
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: 1px;
+        background: var(--ah-rule);
+        box-shadow: 0 0 0 100vmax var(--ah-rule);
+        clip-path: inset(0 -100vmax);
+        pointer-events: none;
+    }
     .booking-tabs {
         display: flex;
         gap: 32px;
-        border-bottom: 1px solid var(--ah-rule);
         overflow-x: auto;
         scrollbar-width: none;
     }
@@ -62,10 +82,9 @@
     }
     .booking-tab {
         flex: none;
-        padding: 16px 0 13px;
+        padding: 16px 0 12px;
         border: 0;
         border-bottom: 2px solid transparent;
-        margin-bottom: -1px;
         background: none;
         white-space: nowrap;
     }

@@ -5,7 +5,7 @@ import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import BookingDetailPage from "../src/pages/BookingDetailPage.vue";
 import { POLL_MS } from "../src/utils/useBookingPoll.js";
-import { createTestApp, resetEnvironment } from "./helpers.js";
+import { bookFor, createTestApp, resetEnvironment } from "./helpers.js";
 
 vi.mock("../src/utils/download.js", () => ({ downloadText: vi.fn() }));
 const notifyOpen = vi.hoisted(() => vi.fn());
@@ -45,6 +45,7 @@ const qr = (wrapper) => wrapper.find("[data-test=booking-qr]");
 
 beforeEach(async () => {
     resetEnvironment();
+    bookFor([VIP, CANCELLED]); // seeded for other buyers; these tests open them as the first user
     notifyOpen.mockClear();
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     vi.setSystemTime(START);

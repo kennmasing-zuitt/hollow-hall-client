@@ -5,12 +5,14 @@ import { createBooking } from "../src/mocks/bookings.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import MyBookingsPage from "../src/pages/MyBookingsPage.vue";
 import * as bookingsService from "../src/services/bookings.js";
-import { createTestApp, resetEnvironment } from "./helpers.js";
+import { bookFor, createTestApp, resetEnvironment } from "./helpers.js";
 
 // Only confirmed and cancelled bookings are listed: the processing one (0915) and the one that
 // was not paid (0644) are not tickets yet.
-const UPCOMING = ["HB-260418-0731", "HB-260418-0802", "HB-260418-0610", "HB-260509-0214"];
+// The first user has the Figma sample: two upcoming, one past, none cancelled.
+const UPCOMING = ["HB-260418-0731", "HB-260509-0214"];
 const PAST = ["HB-251120-0210"];
+// Cancelled seeds belong to other buyers; a test hands them to the first user.
 const CANCELLED = ["HB-260418-0520", "HB-260418-0611", "HB-260418-0612"];
 const OTHER_USER = "HB-260418-0999";
 
@@ -38,7 +40,7 @@ describe("My bookings page", () => {
         expect(refsOn(wrapper).sort()).toEqual([...UPCOMING].sort());
         expect(wrapper.text()).not.toContain(OTHER_USER);
         const tabs = wrapper.findAll("[role=tab]").map((t) => t.text());
-        expect(tabs).toEqual(["Upcoming · 4", "Past · 1", "Cancelled · 3"]);
+        expect(tabs).toEqual(["Upcoming · 2", "Past · 1", "Cancelled · 0"]);
     });
 
     it("lists confirmed bookings only: no Processing and no Payment not completed", async () => {
@@ -89,6 +91,7 @@ describe("My bookings page", () => {
     });
 
     it("opens the tab named in the address", async () => {
+        bookFor(CANCELLED);
         await signIn();
         const { wrapper } = await open("/my-bookings?tab=cancelled");
         expect(refsOn(wrapper).sort()).toEqual(CANCELLED);
