@@ -1,6 +1,7 @@
 <script setup>
     import AuthSubmit from "./AuthSubmit.vue";
     import FormField from "../form/FormField.vue";
+    import { notify } from "../../notify.js";
 
     // Step 1: only the email address.
     const email = defineModel({ type: String, required: true });
@@ -10,6 +11,15 @@
         submitting: { type: Boolean, default: false },
     });
     defineEmits(["submit", "edit"]);
+
+    // TODO(EBS-3): real Google sign-in needs the auth backend. Until then the button only says so.
+    function googleSignIn() {
+        notify().open({
+            type: "info",
+            message: "Google sign-in is not available yet",
+            icon: false,
+        });
+    }
 </script>
 
 <template>
@@ -37,5 +47,13 @@
             :submitting="submitting"
             :error="formError"
         />
+        <div class="signin-or label" aria-hidden="true">
+            <span class="signin-or__line"></span>
+            <span>Or</span>
+            <span class="signin-or__line"></span>
+        </div>
+        <button type="button" class="btn btn-outline signin-google" @click="googleSignIn">
+            Continue with Google
+        </button>
     </form>
 </template>

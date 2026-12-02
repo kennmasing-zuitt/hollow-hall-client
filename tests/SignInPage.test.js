@@ -1,10 +1,11 @@
-import { flushPromises } from "@vue/test-utils";
-import { beforeEach, describe, expect, it } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.vue";
 import SignInPage from "../src/pages/SignInPage.vue";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
+import { notify } from "../src/notify.js";
 import { useAuthStore } from "../src/stores/auth.js";
-import { mountAt, resetEnvironment, storedKeys } from "./helpers.js";
+import { createTestApp, mountAt, resetEnvironment, storedKeys } from "./helpers.js";
 
 beforeEach(resetEnvironment);
 
@@ -67,9 +68,100 @@ describe("SignInPage", () => {
         expectLabelled(wrapper);
     });
 
-    it("has no Google button", async () => {
-        const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
-        expect(wrapper.text().toLowerCase()).not.toContain("google");
+    describe("Figma layout (69-2354)", () => {
+        it("has the form column and the photo panel", async () => {
+            const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            expect(wrapper.find(".signin > .signin-main").exists()).toBe(true);
+            expect(wrapper.find(".signin > .signin-photo").exists()).toBe(true);
+        });
+
+        it("has the OR divider, the Google button and the organiser row", async () => {
+            const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            expect(wrapper.get(".signin-or").text()).toBe("Or");
+            const google = wrapper.get(".signin-google");
+            expect(google.text()).toBe("Continue with Google");
+            expect(google.classes()).toContain("btn-outline");
+            expect(google.attributes("type")).toBe("button");
+            expect(wrapper.text()).toContain("Running an event?");
+            const link = wrapper.get(".signin-organiser a");
+            expect(link.text()).toBe("Organiser sign-in →");
+            expect(link.attributes("href")).toBe("/admin");
+        });
+
+        it("shows the demo line on mock data, without account details", async () => {
+            const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            const demo = wrapper.get(".signin-demo").text();
+            expect(demo).toBe("Demo: new email → create account");
+            expect(demo).not.toContain("@");
+        });
+
+        it("prefills the email in mock mode and focuses it", async () => {
+            const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            wrapper.unmount();
+            const holder = document.createElement("div");
+            document.body.appendChild(holder);
+            const { pinia, router } = await createTestApp({ guard: true });
+            router.push("/sign-in");
+            await router.isReady();
+            const attached = mount(SignInPage, {
+                attachTo: holder,
+                global: { plugins: [pinia, router] },
+            });
+            await flushPromises();
+            const input = attached.get("#signin-email");
+            expect(input.element.value).toBe("kenneth@example.com");
+            expect(document.activeElement).toBe(input.element);
+            attached.unmount();
+            holder.remove();
+        });
+
+        it("Google does not navigate and says it is not available yet", async () => {
+            const { wrapper, router } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            const open = vi.spyOn(notify(), "open").mockReturnValue(null);
+            await wrapper.get(".signin-google").trigger("click");
+            expect(open).toHaveBeenCalledWith(
+                expect.objectContaining({ message: "Google sign-in is not available yet" }),
+            );
+            expect(router.currentRoute.value.name).toBe("SignIn");
+            expect(useAuthStore().isSignedIn).toBe(false);
+            expect(wrapper.findAll(".btn-primary")).toHaveLength(1);
+            open.mockRestore();
+        });
+
+        it("photo title has three lines and the credit has no EDITED, aligned left", async () => {
+            const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            const title = wrapper.get(".signin-photo-text");
+            expect(title.findAll("br")).toHaveLength(2);
+            expect(title.html()).toContain("See you<br>at the<br>front");
+            expect(title.attributes("aria-hidden")).toBe("true");
+            const credit = wrapper.get(".photo-credit");
+            expect(credit.text()).toBe("PHOTO: HARIBONEAGLE927 · CC BY-SA 4.0");
+            expect(credit.classes()).toContain("photo-credit--left");
+        });
+
+        it("the footer stays and the newsletter field is empty", async () => {
+            const { wrapper } = await mountAt(App, "/sign-in", { guard: true });
+            await flushPromises();
+            expect(wrapper.find("footer").exists()).toBe(true);
+            const newsletter = wrapper.get("footer input");
+            expect(newsletter.element.value).toBe("");
+        });
+
+        it("password and register steps share the layout and have no Google button", async () => {
+            const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            await submitEmail(wrapper, known);
+            expect(wrapper.get(".signin-main").find("#signin-password").exists()).toBe(true);
+            expect(wrapper.find(".signin-organiser").exists()).toBe(true);
+            expect(wrapper.find(".signin-or").exists()).toBe(false);
+            expect(wrapper.find(".signin-google").exists()).toBe(false);
+            expect(wrapper.find(".signin-demo").exists()).toBe(false);
+
+            await wrapper.get(".signin-change").trigger("click");
+            await submitEmail(wrapper, fresh.email);
+            expect(wrapper.get(".signin-main").find("#register-name").exists()).toBe(true);
+            expect(wrapper.find(".signin-organiser").exists()).toBe(true);
+            expect(wrapper.find(".signin-google").exists()).toBe(false);
+        });
     });
 
     it("booking variant shows SIGN IN TO BOOK and the chosen tier, quantity and total", async () => {

@@ -1,13 +1,14 @@
 <script setup>
     import { computed, nextTick, onMounted, ref } from "vue";
     import { useRoute, useRouter } from "vue-router";
+    import AuthAlt from "../components/auth/AuthAlt.vue";
     import EmailStep from "../components/auth/EmailStep.vue";
     import PasswordStep from "../components/auth/PasswordStep.vue";
     import RegisterStep from "../components/auth/RegisterStep.vue";
     import EventPhoto from "../components/media/EventPhoto.vue";
     import TicketSummary from "../components/TicketSummary.vue";
+    import { useMocks } from "../api.js";
     import { getPhoto } from "../mocks/photos.js";
-    import { MOCK_PASSWORD, mockUsers } from "../mocks/users.js";
     import { useAuthStore } from "../stores/auth.js";
     import {
         mapServerErrors,
@@ -23,7 +24,8 @@
 
     // One page, three steps: "email", then "password" (known email) or "register" (new email).
     const step = ref("email");
-    const email = ref("");
+    // Mock mode starts with the Figma sample address (it has no account, so it leads to Create account).
+    const email = ref(useMocks ? "kenneth@example.com" : "");
     const password = ref("");
     const name = ref("");
     const submitting = ref(false);
@@ -81,10 +83,8 @@
               };
     });
 
-    // Dev only: tell testers which mock account exists.
-    const demoHint = import.meta.env.DEV
-        ? `Demo: ${mockUsers[0].email} / ${MOCK_PASSWORD} · new email -> create account`
-        : "";
+    // Mock data only: tell testers what a new email does. No account details in it.
+    const demoHint = useMocks ? "Demo: new email → create account" : "";
 
     // Move focus to the first field with an error, or the first field of the step.
     async function focusField() {
@@ -197,33 +197,13 @@
 
 <template>
     <section class="signin">
-        <div class="signin-head">
-            <div class="label">{{ heading.label }}</div>
-            <h1 class="display page-title signin-title">{{ heading.title }}</h1>
-            <p class="signin-copy">{{ heading.copy }}</p>
-        </div>
-
-        <TicketSummary
-            v-if="booking"
-            class="signin-summary"
-            :event-id="booking.eventId"
-            :tier-id="booking.tierId"
-            :qty="booking.qty"
-        />
-        <EventPhoto
-            v-else-if="photo"
-            class="signin-photo"
-            :src="photo.src"
-            alt=""
-            place="card"
-            :credit="photo.credit"
-            credit-position="top"
-            ratio="4 / 5"
-        >
-            <p class="display signin-photo-text" aria-hidden="true">See you at the front</p>
-        </EventPhoto>
-
         <div ref="formArea" class="signin-main">
+            <div class="signin-head">
+                <div class="label">{{ heading.label }}</div>
+                <h1 class="display page-title signin-title">{{ heading.title }}</h1>
+                <p class="signin-copy">{{ heading.copy }}</p>
+            </div>
+
             <EmailStep
                 v-if="step === 'email'"
                 v-model="email"
@@ -256,9 +236,32 @@
                 @change-email="changeEmail"
                 @submit="submitRegister"
             />
-            <!-- TODO(EBS-8): link Terms and Privacy Policy once those pages exist. -->
-            <p class="signin-terms">By continuing you agree to the Terms and Privacy Policy.</p>
-            <p v-if="demoHint && step === 'email'" class="signin-demo mono">{{ demoHint }}</p>
+            <AuthAlt :demo="step === 'email' ? demoHint : ''" />
         </div>
+
+        <TicketSummary
+            v-if="booking"
+            class="signin-summary"
+            :event-id="booking.eventId"
+            :tier-id="booking.tierId"
+            :qty="booking.qty"
+        />
+        <EventPhoto
+            v-else-if="photo"
+            class="signin-photo"
+            :src="photo.src"
+            alt=""
+            place="card"
+            :credit="photo.credit"
+            credit-position="top"
+            credit-align="left"
+            credit-inset
+            hide-edited
+            ratio="560 / 820"
+        >
+            <p class="display signin-photo-text" aria-hidden="true">
+                See you<br />at the<br />front
+            </p>
+        </EventPhoto>
     </section>
 </template>
