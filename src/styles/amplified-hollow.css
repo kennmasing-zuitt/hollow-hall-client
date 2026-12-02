@@ -292,12 +292,12 @@ input:focus-visible,
     --bs-btn-color: var(--ah-bone);
     --bs-btn-bg: transparent;
     --bs-btn-border-color: var(--ah-bone);
-    --bs-btn-hover-color: var(--ah-signal);
-    --bs-btn-hover-bg: transparent;
-    --bs-btn-hover-border-color: var(--ah-signal);
-    --bs-btn-active-color: var(--ah-signal);
-    --bs-btn-active-bg: transparent;
-    --bs-btn-active-border-color: var(--ah-signal);
+    --bs-btn-hover-color: var(--ah-white);
+    --bs-btn-hover-bg: var(--ah-haze);
+    --bs-btn-hover-border-color: var(--ah-bone);
+    --bs-btn-active-color: var(--ah-white);
+    --bs-btn-active-bg: var(--ah-haze);
+    --bs-btn-active-border-color: var(--ah-bone);
     --bs-btn-padding-x: 28px;
     --bs-btn-padding-y: 0;
     --bs-btn-border-width: 1px;
@@ -310,12 +310,172 @@ input:focus-visible,
     --bs-btn-focus-box-shadow: none;
     display: inline-flex;
     align-items: center;
-    height: 48px;
+    height: 56px;
     letter-spacing: 0.24em;
     text-transform: uppercase;
     transition:
         color 0.3s ease-out,
-        border-color 0.3s ease-out;
+        background-color 0.3s ease-out;
+}
+
+/* Inside a joined field + button bar the button is 48px. */
+.btn-outline--bar,
+.ah-newsletter-row .btn-outline {
+    height: 48px;
+}
+
+.btn-outline:focus-visible {
+    outline: 2px solid var(--ah-signal);
+    outline-offset: 2px;
+}
+
+/* text-link: small Jura caps and a long thin arrow. Hover turns it signal and slides the arrow 8px. */
+.text-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ah-bone);
+    font: 500 0.8125rem/1.2 var(--ah-font-label);
+    letter-spacing: 0.24em;
+    text-decoration: none;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.3s ease-out;
+}
+
+.text-link__arrow {
+    position: relative;
+    display: inline-block;
+    width: 24px;
+    height: 1px;
+    background: currentcolor;
+    transition: transform 0.3s ease-out;
+}
+
+.text-link__arrow::after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    right: 0;
+    width: 7px;
+    height: 7px;
+    border-top: 1px solid currentcolor;
+    border-right: 1px solid currentcolor;
+    transform: rotate(45deg);
+    transform-origin: center;
+}
+
+.text-link:hover,
+.text-link:focus-visible {
+    color: var(--ah-signal);
+}
+
+.text-link:hover .text-link__arrow {
+    transform: translateX(8px);
+}
+
+.text-link--back .text-link__arrow {
+    transform: scaleX(-1);
+}
+
+.text-link--back:hover .text-link__arrow {
+    transform: scaleX(-1) translateX(8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .text-link,
+    .text-link__arrow {
+        transition: none;
+    }
+
+    .text-link:hover .text-link__arrow {
+        transform: none;
+    }
+
+    .text-link--back:hover .text-link__arrow {
+        transform: scaleX(-1);
+    }
+}
+
+/* check: a 20px square box with a 1px rule border and ink fill; the real input stays focusable. */
+.check {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+}
+
+.check__input {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.check__box {
+    position: relative;
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--ah-rule);
+    background: var(--ah-ink);
+}
+
+.check__input:checked + .check__box::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 6px;
+    width: 5px;
+    height: 10px;
+    border-right: 1px solid var(--ah-bone);
+    border-bottom: 1px solid var(--ah-bone);
+    transform: rotate(45deg);
+}
+
+.check__input:focus-visible + .check__box {
+    outline: 2px solid var(--ah-signal);
+    outline-offset: 2px;
+}
+
+.check__label {
+    color: var(--ah-bone);
+    font: 400 0.875rem/1.4 var(--ah-font-sans);
+}
+
+/* Shared page titles: solid white Big Shoulders, used with .display. */
+.page-title {
+    color: var(--ah-white);
+    font-size: 3rem;
+    line-height: 0.95;
+    letter-spacing: 0;
+    -webkit-text-stroke: 0;
+}
+
+.page-title--lg {
+    font-size: 6rem;
+    line-height: 0.88;
+    letter-spacing: -0.01em;
+}
+
+@media (max-width: 767.98px) {
+    .page-title {
+        font-size: 2.5rem;
+    }
+
+    .page-title--admin {
+        font-size: 2.25rem;
+    }
+
+    .page-title--lg {
+        font-size: 3.5rem;
+    }
 }
 
 /* Input: ink fill, hairline border, mono text. Focus lifts to stage with a signal border. */
@@ -707,8 +867,6 @@ input:focus-visible,
 
 .signin-title {
     margin: 16px 0 16px;
-    font-size: 3.5rem;
-    line-height: 0.95;
 }
 
 .signin-copy {
@@ -832,8 +990,6 @@ input:focus-visible,
 
 .account-title {
     margin: 16px 0 16px;
-    font-size: 3.5rem;
-    line-height: 0.95;
 }
 
 .account-copy {
@@ -1043,10 +1199,6 @@ input:focus-visible,
 @media (max-width: 767.98px) {
     .signin {
         padding: 32px 0 64px;
-    }
-
-    .signin-title {
-        font-size: 2.5rem;
     }
 
     /* Photo panel is for desktop and tablet only. */
