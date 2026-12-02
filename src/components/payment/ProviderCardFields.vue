@@ -10,6 +10,11 @@
         disabled: { type: Boolean, default: false },
     });
 
+    // CARD NUMBER shows the focus look when the form opens (Figma 46-1280). It is only a
+    // look: focus stays on the radio so arrowing through the methods keeps working. It goes
+    // as soon as a field gets focus.
+    const open = ref(true);
+
     const number = ref("");
     const expiry = ref("");
     const cvc = ref("");
@@ -64,13 +69,13 @@
 </script>
 
 <template>
-    <div class="card-fields" data-test="card-fields">
+    <div class="card-fields" data-test="card-fields" @focusin="open = false">
         <div class="card-field">
-            <label class="label" for="card-number">Card number</label>
+            <label class="label card-label" for="card-number">Card number</label>
             <input
                 id="card-number"
                 class="form-control"
-                :class="{ 'is-invalid': errors.number }"
+                :class="{ 'is-invalid': errors.number, 'is-open': open }"
                 type="text"
                 inputmode="numeric"
                 autocomplete="cc-number"
@@ -87,7 +92,7 @@
         </div>
         <div class="card-row">
             <div class="card-field">
-                <label class="label" for="card-expiry">Expiry (MM / YY)</label>
+                <label class="label card-label" for="card-expiry">Expiry (MM / YY)</label>
                 <input
                     id="card-expiry"
                     class="form-control"
@@ -107,7 +112,7 @@
                 </p>
             </div>
             <div class="card-field">
-                <label class="label" for="card-cvc">Security code</label>
+                <label class="label card-label" for="card-cvc">Security code</label>
                 <input
                     id="card-cvc"
                     v-model="cvc"
@@ -126,12 +131,12 @@
             </div>
         </div>
         <div class="card-field">
-            <label class="label" for="card-name">Name on card</label>
+            <label class="label card-label" for="card-name">Name on card</label>
             <input
                 id="card-name"
                 v-model="name"
                 class="form-control"
-                :class="{ 'is-invalid': errors.name }"
+                :class="{ 'is-invalid': errors.name, 'is-upper': true }"
                 type="text"
                 autocomplete="cc-name"
                 :disabled="disabled"
@@ -140,19 +145,20 @@
             />
             <p v-if="errors.name" id="card-name-error" class="field-error">{{ errors.name }}</p>
         </div>
-        <p class="label card-note">No postal code needed · 3-D Secure may open your bank app</p>
+        <p class="card-note">No postal code needed · 3-D Secure may open your bank app</p>
     </div>
 </template>
 
 <style scoped>
+    /* Figma 46-1280: the panel sits 12px under the selected row with a full red border; the
+       content is 21px in from the edge (1px border + 20px). */
     .card-fields {
         display: flex;
         flex-direction: column;
-        gap: 24px;
-        margin: -12px 0 12px;
-        padding: 24px;
+        gap: 16px;
+        margin: 12px 0 0;
+        padding: 20px;
         border: 1px solid var(--ah-primary);
-        border-top: 0;
         background: var(--ah-stage);
     }
     .card-field {
@@ -161,12 +167,53 @@
         gap: 8px;
         min-width: 0;
     }
+    .card-label {
+        margin: 0;
+        line-height: 1.1;
+    }
     .card-row {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 16px;
     }
+    /* Unfocused entries read in ash; focus lifts them as everywhere else. */
+    .card-field .form-control {
+        color: var(--ah-ash);
+    }
+    .card-field .form-control:focus {
+        color: var(--ah-white);
+    }
+    .card-field #card-number {
+        color: var(--ah-bone);
+    }
+    .card-field #card-number:focus {
+        color: var(--ah-white);
+    }
+    .form-control.is-open:not(.is-invalid) {
+        border-color: var(--ah-signal);
+    }
+    .form-control.is-upper {
+        text-transform: uppercase;
+    }
+    .form-control.is-upper::placeholder {
+        text-transform: none;
+    }
     .card-note {
         margin: 0;
+        color: var(--ah-ash);
+        font: 400 0.6875rem/1.4 var(--ah-font-mono);
+        letter-spacing: 0.045em;
+        text-transform: uppercase;
+    }
+    /* A phone has half the width for each of the two small fields: tighter tracking keeps
+       EXPIRY (MM / YY) and SECURITY CODE on one line each. */
+    @media (max-width: 767.98px) {
+        .card-row {
+            gap: 12px;
+        }
+        .card-row .card-label {
+            letter-spacing: 0.12em;
+            white-space: nowrap;
+        }
     }
 </style>
