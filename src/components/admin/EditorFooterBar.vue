@@ -84,6 +84,8 @@
         .editor-bar {
             flex-wrap: wrap;
             gap: 8px 16px;
+            box-sizing: border-box;
+            width: 100%;
             padding: 12px 24px;
         }
         .editor-primary {
@@ -92,6 +94,7 @@
             order: 3;
         }
         .editor-status {
+            min-width: 0;
             margin-right: auto;
         }
         .editor-primary {
@@ -99,6 +102,7 @@
         }
         .editor-draft {
             margin-left: auto;
+            white-space: nowrap;
         }
     }
 </style>

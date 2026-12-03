@@ -296,6 +296,7 @@
         }
         .row-figures {
             display: inline-flex;
+            flex-wrap: wrap;
             gap: 0 10px;
         }
         .row-sold {

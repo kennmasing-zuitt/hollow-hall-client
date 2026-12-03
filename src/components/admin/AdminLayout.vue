@@ -340,11 +340,18 @@
             border-right: 0;
             border-bottom: 1px solid var(--ah-rule);
         }
+        /* The tab strip scrolls inside the page when the four labels do not fit (as in Figma). */
         .admin-nav {
             flex-direction: row;
             justify-content: space-between;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        .admin-nav::-webkit-scrollbar {
+            display: none;
         }
         .admin-link {
+            flex: none;
             padding: 14px 0 12px;
             border-bottom: 2px solid transparent;
             box-shadow: none;
