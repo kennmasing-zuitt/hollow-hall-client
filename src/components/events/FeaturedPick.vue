@@ -110,6 +110,20 @@
     .featured:hover .featured-more .text-link__arrow {
         transform: translateX(8px);
     }
+    /* 1920 and up: the same three columns as the list below. The photo spans two (3:2) and the
+       text starts on the third column line. */
+    @media (min-width: 1920px) {
+        .featured {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .featured-photo {
+            grid-column: 1 / span 2;
+        }
+        .featured-text {
+            grid-column: 3;
+            padding-left: 0;
+        }
+    }
     @media (max-width: 767.98px) {
         .featured {
             display: block;

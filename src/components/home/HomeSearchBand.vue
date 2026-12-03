@@ -73,8 +73,8 @@
 <style scoped>
     /* Full-bleed band: cancels the page margin so the hairline runs edge to edge. */
     .search-band {
-        margin: 0 calc(var(--ah-margin) * -1) 40px;
-        padding: 20px var(--ah-margin) 19px;
+        margin: 0 calc(var(--ah-edge) * -1) 40px;
+        padding: 20px var(--ah-edge) 19px;
         border-bottom: 1px solid var(--ah-rule);
     }
     .search-form {
@@ -151,7 +151,7 @@
 
     @media (max-width: 767.98px) {
         .search-band {
-            padding: 16px var(--ah-margin) 15px;
+            padding: 16px var(--ah-edge) 15px;
             margin-bottom: 25px;
         }
         .search-form {

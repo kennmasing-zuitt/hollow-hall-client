@@ -57,7 +57,7 @@ describe("GettingHereBand", () => {
 
     it("CSS: stage colour, full bleed, 1px rule below, links on one row at phone width", () => {
         expect(source).toMatch(/background: var\(--ah-stage\)/);
-        expect(source).toMatch(/margin: 0 calc\(-1 \* var\(--ah-margin\)\)/);
+        expect(source).toMatch(/margin: 0 calc\(-1 \* var\(--ah-edge\)\)/);
         expect(source).toMatch(/border-bottom: 1px solid var\(--ah-rule\)/);
         const phone = source.split("@media (max-width: 767.98px)")[1];
         expect(phone).toMatch(/flex-direction: column/);

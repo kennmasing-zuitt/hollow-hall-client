@@ -117,6 +117,21 @@
     .hero-book {
         flex: none;
     }
+    /* 1920 and up: the photo is 1920x800 and may run past the page column (it is centred and
+       never wider than the window). The label stays inside the column. */
+    @media (min-width: 1920px) {
+        .hero-media {
+            width: min(1920px, calc(100% + 2 * var(--ah-edge)));
+            margin-inline: calc((100% - min(1920px, 100% + 2 * var(--ah-edge))) / 2);
+            --photo-inset-x: calc(var(--ah-edge) - (100vw - 100%) / 2 + 24px);
+        }
+        .hero-media :deep(figure.photo) {
+            aspect-ratio: 1920 / 800 !important;
+        }
+        .hero-label {
+            left: max(24px, calc(var(--ah-edge) - (100vw - 100%) / 2 + 24px));
+        }
+    }
     @media (max-width: 1199.98px) {
         .hero-title {
             margin-top: -13.9vw;

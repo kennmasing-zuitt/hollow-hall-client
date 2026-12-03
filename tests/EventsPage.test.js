@@ -129,8 +129,8 @@ describe("EventsPage head (EBS-30)", () => {
             "utf8",
         );
         const head = /\.events-head \{([^}]*)\}/.exec(source)[1];
-        expect(head).toMatch(/margin: 0 calc\(-1 \* var\(--ah-margin\)\)/);
-        expect(head).toMatch(/padding: 0 var\(--ah-margin\) 33px/);
+        expect(head).toMatch(/margin: 0 calc\(-1 \* var\(--ah-edge\)\)/);
+        expect(head).toMatch(/padding: 0 var\(--ah-edge\) 33px/);
         expect(head).toMatch(/border-bottom: 1px solid var\(--ah-rule\)/);
     });
 });

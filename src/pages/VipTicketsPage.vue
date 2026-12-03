@@ -127,8 +127,8 @@
         gap: 16px 32px;
         box-sizing: border-box;
         min-height: 120px;
-        margin: 0 calc(-1 * var(--ah-margin));
-        padding: 32px var(--ah-margin);
+        margin: 0 calc(-1 * var(--ah-edge));
+        padding: 32px var(--ah-edge);
         border-bottom: 1px solid var(--ah-rule);
     }
     .vip-tickets-strip-main {
@@ -162,6 +162,14 @@
         column-gap: 97px;
         align-items: start;
         padding-right: 33px;
+    }
+    /* Wider than 1440 the tickets and the summary (744 + 97 + 438) are centred as one unit. */
+    @media (min-width: 1441px) {
+        .vip-tickets-body {
+            grid-template-columns: 744px 438px;
+            justify-content: center;
+            padding-right: 0;
+        }
     }
     .vip-tickets-title {
         margin: 0 0 27px;
@@ -230,7 +238,7 @@
             flex-direction: column;
             align-items: flex-start;
             gap: 8px;
-            padding: 25px var(--ah-margin);
+            padding: 25px var(--ah-edge);
         }
         .vip-tickets-body,
         .vip-tickets-sold {

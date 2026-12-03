@@ -315,6 +315,12 @@
             column-gap: 96px;
         }
     }
+    /* Wider than 1440 the 1312px block (616 + 96 + 600) is centred as one unit in the page column. */
+    @media (min-width: 1441px) {
+        .event-body {
+            justify-content: center;
+        }
+    }
     .event-section {
         margin-bottom: 64px;
     }

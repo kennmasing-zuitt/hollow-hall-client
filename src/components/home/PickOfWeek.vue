@@ -108,6 +108,21 @@
     .pick:hover .pick-more .text-link__arrow {
         transform: translateX(8px);
     }
+    /* 1920 and up: the photo is 1920x760, centred and allowed past the page column like the hero.
+       The title and the credit stay inside the column. */
+    @media (min-width: 1920px) {
+        .pick {
+            --photo-inset-x: calc(var(--ah-edge) - (100vw - 100%) / 2 + 12px);
+        }
+        .pick :deep(figure.photo) {
+            width: min(1920px, calc(100% + 2 * var(--ah-edge)));
+            margin-inline: calc((100% - min(1920px, 100% + 2 * var(--ah-edge))) / 2);
+            aspect-ratio: 1920 / 760 !important;
+        }
+        .pick-head {
+            left: max(32px, calc(var(--ah-edge) - (100vw - 100%) / 2 + 32px));
+        }
+    }
     @media (max-width: 767.98px) {
         .pick :deep(.photo) {
             aspect-ratio: 342 / 300 !important;

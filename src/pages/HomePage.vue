@@ -70,9 +70,10 @@
     });
 
     // Figma shows two Tonight cards, one row of three for This week and three Later rows;
-    // "See all" has the rest.
+    // "See all" has the rest. From 1920px wide This week is one row of four: the page keeps a
+    // fourth card and hides it with CSS below that width.
     const TONIGHT_MAX = 2;
-    const WEEK_MAX = 3;
+    const WEEK_MAX = 4;
     const LATER_MAX = 3;
     const tonightCards = computed(() => sections.value.tonight.slice(0, TONIGHT_MAX));
     const weekCards = computed(() => sections.value.thisWeek.slice(0, WEEK_MAX));
@@ -261,6 +262,21 @@
             grid-template-columns: repeat(3, 1fr);
         }
     }
+    /* Below 1920px This week shows three cards; the fourth is for the wide four-column row. */
+    @media (max-width: 1919.98px) {
+        .home-week > :nth-child(n + 4) {
+            display: none;
+        }
+    }
+    /* 1920 and up: Tonight keeps two columns, This week has four. Empty slots stay empty. */
+    @media (min-width: 1920px) {
+        .home-tonight {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .home-week {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+    }
     /* A phone shows Tonight and This week as one scrolling row of 280px cards,
        so the next card peeks past the edge. */
     @media (max-width: 575.98px) {
@@ -268,8 +284,8 @@
         .home-week {
             display: flex;
             gap: 16px;
-            margin-right: calc(-1 * var(--ah-margin));
-            padding-right: var(--ah-margin);
+            margin-right: calc(-1 * var(--ah-edge));
+            padding-right: var(--ah-edge);
             overflow-x: auto;
             scroll-snap-type: x mandatory;
             scrollbar-width: none;
@@ -298,7 +314,7 @@
         .home-chips {
             flex-wrap: nowrap;
             margin-top: 32px;
-            margin-right: calc(-1 * var(--ah-margin));
+            margin-right: calc(-1 * var(--ah-edge));
             overflow-x: auto;
             scrollbar-width: none;
         }

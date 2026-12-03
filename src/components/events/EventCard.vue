@@ -116,6 +116,13 @@
         min-width: 0;
         padding: 0;
     }
+    /* 1920 and up: the Tonight photo grows with its column, so it stays larger than a This week
+       photo (home size order: hero > pick of the week > Tonight > This week). */
+    @media (min-width: 1920px) {
+        .event-card--horizontal .event-card-photo {
+            width: 52%;
+        }
+    }
     @media (max-width: 575.98px) {
         .event-card--horizontal {
             display: block;

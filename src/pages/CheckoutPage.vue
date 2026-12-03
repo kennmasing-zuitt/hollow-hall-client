@@ -279,6 +279,14 @@
             column-gap: 48px;
         }
     }
+    /* Wider than 1440 the 1280px block (744 + 96 + 440) is centred as one unit in the page column. */
+    @media (min-width: 1441px) {
+        .checkout-grid {
+            grid-template-columns: 744px 440px;
+            justify-content: center;
+            max-width: none;
+        }
+    }
     /* Phone (Figma 43-908): one column, the summary last and not pinned. */
     @media (max-width: 767.98px) {
         .checkout {

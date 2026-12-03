@@ -153,6 +153,12 @@
             column-gap: 96px;
         }
     }
+    /* Wider than 1440 the card and the panel are centred as one unit in the page column. */
+    @media (min-width: 1441px) {
+        .booking-detail-body {
+            justify-content: center;
+        }
+    }
     @media (max-width: 767.98px) {
         .booking-detail {
             padding: 24px 0 96px;

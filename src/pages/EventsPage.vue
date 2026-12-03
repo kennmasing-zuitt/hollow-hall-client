@@ -259,8 +259,8 @@
     }
     /* The head runs edge to edge so its closing rule does too. */
     .events-head {
-        margin: 0 calc(-1 * var(--ah-margin)) 42px;
-        padding: 0 var(--ah-margin) 33px;
+        margin: 0 calc(-1 * var(--ah-edge)) 42px;
+        padding: 0 var(--ah-edge) 33px;
         border-bottom: 1px solid var(--ah-rule);
     }
     .events-title-row {
@@ -321,9 +321,10 @@
             gap: 58px 32px;
         }
     }
+    /* Three columns at most; fewer cards leave the slot empty and never stretch. */
     @media (min-width: 1104px) {
         .events-grid {
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(3, minmax(0, 1fr));
         }
     }
     @media (max-width: 767.98px) {

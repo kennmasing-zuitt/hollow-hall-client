@@ -34,7 +34,12 @@ export const skyboxTier = (event) => (event?.tiers ?? []).find((tier) => tier.on
 // place in the event's tier list (from 1). The hero label and the rows both use this.
 export function tierNumber(tier, tiers = []) {
     if (Number.isFinite(tier?.sortOrder)) return tier.sortOrder;
-    return Math.max(0, tiers.findIndex((t) => t.id === tier?.id)) + 1;
+    return (
+        Math.max(
+            0,
+            tiers.findIndex((t) => t.id === tier?.id),
+        ) + 1
+    );
 }
 
 // The small line under the price in a "Three ways in" row: "TIER 1 · 38 LEFT", "SOLD OUT".

@@ -64,7 +64,7 @@
         justify-content: space-between;
         gap: 24px 48px;
         min-height: 117px;
-        padding: 0 var(--ah-margin);
+        padding: 0 var(--ah-edge);
     }
     .strip-when {
         margin-top: 8px;
@@ -81,7 +81,7 @@
             align-items: stretch;
             justify-content: flex-start;
             gap: 17px;
-            padding: 24px var(--ah-margin);
+            padding: 24px var(--ah-edge);
         }
         .strip-right {
             flex-direction: column;
