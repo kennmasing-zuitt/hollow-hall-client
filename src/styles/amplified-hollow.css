@@ -168,6 +168,15 @@ input:focus-visible,
 
 /* Nav bar */
 
+/* The nav and the search band under it stay pinned while the page scrolls under them.
+   Above the page content, below the grain overlay (50), the skip link and the dialogs. */
+.ah-header {
+    position: sticky;
+    top: 0;
+    z-index: 45;
+    background: var(--ah-ink);
+}
+
 .ah-nav {
     --bs-navbar-padding-x: var(--ah-edge);
     --bs-navbar-padding-y: 0;
@@ -249,6 +258,37 @@ input:focus-visible,
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
+    }
+}
+
+/* Search toggle: square, no fill, ash like the account links. Pressed = 1px bone outline. */
+.ah-search-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--ah-ash);
+    transition: color 0.3s ease-out;
+}
+
+.ah-search-toggle:hover {
+    color: var(--ah-signal);
+}
+
+.ah-search-toggle--open,
+.ah-search-toggle--open:hover {
+    border-color: var(--ah-bone);
+    color: var(--ah-bone);
+}
+
+@media (min-width: 768px) {
+    .ah-search-toggle {
+        margin-left: 24px;
     }
 }
 
@@ -1572,6 +1612,21 @@ input:focus-visible,
     .ah-nav .navbar-nav {
         gap: 0;
         padding: 8px 0 16px;
+    }
+
+    /* The search icon sits next to the menu toggle, left of it. */
+    .ah-search-toggle {
+        order: 1;
+        margin-left: auto;
+        margin-right: 8px;
+    }
+
+    .ah-nav .navbar-toggler {
+        order: 2;
+    }
+
+    .ah-nav .navbar-collapse {
+        order: 3;
     }
 
     .ah-nav .nav-link {

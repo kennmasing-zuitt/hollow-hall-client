@@ -3,7 +3,6 @@
     import { RouterLink } from "vue-router";
     import EventCard from "../components/events/EventCard.vue";
     import EventRow from "../components/events/EventRow.vue";
-    import HomeSearchBand from "../components/home/HomeSearchBand.vue";
     import HomeHero from "../components/home/HomeHero.vue";
     import PickOfWeek from "../components/home/PickOfWeek.vue";
     import EmptyState from "../components/state/EmptyState.vue";
@@ -82,7 +81,6 @@
 
 <template>
     <div class="home">
-        <HomeSearchBand />
         <LoadingState v-if="state === 'loading'" label="Loading events" />
         <ErrorState
             v-else-if="state === 'error'"
@@ -176,6 +174,7 @@
 
 <style scoped>
     .home {
+        padding-top: 40px;
         padding-bottom: 128px;
     }
     .home-chips {
@@ -304,6 +303,7 @@
     }
     @media (max-width: 767.98px) {
         .home {
+            padding-top: 25px;
             padding-bottom: 64px;
         }
         .home-section {

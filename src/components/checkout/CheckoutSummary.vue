@@ -33,7 +33,7 @@
        box; the button and the note sit inside it. */
     .panel {
         position: sticky;
-        top: 24px;
+        top: 96px;
         box-sizing: border-box;
         padding: 32px;
         border: 1px solid var(--ah-rule);

@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it } from "vitest";
-import HomeSearchBand from "../src/components/home/HomeSearchBand.vue";
+import HomeSearchBand from "../src/components/layout/SearchBand.vue";
 import { mockEvents } from "../src/mocks/events.js";
 import EventsPage from "../src/pages/EventsPage.vue";
 import { searchEvents } from "../src/utils/eventSearch.js";

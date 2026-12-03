@@ -439,10 +439,10 @@ async function main() {
     // Sign in once (the mock session lives in memory, so stay on this page and use the router).
     await viewport(1440);
     await go("/sign-in");
-    await waitForPage("input");
-    await fill("input", USER.email);
-    await waitForPage("input[type=password]");
-    await fill("input[type=password]", USER.password);
+    await waitForPage("main input");
+    await fill("main input", USER.email);
+    await waitForPage("main input[type=password]");
+    await fill("main input[type=password]", USER.password);
     await sleep(900);
     for (const width of WIDTHS) {
         await viewport(width);
