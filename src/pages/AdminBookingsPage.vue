@@ -131,22 +131,15 @@
     function clearAll() {
         searchText.value = "";
         clearTimer();
-        go({});
+        // "Any time", not the default week: an empty week would leave the same empty list.
+        go({ date: "all" });
     }
 
     // Buyers or Attendees. TODO(EBS-46): the mock has no attendees, so the list stays on buyers.
     const mode = ref("buyers");
 
-    // "Last 7 days" is a filter too: an empty week is not "no bookings yet".
-    const isFiltered = computed(() =>
-        Boolean(
-            state.value.q || state.value.event || state.value.status || state.value.date !== "all",
-        ),
-    );
-    // No bookings at all (not just none that match).
-    const isEmpty = computed(
-        () => status.value === "ready" && !isFiltered.value && result.value.total === 0,
-    );
+    // No bookings at all (not just none that match): the API says so, whatever the filters are.
+    const isEmpty = computed(() => status.value === "ready" && result.value.allTotal === 0);
     // A phone shows the 5 newest (Figma 103-3873).
     const isNarrow = useMediaQuery("(max-width: 767.98px)");
     const PHONE_ROWS = 5;

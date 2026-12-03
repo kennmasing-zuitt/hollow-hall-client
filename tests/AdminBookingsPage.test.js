@@ -297,9 +297,46 @@ describe("Admin bookings list", () => {
 
         await clear.trigger("click");
         await settle();
-        expect(currentQuery(router)).toEqual({});
+        expect(currentQuery(router)).toEqual({ date: "all" });
         expect(wrapper.find("#bookings-search").element.value).toBe("");
-        expect(rows(wrapper)).toHaveLength(7);
+        expect(rows(wrapper).length).toBeGreaterThan(7);
+    });
+
+    it("shows No bookings yet when the organiser has no bookings at all", async () => {
+        vi.spyOn(service, "listAdminBookings").mockResolvedValue({
+            items: [],
+            page: 1,
+            totalPages: 1,
+            total: 0,
+            events: [],
+            allTotal: 0,
+            needsReply: { message: 0, enquiry: 0 },
+        });
+        const { wrapper } = await open();
+        expect(wrapper.text()).toContain("No bookings yet");
+        expect(wrapper.text()).not.toContain("No bookings found");
+    });
+
+    it("Clear search and filters shows bookings again when the default week is empty", async () => {
+        const real = service.listAdminBookings;
+        const spy = vi.spyOn(service, "listAdminBookings").mockImplementation(async (params) => {
+            const data = await real(params);
+            if (params.date !== "7d") return data;
+            return { ...data, items: [], total: 0, totalPages: 1 };
+        });
+        const { wrapper, router } = await open();
+        expect(wrapper.text()).not.toContain("No bookings yet");
+        expect(wrapper.text()).toContain("No bookings found");
+        expect(rows(wrapper)).toHaveLength(0);
+
+        const clear = wrapper
+            .findAll("button")
+            .find((b) => b.text() === "Clear search and filters");
+        await clear.trigger("click");
+        await settle();
+        expect(currentQuery(router)).toEqual({ date: "all" });
+        expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ date: "all" }));
+        expect(rows(wrapper).length).toBeGreaterThan(0);
     });
 
     it("shows an error with Try again when the list cannot load", async () => {
