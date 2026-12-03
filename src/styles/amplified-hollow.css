@@ -213,6 +213,19 @@ input:focus-visible,
     transition: color 0.3s ease-out;
 }
 
+/* VIP: the one brass item outside the VIP screens. Brass text, 1px brass outline, no signal red. */
+.ah-nav .nav-link.ah-nav-vip,
+.ah-nav .nav-link.ah-nav-vip:hover,
+.ah-nav .nav-link.ah-nav-vip:focus-visible,
+.ah-nav .nav-link.ah-nav-vip.router-link-active {
+    color: var(--ah-brass);
+}
+
+.ah-nav .nav-link.ah-nav-vip {
+    padding: 7px 12px;
+    border: 1px solid var(--ah-brass);
+}
+
 .ah-nav .ah-nav-account {
     align-items: center;
 }
@@ -1546,6 +1559,11 @@ input:focus-visible,
     .ah-nav .nav-link {
         align-self: flex-start;
         padding: 16px 0;
+    }
+
+    .ah-nav .nav-link.ah-nav-vip {
+        margin: 9px 0;
+        padding: 7px 12px;
     }
 
     .ah-nav .ah-nav-account {

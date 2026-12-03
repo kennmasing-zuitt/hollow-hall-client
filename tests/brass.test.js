@@ -76,9 +76,12 @@ describe("brass in CSS", () => {
         expect(bad).toEqual([]);
     });
 
-    it("uses brass only in the .vip-label and .vip-line rules", () => {
+    // The one brass use outside the VIP screens is the VIP item in the nav bar.
+    it("uses brass only in the .vip-label and .vip-line rules and the nav-bar VIP item", () => {
         const others = brassRules.filter(
-            (rule) => !/^(\.vip-label|\.vip-line)$/.test(rule.selector),
+            (rule) =>
+                !/^(\.vip-label|\.vip-line)$/.test(rule.selector) &&
+                !rule.selector.split(",").every((part) => part.includes(".ah-nav-vip")),
         );
         expect(others).toEqual([]);
     });

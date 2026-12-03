@@ -46,6 +46,7 @@
                     <RouterLink class="nav-link" to="/venues">Venues</RouterLink>
                     <RouterLink class="nav-link" to="/artists">Artists</RouterLink>
                     <RouterLink class="nav-link" to="/gift-cards">Gift cards</RouterLink>
+                    <RouterLink class="nav-link ah-nav-vip" to="/vip">VIP</RouterLink>
                 </div>
                 <div class="navbar-nav ah-nav-account">
                     <template v-if="auth.isSignedIn">
