@@ -184,10 +184,14 @@
         .filters-actions {
             flex: 1 1 100%;
             justify-content: space-between;
+            min-width: 0;
+            margin-right: -24px;
+            padding-right: 24px;
+            overflow-x: auto;
+            scrollbar-width: none;
         }
         .filters-action {
-            flex: 1 1 auto;
-            min-width: 0;
+            flex: none;
         }
         .filters-action :deep(.btn) {
             min-width: 0;
@@ -200,6 +204,7 @@
         .filters-chips {
             flex-direction: column;
             align-items: stretch;
+            min-width: 0;
             gap: 14px;
         }
         /* One scrolling row, in the Figma order: date, event, status. */

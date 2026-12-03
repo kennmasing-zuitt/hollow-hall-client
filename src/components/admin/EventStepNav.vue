@@ -225,6 +225,7 @@
         }
         .step-link {
             flex: 1 1 0;
+            min-width: 0;
             justify-content: flex-start;
             gap: 8px;
             height: auto;
