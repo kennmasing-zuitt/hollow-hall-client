@@ -139,7 +139,7 @@ async function connect(wsUrl) {
 
 // Runs inside the page. Returns plain data only.
 function measure(config) {
-    const { width, margin, blocks, grids, images } = config;
+    const { margin, blocks, grids, images } = config;
     const round = (n) => Math.round(n * 10) / 10;
     const name = (el) => {
         const cls = typeof el.className === "string" ? el.className.trim().split(/\s+/) : [];
