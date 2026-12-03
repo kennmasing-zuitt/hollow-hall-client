@@ -32,15 +32,18 @@ describe("GET /admin/bookings", () => {
 
     it("returns every buyer's bookings, 12 a page, newest first", async () => {
         await signInAdmin();
-        const first = await list();
-        expect(first).toMatchObject({ page: 1, pageSize: 12, total: 32, totalPages: 3 });
+        // 31 seeded bookings, and the Figma sample's 7 rows (one replaces a seed): 38.
+        const first = await list({ date: "all" });
+        expect(first).toMatchObject({ page: 1, pageSize: 12, total: 38, totalPages: 4 });
         expect(first.items).toHaveLength(12);
-        const second = await list({ page: 2 });
+        const second = await list({ date: "all", page: 2 });
         expect(second.items).toHaveLength(12);
-        const third = await list({ page: 3 });
-        expect(third.items).toHaveLength(8);
+        const third = await list({ date: "all", page: 3 });
+        expect(third.items).toHaveLength(12);
+        const fourth = await list({ date: "all", page: 4 });
+        expect(fourth.items).toHaveLength(2);
 
-        const all = [...first.items, ...second.items, ...third.items];
+        const all = [...first.items, ...second.items, ...third.items, ...fourth.items];
         const times = all.map((item) => Date.parse(item.createdAt));
         expect(times).toEqual([...times].sort((a, b) => b - a));
         // The admin's own booking and the customer's are both there.
@@ -50,13 +53,13 @@ describe("GET /admin/bookings", () => {
 
     it("keeps the page inside the range", async () => {
         await signInAdmin();
-        expect((await list({ page: 99 })).page).toBe(3);
-        expect((await list({ page: "x" })).page).toBe(1);
+        expect((await list({ date: "all", page: 99 })).page).toBe(4);
+        expect((await list({ date: "all", page: "x" })).page).toBe(1);
     });
 
     it("gives each item the fields the page needs", async () => {
         await signInAdmin();
-        const { items } = await list({ q: "HB-261202-1204" });
+        const { items } = await list({ q: "HB-261202-1204", date: "all" });
         expect(items).toHaveLength(1);
         expect(items[0]).toMatchObject({
             ref: "HB-261202-1204",
@@ -75,17 +78,25 @@ describe("GET /admin/bookings", () => {
 
     it("searches by reference, email or name, ignoring case and spaces", async () => {
         await signInAdmin();
-        expect(refs(await list({ q: "hb-261202-1204" }))).toEqual(["HB-261202-1204"]);
-        expect(refs(await list({ q: "  PAOLO.LIM@example.com " }))).toEqual(["HB-261202-1177"]);
-        expect(refs(await list({ q: "miguel reyes" }))).toEqual(["HB-261202-1189"]);
-        expect(refs(await list({ q: "Mercado" }))).toEqual(["HB-261112-0766"]);
-        expect((await list({ q: "nobody@nowhere" })).total).toBe(0);
+        const any = (q) => list({ q, date: "all" });
+        expect(refs(await any("hb-261202-1204"))).toEqual(["HB-261202-1204"]);
+        expect(refs(await any("  PAOLO.LIM@example.com "))).toContain("HB-261202-1177");
+        expect(refs(await any("miguel reyes"))).toContain("HB-261202-1189");
+        expect(refs(await any("Mercado"))).toEqual(["HB-261112-0766"]);
+        expect((await any("nobody@nowhere")).total).toBe(0);
     });
 
     it("filters by status", async () => {
         await signInAdmin();
-        for (const status of ["confirmed", "pending", "failed", "cancelled"]) {
-            const data = await list({ status });
+        for (const status of [
+            "confirmed",
+            "pending",
+            "failed",
+            "cancelled",
+            "message",
+            "enquiry",
+        ]) {
+            const data = await list({ status, date: "all" });
             expect(data.total).toBeGreaterThan(0);
             expect(data.items.every((item) => item.status === status)).toBe(true);
         }
@@ -94,53 +105,88 @@ describe("GET /admin/bookings", () => {
     it("keeps a pending booking pending when only the organiser looks at it", async () => {
         await signInAdmin();
         vi.setSystemTime(new Date("2026-12-02T05:00:00Z"));
-        const data = await list({ status: "pending" });
+        const data = await list({ status: "pending", date: "all" });
         expect(refs(data)).toContain("HB-261202-1177");
         expect(refs(data)).toContain("HB-260418-0915");
     });
 
     it("filters by event and lists the events that have bookings", async () => {
         await signInAdmin();
-        const data = await list({ event: "4" });
+        const data = await list({ event: "4", date: "all" });
         expect(data.total).toBeGreaterThan(0);
         expect(data.items.every((item) => item.event.id === "4")).toBe(true);
         expect(data.events.map((event) => event.id)).toEqual(
-            expect.arrayContaining(["1", "2", "3", "4", "5", "6", "past-1", "past-2"]),
+            expect.arrayContaining(["1", "2", "3", "4", "5", "6", "7", "past-1", "past-2"]),
         );
         expect(data.events.find((event) => event.id === "4").title).toBe(
             "Comedy Manila: Open Late",
         );
-        expect((await list({ event: "no-such-event" })).total).toBe(0);
+        expect((await list({ event: "no-such-event", date: "all" })).total).toBe(0);
     });
 
-    it("filters by date: today, last 7 days, last 30 days", async () => {
+    it("filters by date against the demo clock (Apr 2 2026, Manila)", async () => {
         await signInAdmin();
+        // The fake clock says Dec 2026, but the list counts days from the Figma sample's day.
         const today = await list({ date: "today" });
         const week = await list({ date: "7d" });
         const month = await list({ date: "30d" });
-        const any = await list();
+        const any = await list({ date: "all" });
 
-        expect(today.total).toBeGreaterThan(0);
-        expect(today.total).toBeLessThan(week.total);
-        expect(week.total).toBeLessThan(month.total);
-        expect(month.total).toBeLessThan(any.total);
-        // Booked 45 days ago: only "any time" has it.
-        expect(refs(await list({ q: "HB-261018-0603" }))).toHaveLength(1);
-        expect(refs(await list({ q: "HB-261018-0603", date: "30d" }))).toEqual([]);
-        // Booked two days ago (Nov 30): in 7 days, not today.
-        expect(refs(await list({ q: "HB-261130-1051", date: "7d" }))).toHaveLength(1);
-        expect(refs(await list({ q: "HB-261130-1051", date: "today" }))).toEqual([]);
+        expect(today.total).toBe(0);
+        expect(week.total).toBe(7);
+        expect(month.total).toBe(7);
+        expect(any.total).toBe(38);
+        // Mar 30 is inside the last 7 days (Mar 27 to Apr 2).
+        expect(refs(week)).toContain("HB-260509-0112");
+    });
+
+    it("gives the Figma sample, newest first, as the last 7 days", async () => {
+        await signInAdmin();
+        const data = await list({ date: "7d" });
+        expect(refs(data)).toEqual([
+            "HB-260418-0731",
+            "HB-260418-0730",
+            "ENQ-260418-0093",
+            "HB-260419-1188",
+            "HB-260430-0042",
+            "HB-260418-0712",
+            "HB-260509-0112",
+        ]);
+        expect(data.items.map((item) => item.status)).toEqual([
+            "message",
+            "confirmed",
+            "enquiry",
+            "confirmed",
+            "confirmed",
+            "pending",
+            "cancelled",
+        ]);
+        expect(data.items[0].event.title).toBe("SB19 · Wakas at Simula");
+        expect(data.items[2]).toMatchObject({ qty: 6, tier: { name: "Skybox" } });
+        expect(data.items[6].total).toBe(0);
+    });
+
+    it("returns the all-time total and what needs a reply, whatever the filters", async () => {
+        await signInAdmin();
+        for (const params of [{ date: "7d" }, { date: "all", q: "zzzz" }, { status: "failed" }]) {
+            const data = await list(params);
+            expect(data.allTotal).toBe(2418);
+            expect(data.needsReply).toEqual({ message: 1, enquiry: 1 });
+        }
     });
 
     it("combines search, event, date and status", async () => {
         await signInAdmin();
-        const data = await list({ event: "1", status: "confirmed", date: "30d", q: "example" });
+        const data = await list({ event: "1", status: "confirmed", date: "all", q: "example" });
         expect(data.total).toBeGreaterThan(0);
         for (const item of data.items) {
             expect(item.event.id).toBe("1");
             expect(item.status).toBe("confirmed");
         }
-        expect(refs(await list({ event: "1", status: "failed" }))).toEqual([]);
+        expect(refs(await list({ event: "1", status: "failed", date: "all" }))).toEqual([]);
+        expect(refs(await list({ event: "7", status: "confirmed", date: "7d" }))).toEqual([
+            "HB-260418-0730",
+        ]);
     });
 });
 
@@ -153,6 +199,12 @@ describe("GET /admin/bookings/:ref", () => {
             name: "Kenneth Masing",
             email: "kenneth@example.com",
         });
+    });
+
+    it("returns a Figma sample row that is not in the booking store", async () => {
+        await signInAdmin();
+        const { data } = await api.get("/admin/bookings/HB-260418-0730");
+        expect(data.booking).toMatchObject({ name: "Andrea Santos", qty: 2, total: 25000 });
     });
 
     it("answers 404 for a reference that does not exist", async () => {
@@ -178,28 +230,27 @@ describe("GET /admin/bookings/export (EBS-21)", () => {
         await signInAdmin();
         const response = await exportCsv();
         expect(response.status).toBe(200);
-        expect(dataRows(response).length).toBe((await list()).total);
+        expect(dataRows(response).length).toBe((await list({ date: "all" })).total);
         expect(dataRows(response).length).toBeGreaterThan(12);
         expect(response.data.split("\r\n")[0]).toBe(CSV_COLUMNS.join(","));
     });
 
     it("follows the search and the filters", async () => {
         await signInAdmin();
-        const found = await exportCsv({ q: "hb-261202-1204" });
+        const found = await exportCsv({ q: "hb-261202-1204", date: "all" });
         expect(dataRows(found)).toHaveLength(1);
         expect(found.data).toContain("HB-261202-1204");
 
-        const failed = await exportCsv({ status: "failed" });
-        const expected = (await list({ status: "failed" })).total;
+        const failed = await exportCsv({ status: "failed", date: "all" });
+        const expected = (await list({ status: "failed", date: "all" })).total;
         expect(dataRows(failed)).toHaveLength(expected);
         expect(dataRows(failed).every((row) => row.includes(",Failed,"))).toBe(true);
 
-        const event = await exportCsv({ event: "4" });
-        expect(dataRows(event)).toHaveLength((await list({ event: "4" })).total);
+        const event = await exportCsv({ event: "4", date: "all" });
+        expect(dataRows(event)).toHaveLength((await list({ event: "4", date: "all" })).total);
 
-        expect(dataRows(await exportCsv({ date: "today" }))).toHaveLength(
-            (await list({ date: "today" })).total,
-        );
+        expect(dataRows(await exportCsv({ date: "7d" }))).toHaveLength(7);
+        expect(dataRows(await exportCsv({ date: "today" }))).toHaveLength(0);
         expect(dataRows(await exportCsv({ q: "nobody@nowhere" }))).toHaveLength(0);
     });
 

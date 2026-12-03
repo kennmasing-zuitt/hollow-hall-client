@@ -1,18 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
+    bookedLabel,
     bookingDateRange,
     bookingsCsvFilename,
+    countLabel,
     CSV_COLUMNS,
+    DATE_FILTERS,
+    needsReplyNote,
     parseBookingsQuery,
+    STATUS_FILTERS,
     statusLabel,
     ticketsLabel,
     toBookingsCsv,
+    toBookingsParams,
     toBookingsQuery,
 } from "../src/utils/adminBookings.js";
 
 describe("parseBookingsQuery / toBookingsQuery", () => {
     it("gives defaults for an empty or junk address", () => {
-        const empty = { q: "", event: "", date: "", status: "", page: 1 };
+        const empty = { q: "", event: "", date: "7d", status: "", page: 1 };
         expect(parseBookingsQuery({})).toEqual(empty);
         expect(parseBookingsQuery()).toEqual(empty);
         expect(
@@ -37,12 +43,82 @@ describe("parseBookingsQuery / toBookingsQuery", () => {
         expect(parseBookingsQuery({ status: ["failed", "pending"] }).status).toBe("failed");
     });
 
+    it('reads a missing date as the last 7 days and "all" as any time', () => {
+        expect(parseBookingsQuery({}).date).toBe("7d");
+        expect(parseBookingsQuery({ date: "all" }).date).toBe("all");
+        expect(parseBookingsQuery({ date: "30d" }).date).toBe("30d");
+    });
+
+    it("keeps the new Message and Enquiry statuses", () => {
+        expect(parseBookingsQuery({ status: "message" }).status).toBe("message");
+        expect(parseBookingsQuery({ status: "enquiry" }).status).toBe("enquiry");
+    });
+
     it("leaves defaults out of the address", () => {
         expect(toBookingsQuery({})).toEqual({});
+        expect(toBookingsQuery({ date: "7d" })).toEqual({});
+        expect(toBookingsQuery({ date: "all" })).toEqual({ date: "all" });
         expect(toBookingsQuery({ q: "x", page: 1, status: "bogus" })).toEqual({ q: "x" });
         expect(
             toBookingsQuery({ q: "a", event: "1", date: "today", status: "failed", page: 2 }),
         ).toEqual({ q: "a", event: "1", date: "today", status: "failed", page: "2" });
+    });
+});
+
+describe("toBookingsParams", () => {
+    it("always spells the date out and never sends a page", () => {
+        expect(toBookingsParams({})).toEqual({ date: "7d" });
+        expect(toBookingsParams({ q: "a", date: "all", page: 3, status: "failed" })).toEqual({
+            q: "a",
+            date: "all",
+            status: "failed",
+        });
+    });
+});
+
+describe("filter lists", () => {
+    it("orders the statuses as Figma does", () => {
+        expect(STATUS_FILTERS.map((item) => item.label)).toEqual([
+            "All",
+            "Message",
+            "Confirmed",
+            "Enquiry",
+            "Pending",
+            "Failed",
+            "Cancelled",
+        ]);
+    });
+
+    it('has Any time as "all" and keeps the other date filters', () => {
+        expect(DATE_FILTERS.map((item) => item.key)).toEqual(["all", "today", "7d", "30d"]);
+    });
+});
+
+describe("bookedLabel / countLabel / needsReplyNote (EBS-46)", () => {
+    it("writes the booked time in Manila time", () => {
+        expect(bookedLabel("2026-04-01T21:04:00+08:00")).toBe("APR 1 · 21:04");
+        // 17:30 UTC is already the next day in Manila.
+        expect(bookedLabel("2026-03-30T17:30:00Z")).toBe("MAR 31 · 01:30");
+        expect(bookedLabel("not a date")).toBe("");
+        expect(bookedLabel(undefined)).toBe("");
+    });
+
+    it("writes the count against the all-time total", () => {
+        expect(countLabel(7, 2418)).toBe("7 OF 2,418 · NEWEST FIRST");
+        expect(countLabel(5, 2418)).toBe("5 OF 2,418 · NEWEST FIRST");
+    });
+
+    it("says what needs a reply, with plurals, and nothing for zero", () => {
+        expect(needsReplyNote({ message: 1, enquiry: 1 })).toBe(
+            "NEEDS A REPLY: 1 MESSAGE · 1 SKYBOX ENQUIRY",
+        );
+        expect(needsReplyNote({ message: 3, enquiry: 2 })).toBe(
+            "NEEDS A REPLY: 3 MESSAGES · 2 SKYBOX ENQUIRIES",
+        );
+        expect(needsReplyNote({ message: 2, enquiry: 0 })).toBe("NEEDS A REPLY: 2 MESSAGES");
+        expect(needsReplyNote({ message: 0, enquiry: 1 })).toBe("NEEDS A REPLY: 1 SKYBOX ENQUIRY");
+        expect(needsReplyNote({ message: 0, enquiry: 0 })).toBe("");
+        expect(needsReplyNote()).toBe("");
     });
 });
 
@@ -53,13 +129,10 @@ describe("labels", () => {
         expect(ticketsLabel(3, { name: "Balcony", vip: false })).toBe("3 × Balcony");
     });
 
-    it("names the four statuses", () => {
-        expect(["confirmed", "pending", "failed", "cancelled"].map(statusLabel)).toEqual([
-            "Confirmed",
-            "Pending",
-            "Failed",
-            "Cancelled",
-        ]);
+    it("names the six statuses", () => {
+        expect(
+            ["confirmed", "pending", "failed", "cancelled", "message", "enquiry"].map(statusLabel),
+        ).toEqual(["Confirmed", "Pending", "Failed", "Cancelled", "Message", "Enquiry"]);
         expect(statusLabel("other")).toBe("");
     });
 });
@@ -73,6 +146,7 @@ describe("bookingDateRange (Manila days)", () => {
 
     it("is null for any time or an unknown key", () => {
         expect(bookingDateRange("", justAfterMidnight)).toBeNull();
+        expect(bookingDateRange("all", justAfterMidnight)).toBeNull();
         expect(bookingDateRange("year", justAfterMidnight)).toBeNull();
     });
 
