@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { mockEvents } from "../src/mocks/events.js";
@@ -70,6 +71,19 @@ describe("VipCompare rows", () => {
         expect(selected).toHaveLength(1);
         expect(rows[1].get(".vip-row-selected").text()).toBe("Selected above");
         expect(rows[1].find(".text-link").exists()).toBe(false);
+    });
+
+    it("the selected row is a brass line on the left and at the bottom, no top or right edge", () => {
+        const source = readFileSync("src/components/vip/VipCompare.vue", "utf8");
+        const rule = source.match(/\.vip-row\.is-selected \{([^}]*)\}/)[1];
+        expect(rule).toContain("border-top: 0");
+        expect(rule).toContain("border-right: 0");
+        expect(rule).toContain("border-left: 2px solid");
+        // The bottom stays the 1px row border; the brass colour comes from .vip-line on all sides.
+        expect(rule).not.toContain("border-bottom");
+        expect(rule).not.toContain("margin-top");
+        const css = readFileSync("src/styles/amplified-hollow.css", "utf8");
+        expect(css).toMatch(/\.vip-line \{\s*border-color: var\(--ah-brass\) !important;/);
     });
 
     it("dims the sold-out row only", async () => {

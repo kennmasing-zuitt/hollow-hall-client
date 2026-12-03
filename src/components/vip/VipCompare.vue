@@ -111,13 +111,13 @@
         padding: 20px 0;
         border-bottom: 1px solid var(--ah-rule);
     }
+    /* 2px rule on the left and 1px rule at the bottom across the full row, no right edge.
+       The top is the previous row's grey divider. Brass comes from .vip-line. */
     .vip-row.is-selected {
-        min-height: 107px;
-        margin-top: -1px;
         padding-left: 20px;
-        border: 1px solid var(--ah-rule); /* brass comes from .vip-line */
-        border-right-width: 0;
-        border-left-width: 2px;
+        border-top: 0;
+        border-right: 0;
+        border-left: 2px solid var(--ah-rule);
     }
     .vip-row-main {
         display: flex;
