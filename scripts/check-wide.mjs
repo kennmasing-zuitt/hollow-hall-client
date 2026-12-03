@@ -11,6 +11,7 @@
 //
 //   node scripts/check-wide.mjs [--url http://localhost:5173] [--dist dist] [--out dir]
 //       [--widths 1440,1920,2560,3840] [--routes /,/events] [--shots] [--menu] [--scrollbars]
+//       [--eval 'js expression, printed for every route']
 //   Scrollbars are hidden by default (like macOS); --scrollbars keeps the 15px classic bar.
 //   CHROME_BIN=/path/to/chrome overrides the browser.
 // Exit code: 0 nothing outside the column and every block centred, 1 a failure, 2 no browser.
@@ -404,6 +405,9 @@ async function main() {
             console.log(
                 `        image ${i.selector}: ${i.width}x${i.height} at ${i.left}-${i.right}`,
             );
+        }
+        if (flag("--eval")) {
+            console.log(`        eval: ${JSON.stringify(await run(flag("--eval")))}`);
         }
         if (shots) {
             // --menu: open the phone menu for the screenshot, so the VIP item shows.
