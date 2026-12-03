@@ -200,12 +200,6 @@ input:focus-visible,
     letter-spacing: 0.02em;
 }
 
-.ah-brand-tagline {
-    font: 500 0.5625rem/1.2 var(--ah-font-label);
-    letter-spacing: 0.6em;
-    color: var(--ah-ash);
-}
-
 .ah-nav .navbar-nav {
     gap: 40px;
 }
@@ -964,6 +958,11 @@ input:focus-visible,
     margin: 14px 0 10px;
 }
 
+/* No copy under the title: it takes the copy's gap. */
+.signin-title:last-child {
+    margin-bottom: 32px;
+}
+
 .signin-copy {
     margin: 0 0 32px;
     line-height: 26px;
@@ -1141,12 +1140,7 @@ input:focus-visible,
 }
 
 .account-title {
-    margin: 12px 0 10px;
-}
-
-.account-copy {
-    margin: 0 0 32px;
-    color: var(--ah-ash);
+    margin: 12px 0 32px;
 }
 
 .account-avatar {

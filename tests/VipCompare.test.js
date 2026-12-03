@@ -42,15 +42,10 @@ describe("VipCompare rows", () => {
         expect(wrapper.find("[data-kind=request]").exists()).toBe(false);
     });
 
-    it("shows the summaries, prices and meta from Figma", async () => {
+    it("shows the prices and meta from Figma, with no summary line", async () => {
         const wrapper = await mountCompare();
         const rows = wrapper.findAll(".vip-row");
-        const summaries = rows.map((r) => r.get(".vip-row-summary").text());
-        expect(summaries).toEqual([
-            "Festival grounds · All stages · Food village",
-            "Front pit · Gate 1 · VIP bar and restrooms · Soundcheck · Merch pack",
-            "Raised section · Own bars",
-        ]);
+        expect(wrapper.find(".vip-row-summary").exists()).toBe(false);
         expect(rows.map((r) => r.get(".vip-row-amount").text())).toEqual(
             [2500, 12500, 7800].map(formatPrice),
         );

@@ -38,7 +38,6 @@ describe("VipPage content", () => {
         expect(rows[0].text()).toContain(formatPrice(2500));
         expect(rows[0].text()).toContain("TIER 2");
         expect(rows[1].text()).toContain(formatPrice(12500));
-        expect(rows[1].text()).toContain("Front pit · Gate 1");
         expect(compare.text()).not.toContain("On request");
         expect(compare.find("[data-kind=request]").exists()).toBe(false);
         expect(compare.find(".ghost").exists()).toBe(false);

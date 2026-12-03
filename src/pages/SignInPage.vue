@@ -79,7 +79,7 @@
             : {
                   label: "Welcome /",
                   title: "Sign in or create an account",
-                  copy: "Browse freely. You need an account to book, so your tickets are always in one place.",
+                  copy: "",
               };
     });
 
@@ -201,7 +201,7 @@
             <div class="signin-head">
                 <div class="label">{{ heading.label }}</div>
                 <h1 class="display page-title signin-title">{{ heading.title }}</h1>
-                <p class="signin-copy">{{ heading.copy }}</p>
+                <p v-if="heading.copy" class="signin-copy">{{ heading.copy }}</p>
             </div>
 
             <EmailStep

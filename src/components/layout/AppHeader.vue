@@ -26,7 +26,6 @@
         <nav class="navbar navbar-expand-md ah-nav" aria-label="Main">
             <RouterLink class="navbar-brand ah-brand" to="/">
                 <span class="ah-brand-name">Hollow Hall</span>
-                <span class="ah-brand-tagline">Live · Events · Tickets</span>
             </RouterLink>
             <button
                 ref="toggler"

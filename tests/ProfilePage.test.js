@@ -71,7 +71,7 @@ describe("ProfilePage", () => {
         ]);
         expect(wrapper.find("input[name=email]").exists()).toBe(false);
         expect(wrapper.text()).not.toContain("You sign in with this email");
-        expect(wrapper.get(".account-copy").text()).toBe("This name goes on your tickets.");
+        expect(wrapper.find(".account-copy").exists()).toBe(false);
         expect(wrapper.get(".account-avatar").text()).toBe("KM");
     });
 

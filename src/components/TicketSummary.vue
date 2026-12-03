@@ -75,7 +75,6 @@
                 <span class="label">Total</span>
                 <span class="ts-total-value"><PriceText :amount="subtotal" /></span>
             </div>
-            <p class="ts-note mono">All-in price. Fees included.</p>
             <p class="ts-note ts-saved mono">
                 Saved for you · {{ event.title }} ·
                 <DateTime :value="event.startsAt" :with-time="false" />

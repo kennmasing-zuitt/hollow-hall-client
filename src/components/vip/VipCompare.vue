@@ -48,7 +48,6 @@
             >
                 <div class="vip-row-main">
                     <span class="vip-row-name">{{ row.name }}</span>
-                    <span v-if="row.summary" class="vip-row-summary">{{ row.summary }}</span>
                 </div>
                 <div class="vip-row-price">
                     <span v-if="row.price === 0" class="vip-row-amount">Free</span>
@@ -130,11 +129,6 @@
         color: var(--ah-white);
         font-size: 1.5rem;
         line-height: 1.25;
-    }
-    .vip-row-summary {
-        color: var(--ah-ash);
-        font-size: 0.875rem;
-        line-height: 1.4;
     }
     .vip-row-price {
         display: flex;

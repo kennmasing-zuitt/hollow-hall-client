@@ -172,7 +172,7 @@ describe("SignInPage", () => {
         const summary = wrapper.get(".ticket-summary").text();
         expect(summary).toContain("2 × VIP");
         expect(summary).toContain("₱25,000"); // 2 × ₱12,500
-        expect(summary).toContain("All-in price. Fees included.");
+        expect(summary).not.toContain("All-in price");
         expect(summary).toContain("WAKAS AT SIMULA");
         expect(wrapper.findAll(".btn-primary")).toHaveLength(1);
         expect(wrapper.find(".signin-photo").exists()).toBe(false);

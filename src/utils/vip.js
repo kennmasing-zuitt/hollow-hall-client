@@ -52,13 +52,6 @@ export function rowMeta(tier, number = 1) {
     return parts.join(" · ");
 }
 
-// The one-line summary under a row name: the tier's own `summary` list, else its benefits, else
-// its description, joined with " · ".
-function rowSummary(tier) {
-    const list = [tier.summary, tier.benefits].find((items) => items?.length);
-    return list ? list.join(" · ") : (tier.description ?? "");
-}
-
 // Rows for the "Three ways in" list, in the order the event lists its tiers. Tiers sold by
 // enquiry (the Skybox) have their own block and are not rows.
 // kind: "ga" | "vip" | "other".
@@ -86,7 +79,6 @@ export function compareRows(event, selectedId = "", now = new Date()) {
                 selectable,
                 selected,
                 soldOut,
-                summary: rowSummary(tier),
                 meta: rowMeta(tier, tierNumber(tier, all)),
                 cta,
             };

@@ -40,10 +40,10 @@ describe("Home hero (EBS-29)", () => {
         expect(title.text()).toBe("WAKAS AT SIMULA");
     });
 
-    it("labels the photo with the tagline, inside the image box", async () => {
+    it("has no label on the photo", async () => {
         const wrapper = await mountHome();
-        const label = wrapper.get(".hero-media .hero-label");
-        expect(label.text()).toBe("Featured · The trilogy finale /");
+        expect(wrapper.find(".hero-label").exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("Featured");
     });
 
     it("has stat labels Date, Gates, From, Venue and no Doors", async () => {

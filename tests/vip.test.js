@@ -70,8 +70,6 @@ describe("VIP helpers", () => {
             ["vip-lounge", "vip"],
             ["vip", "vip"],
         ]);
-        expect(rows[0].summary).toBe("");
-        expect(rows[2].summary).toBe("Own gate");
         expect(rows[2].meta).toBe("TIER 3 · 3 LEFT");
         expect(rows[1].meta).toBe("SOLD OUT");
         expect(rows[1].selectable).toBe(false);
@@ -88,22 +86,6 @@ describe("VIP helpers", () => {
         const gaSoldOut = { tiers: [{ id: "ga", name: "GA", price: 1, soldOut: true }] };
         expect(compareRows(gaSoldOut, "", now)[0].cta).toBe("waitlist");
         expect(compareRows(null)).toEqual([]);
-    });
-
-    it("compareRows summary: own list, else benefits, else description, else empty", () => {
-        const rows = compareRows(
-            {
-                tiers: [
-                    { id: "a", name: "A", summary: ["One", "Two"], benefits: ["X"] },
-                    { id: "b", name: "B", benefits: ["X", "Y"], description: "Desc" },
-                    { id: "c", name: "C", description: "Desc" },
-                    { id: "d", name: "D" },
-                ],
-            },
-            "",
-            now,
-        );
-        expect(rows.map((r) => r.summary)).toEqual(["One · Two", "X · Y", "Desc", ""]);
     });
 
     it("rowMeta: the given tier number, left count and sold out", () => {
