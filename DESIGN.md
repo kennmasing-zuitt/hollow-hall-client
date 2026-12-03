@@ -283,7 +283,7 @@ The palette is near-black, bone and one red. There are no gradients between hues
 - **Ash (#968E86):** labels, metadata, footer. Passes AA on ink (5.7:1).
 - **Rule (#3A3431):** hairline dividers, input borders, sold-out chips.
 - **Success (#7FD1A0):** positive status only: booking confirmed, enquiry sent, event on sale, a finished editor step and a passed ready-check line. Always small (a dot, a ✓ or a label). One of two exceptions to the three-color rule.
-- **Brass (#C9A96E):** VIP screens only, like a backstage laminate: VIP experiences, VIP tickets, VIP confirmation and the VIP day sheet. Used for the VIP pass (strap, border, label, divider), brass labels on those screens ("YOUR NIGHT · SAT, APR 18 /", "VIP LANE · 01 TICKETS"), the brass status dot ("YOUR SPOT IS HELD FOR 30 MIN"), and the line on the selected VIP row in the compare table (2px left rule, 1px top and bottom). Not used anywhere else: the event-page tier list and the admin tier editor show VIP tiers in grey (ash meta, grey outlined tag), ticket-summary dividers stay dashed rule even on VIP screens, and section labels such as "THREE WAYS IN /" stay ash. Never on buttons and never as a fill behind text; red stays the action color. Passes AA on ink (8.3:1) and stage (7.8:1).
+- **Brass (#C9A96E):** VIP screens only, like a backstage laminate: VIP experiences, VIP tickets, VIP confirmation and the VIP day sheet. Used for the VIP pass (strap, border, label, divider), brass labels on those screens ("YOUR NIGHT · SAT, APR 18 /", "VIP LANE · 01 TICKETS"), the brass status dot ("YOUR SPOT IS HELD FOR 30 MIN"), and the line on the selected VIP row in the compare table (2px left rule and 1px bottom rule in brass across the full row; the top stays the grey row divider; no right edge). Not used anywhere else: the event-page tier list and the admin tier editor show VIP tiers in grey (ash meta, grey outlined tag), ticket-summary dividers stay dashed rule even on VIP screens, and section labels such as "THREE WAYS IN /" stay ash. Never on buttons and never as a fill behind text; red stays the action color. Passes AA on ink (8.3:1) and stage (7.8:1). One exception outside the VIP screens: the VIP item in the nav-bar (brass text, 1px brass outline).
 
 Photography has three looks, each with one job. Organisers upload one colour photo; the site makes all three.
 
@@ -304,7 +304,8 @@ The scale jumps on purpose: a 12px label sits right above a 160px hollow word, w
 
 ## Layout
 
-- **Grid:** 12 columns, 64px outer left margin on desktop (24px on mobile). Content is left-aligned on hard edges. Gutters are 24-32px inside grids and about 96px between a main column and a side panel. Side panels keep the width drawn in Figma and may stop short of the right margin (e.g. checkout summary 904-1344, enquiry panel 840-1279, booking detail 640-1240). Photos on sign-in run full-bleed to the right edge. Admin uses a 32px header inset, content from x 280 to 1392 (48px right margin). Centering: see Confirmation.
+- **Grid:** 12 columns inside one page container, max 1920px wide and centred; 64px outer margins up to 1440 (24px on mobile), growing equally on both sides above that. Nothing (text, buttons, links, chips, panels, navbar and footer contents) crosses the container's left or right edge; only background bars and hero/featured images may run past it. Content inside the container is left-aligned on hard edges. Fixed-width two-part blocks keep their Figma width and are centred as one unit in the container: event detail (lineup + ticket panel), checkout (picker/payment + 440 summary), VIP tickets + summary, enquiry form + panel, booking detail + panel, account sidebar + content, sign-in form (photo stays full-bleed right), confirmation. Grids have fixed column counts; fewer items leave the slot empty, cards never stretch. Gutters are 24-32px inside grids and about 96px between a main column and a side panel. Admin keeps its full-width layout: 32px header inset, content from x 280 to the right with a 48px right margin.
+- **Wide screens (1920 and up):** Home hero photo 1920x800 (the stat strip with BOOK TICKETS stays on the first screen at 2560x1440), pick of the week 1920x760, TONIGHT 2 columns (photo left, text right), THIS WEEK 4 columns. Event list: 3-column grid, featured pick image spans 2 columns with its text on the 3rd. Size order on Home: hero > pick of the week > TONIGHT > THIS WEEK.
 - **Asymmetry:** pair a dense mass (image, card stack) with an open one (hollow word, empty ink). Two columns may be near-equal (event detail: 616px content, 96px gutter, 600px panel) when one is text and the other a panel.
 - **Vertical rhythm:** sections are separated by 80px to 192px of empty ink as drawn in each frame (e.g. 80px between Tonight and Pick of the week on Home, 128px above the VIP perks); groups inside a section by 40-56px. Every section uses the same pattern: **label → monumental word → quiet data**, varied slightly each time like a repeating riff.
 - **Controlled crossing:** a hero's hollow title may overlap the bottom edge of the hero image by 35–65% of its height, crossing from the light into the dark. A 2-line title puts line 1 inside the image and line 2 across or below the edge. The title is inset 44px from the image's left edge (32px on the VIP hero). Other planned overlaps are listed under Shapes (chips, labels and credits on images).
@@ -313,7 +314,7 @@ The scale jumps on purpose: a 12px label sits right above a 160px hollow word, w
 
 Main screens:
 
-1. **Home:** search band; red-duotone hero (1312x520) with a 2-line hollow title crossing its edge; a stat strip DATE / GATES / FROM / VENUE (venue in Instrument Sans) with the red BOOK TICKETS; filter chips; "TONIGHT /" cards; Pick of the week; "THIS WEEK /" cards; "LATER THIS MONTH /" rows.
+1. **Home:** search band; red-duotone hero (1312x520 at 1440, 1920x800 at 1920 and up) with a 2-line hollow title crossing its edge; a stat strip DATE / GATES / FROM / VENUE (venue in Instrument Sans) with the red BOOK TICKETS; filter chips; "TONIGHT /" cards; Pick of the week; "THIS WEEK /" cards; "LATER THIS MONTH /" rows.
 2. **Event list:** solid title "N EVENTS IN METRO MANILA" with "SORT: SOONEST ▾"; WHEN chips plus PRICE / CATEGORY / AREA dropdown chips and CLEAR; a hairline; the two-column featured pick; a 3-column event-card grid; an "ALSO THIS WEEK · CANCELLED /" block. No pagination on screen (the mock API still pages by 12).
 3. **Event detail:** sub-bar (date · gates · venue, organiser at right), hero with hollow title, LINEUP, ABOUT with "COMPARE VIP AND GA →", GOOD TO KNOW (AGE, GATES, WEATHER, PHOTOS, POLICY, ACCESS), the ticket panel on the right (GATES, SHOW, VENUE, AGE facts and the tier list), full-width FAQ, full-bleed GETTING HERE band.
 4. **Ticket select:** one row per tier with the mono price and its own − n + stepper, so tiers can be combined; sold-out rows dimmed with a SOLD OUT chip; Skybox shows "On request" and "ENQUIRE →". No seat map is used; the seat tokens stay for a later version.
@@ -336,7 +337,7 @@ Everything is square-edged (`rounded.none`). Two exceptions: seat cells (`rounde
 
 ## Components
 
-- **nav-bar:** wordmark and "LIVE · EVENTS · TICKETS" at the left; centre links WHAT'S ON, VENUES, ARTISTS, GIFT CARDS in bone; right side in ash: "SIGN IN" and "CART · 02" when signed out, the first name and "MY BOOKINGS" when signed in. Sign out lives in the account menu, not the header.
+- **nav-bar:** wordmark and "LIVE · EVENTS · TICKETS" at the left; centre links WHAT'S ON, VENUES, ARTISTS, GIFT CARDS in bone, then VIP in brass with a 1px brass outline (links to /vip); right side in ash: "SIGN IN" and "CART · 02" when signed out, the first name and "MY BOOKINGS" when signed in. Sign out lives in the account menu, not the header.
 - **search-band:** on Home, a second band under the nav: a 70px hairline box from margin to margin with WHAT ("Artist, event or venue"), WHERE ("Metro Manila") and WHEN ("Any date") fields, each with a small label, and an outlined "SEARCH →"; a hairline under the band and 40px of ink before the hero. Mobile: a full-width SEARCH field, then "METRO MANILA ▾" and "ANY DATE ▾" side by side.
 - **admin-bar:** 93px; wordmark at 32px with "ORGANISER" inline; right side "VIEW SITE →", "+ CREATE EVENT" and the organiser menu "LIVE NATION PH ▾". Mobile: wordmark, "Organiser · Live Nation PH", "MENU ≡", and a tab strip EVENTS / BOOKINGS / REPORTS / SETTINGS with a 2px red underline on the active tab.
 - **button-primary:** the red light. One per viewport. Square, uppercase Jura, generous padding. Hover darkens; focus shows a 2px `signal` outline offset by 3px.
@@ -361,7 +362,7 @@ Everything is square-edged (`rounded.none`). Two exceptions: seat cells (`rounde
 
 **Do**
 - Use red for the one primary action, chips, on-toggles, selected/active markers and the hero light. Small red text and icons (links like CHANGE, NOT YOU?, ENQUIRE →, FAQ "+", step numerals, alerts) are always signal.
-- Use brass only on VIP screens: the pass, VIP labels, the hold dot and the selected VIP row line.
+- Use brass only on VIP screens: the pass, VIP labels, the hold dot and the selected VIP row line, and the nav-bar VIP item.
 - Set hero titles and confirmation words hollow; set every other page title solid white at `headline` size, as drawn in Figma.
 - Set every date, time, seat and price in DM Mono with tabular numbers.
 - Leave large areas of empty ink between sections; treat space as material.
@@ -370,7 +371,7 @@ Everything is square-edged (`rounded.none`). Two exceptions: seat cells (`rounde
 **Don't**
 - Don't use rounded corners, drop shadows, gradients between hues or pure #000.
 - Don't use the base red (#E21638) for small text on dark; use signal.
-- Don't add accent colors beyond brass, don't use brass outside the VIP screens or on buttons, and don't color-code categories; use labels.
+- Don't add accent colors beyond brass, don't use brass outside the VIP screens (except the nav-bar VIP item) or on buttons, and don't color-code categories; use labels.
 - Don't write paragraphs in display or label fonts, or set Big Shoulders below 2.25rem (the header wordmark is the only exception).
 - Don't let anything overlap except the planned hero title crossing and small marks placed on a photo: chips and tags, the hero label, the photo credit, the back link on the VIP hero, the pick title with its arrow, and the sign-in photo title.
 - Don't put two red buttons in the same viewport.
