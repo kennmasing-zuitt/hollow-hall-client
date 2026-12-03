@@ -81,7 +81,6 @@
     }
     .cell-ref:hover {
         color: var(--ah-signal);
-        text-decoration: underline;
     }
     .cell-buyer {
         display: flex;

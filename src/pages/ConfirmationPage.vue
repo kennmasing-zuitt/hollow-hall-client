@@ -226,6 +226,7 @@
     }
     .confirmation-link:hover {
         color: var(--ah-signal);
+        text-decoration: none;
     }
     @media (max-width: 767.98px) {
         .confirmation {

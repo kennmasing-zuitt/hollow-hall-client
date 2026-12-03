@@ -56,7 +56,7 @@
     .enquiry-benefits li::before {
         content: "+";
         flex: none;
-        color: var(--ah-primary);
+        color: var(--ah-signal);
         font-family: var(--ah-font-mono);
     }
     .enquiry-divider {
