@@ -28,6 +28,14 @@ describe("VipTicketsPage", () => {
         expect(row).toContain(`${formatPrice(12500)} each`);
     });
 
+    it("says the tier's admin order, as the VIP page does (EBS-49)", async () => {
+        const one = await mountVip("/events/1/vip/tickets?tier=vip");
+        expect(one.wrapper.get("[data-test=vip-tier-row]").text()).toContain("Tier 1");
+        // Event 6 lists general admission first, so VIP is tier 2 (not 1 among the VIP tiers).
+        const six = await mountVip("/events/6/vip/tickets?tier=vip");
+        expect(six.wrapper.get("[data-test=vip-tier-row]").text()).toContain("Tier 2");
+    });
+
     it("shows a solid 56px heading and the 118 x 40 stepper", async () => {
         const { wrapper } = await mountVip();
         expect(wrapper.get("h1").classes()).not.toContain("outline");

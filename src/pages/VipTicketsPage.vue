@@ -8,7 +8,7 @@
     import VipSummary from "../components/vip/VipSummary.vue";
     import { clampQty, isSelectable, maxQtyFor, tierAvailability } from "../utils/booking.js";
     import { useVipEvent } from "../utils/useVipEvent.js";
-    import { resolveVipTierId, stripLine, vipTiers } from "../utils/vip.js";
+    import { resolveVipTierId, stripLine, tierNumber, vipTiers } from "../utils/vip.js";
 
     const route = useRoute();
     const router = useRouter();
@@ -25,7 +25,8 @@
     const tiers = computed(() => vipTiers(event.value));
     const onSale = computed(() => tiers.value.filter((t) => isSelectable(t)));
     const tier = computed(() => onSale.value.find((t) => t.id === tierId.value) ?? null);
-    const number = computed(() => tiers.value.findIndex((t) => t.id === tierId.value) + 1);
+    // The tier's admin order, the same number as on the VIP page and its rows.
+    const number = computed(() => tierNumber(tier.value, event.value?.tiers));
     const max = computed(() => maxQtyFor(tier.value));
     // The strip counts ticket types (one tier is chosen), not the quantity. Figma shows "01".
     const typeCount = computed(() => (tier.value ? 1 : 0));
