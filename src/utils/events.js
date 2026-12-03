@@ -65,15 +65,28 @@ export function isCancelled(event) {
 // TODO(EBS-27): the threshold (50) is a guess until the API sends a few-left flag.
 export const FEW_LEFT_THRESHOLD = 50;
 
+// True when an open event is nearly gone: the few-left flag, or the cheapest open tier is at or
+// under the threshold. False for cancelled, sold out, or an event with no open priced tier.
+export function isFewLeft(event) {
+    if (isCancelled(event) || isSoldOut(event)) return false;
+    const cheapest = cheapestOpenTier(event);
+    if (!cheapest) return false;
+    return Boolean(event.fewLeft) || (cheapest.remaining ?? Infinity) <= FEW_LEFT_THRESHOLD;
+}
+
+function cheapestOpenTier(event) {
+    const open = (event.tiers ?? []).filter((tier) => !tier.soldOut && Number.isFinite(tier.price));
+    return open.length ? open.reduce((a, b) => (b.price < a.price ? b : a)) : null;
+}
+
 // The one chip on an event card image: { kind, label } or null when there is nothing to say.
 // Priority: cancelled, sold out, few left, price.
 export function cardChip(event) {
     if (isCancelled(event)) return { kind: "cancelled", label: "CANCELLED" };
     if (isSoldOut(event)) return { kind: "soldOut", label: "SOLD OUT · WAITLIST" };
-    const open = (event.tiers ?? []).filter((tier) => !tier.soldOut && Number.isFinite(tier.price));
-    if (open.length === 0) return null;
-    const cheapest = open.reduce((a, b) => (b.price < a.price ? b : a));
-    if (event.fewLeft || (cheapest.remaining ?? Infinity) <= FEW_LEFT_THRESHOLD) {
+    const cheapest = cheapestOpenTier(event);
+    if (!cheapest) return null;
+    if (isFewLeft(event)) {
         return { kind: "fewLeft", label: `FEW LEFT · ${formatPrice(cheapest.price)}` };
     }
     const price = lowestPrice(event);

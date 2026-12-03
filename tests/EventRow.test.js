@@ -54,6 +54,51 @@ describe("EventRow compact (Home)", () => {
         expect(flat(wrapper.get(".event-row-venue").text())).toBe("BGC, Taguig · Cancelled");
         expect(wrapper.get(".event-row-status").text()).toBe("Cancelled");
         expect(wrapper.find(".event-row-tag--cancelled").exists()).toBe(true);
+        expect(wrapper.find(".chip").exists()).toBe(false);
+    });
+
+    it("shows the price under a plain event, with no few-left line", async () => {
+        const wrapper = await mountRow(base, { compact: true });
+        expect(flat(wrapper.get(".event-row-status").text())).toBe("₱800");
+        expect(wrapper.find(".event-row-few-left").exists()).toBe(false);
+    });
+
+    it("puts FEW LEFT under the price, in signal red, without underline", async () => {
+        const tiers = [{ id: "ga", name: "General admission", price: 800, remaining: 30 }];
+        const wrapper = await mountRow({ ...base, tiers }, { compact: true });
+        const status = wrapper.get(".event-row-status");
+        expect(flat(status.text())).toBe("₱800 Few left");
+        expect(status.get(".mono").text()).toBe("₱800");
+        const note = status.get(".event-row-few-left");
+        expect(note.text()).toBe("Few left");
+        expect(note.element.previousElementSibling.textContent).toBe("₱800");
+        // On a phone the row's CSS turns this into one signal line, "₱800 · FEW LEFT" (Figma 62-1734).
+        expect(wrapper.classes()).toContain("event-row--few-left");
+    });
+
+    it("does not mark a plain or sold-out compact row as few left", async () => {
+        expect((await mountRow(base, { compact: true })).classes()).not.toContain(
+            "event-row--few-left",
+        );
+    });
+
+    it("shows the price, not the sold-out chip, for a sold-out event", async () => {
+        const tiers = [{ id: "ga", name: "General admission", price: 1200, soldOut: true }];
+        const wrapper = await mountRow({ ...base, tiers }, { compact: true });
+        expect(flat(wrapper.get(".event-row-status").text())).toBe("₱1,200");
+        expect(wrapper.find(".chip-sold-out").exists()).toBe(false);
+    });
+
+    it("shows Free for a free event", async () => {
+        const tiers = [{ id: "ga", name: "General admission", price: 0 }];
+        const wrapper = await mountRow({ ...base, tiers }, { compact: true });
+        expect(wrapper.get(".event-row-status").text()).toBe("Free");
+    });
+
+    it("keeps the sold-out chip in the default row", async () => {
+        const tiers = [{ id: "ga", name: "General admission", price: 1200, soldOut: true }];
+        const wrapper = await mountRow({ ...base, tiers });
+        expect(wrapper.find(".chip-sold-out").exists()).toBe(true);
     });
 
     it("keeps the full date and the mono venue in the default row", async () => {

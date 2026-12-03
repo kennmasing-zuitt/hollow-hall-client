@@ -94,7 +94,7 @@
     }
     .sent-num {
         flex: none;
-        color: var(--ah-primary);
+        color: var(--ah-signal);
     }
     .sent-note {
         margin: 24px 0 0;

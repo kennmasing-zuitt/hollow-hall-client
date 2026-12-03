@@ -119,6 +119,7 @@
     }
     .booking-detail-link:hover {
         color: var(--ah-signal);
+        text-decoration: none;
     }
     .booking-detail-band {
         margin: -8px 0 40px;

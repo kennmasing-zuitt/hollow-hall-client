@@ -11,15 +11,15 @@ import { bookFor, createTestApp, resetEnvironment } from "./helpers.js";
 const HOUR = 3600000;
 const MINUTE = 60000;
 // A paid booking is not cancelled in the app any more (Figma 51-1306): it points to the organiser.
-// The cancel button is only for a free booking, made in beforeEach from event 8 (free, 12 days out).
-const FREE_EVENT = mockEvents.find((e) => e.id === "8");
+// The cancel button is only for a free booking, made in beforeEach from event 18 (free, 24 days out).
+const FREE_EVENT = mockEvents.find((e) => e.id === "18");
 const START = Date.parse(FREE_EVENT.startsAt);
 const FREE_TIER = FREE_EVENT.tiers.find((t) => t.id === "ga").name;
 const TODAY_START = Date.parse(mockEvents.find((e) => e.id === "1").startsAt);
 const PAID_START = Date.parse(mockEvents.find((e) => e.id === "2").startsAt);
 
 const PAID = "HB-260418-0610"; // confirmed, event 2, 2 × General admission, paid
-let FREE; // confirmed, event 8, 2 free tickets, can be cancelled
+let FREE; // confirmed, event 18, 2 free tickets, can be cancelled
 const TODAY = "HB-260418-0731"; // confirmed, event 1, starts today
 const PENDING = "HB-260418-0915";
 const FAILED_PAYMENT = "HB-260418-0644";
@@ -72,7 +72,7 @@ beforeEach(async () => {
     at(PAID_START - 3 * 24 * HOUR);
     await signIn();
     FREE = createBooking({
-        hold: { event: { id: "8" }, tier: { id: "ga" }, qty: 2 },
+        hold: { event: { id: "18" }, tier: { id: "ga" }, qty: 2 },
         userId: mockUsers[0].id,
         status: "confirmed",
     }).ref;
@@ -253,9 +253,9 @@ describe("BookingCancel: after cancelling", () => {
     });
 
     it("shows no refund for a free booking and says nothing was charged", async () => {
-        // Event 8 has one free tier and starts in 12 days, so it can be cancelled.
+        // Event 18 has one free tier and starts in 24 days, so it can be cancelled.
         const free = createBooking({
-            hold: { event: { id: "8" }, tier: { id: "ga" }, qty: 3 },
+            hold: { event: { id: "18" }, tier: { id: "ga" }, qty: 3 },
             userId: mockUsers[0].id,
             status: "confirmed",
         });
@@ -283,7 +283,7 @@ describe("BookingCancel: after cancelling", () => {
         const manage = wrapper.get("[data-test=booking-manage]");
         expect(manage.text()).toContain("What happened /");
         const again = manage.findAll("a").find((a) => a.text() === "Book again");
-        expect(again.attributes("href")).toBe("/events/8");
+        expect(again.attributes("href")).toBe("/events/18");
         expect(again.classes()).toContain("btn-primary");
         expect(manage.findAll("a").some((a) => a.text().startsWith("See other events"))).toBe(true);
 
