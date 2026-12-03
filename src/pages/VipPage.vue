@@ -8,7 +8,7 @@
     import VipStory from "../components/vip/VipStory.vue";
     import { formatDate } from "../utils/format.js";
     import { isSelectable } from "../utils/booking.js";
-    import { defaultVipTierId, tierLine, vipTiers } from "../utils/vip.js";
+    import { defaultVipTierId, tierLine, tierNumber, vipTiers } from "../utils/vip.js";
     import { useVipEvent } from "../utils/useVipEvent.js";
 
     const router = useRouter();
@@ -26,7 +26,8 @@
     const soldOut = computed(
         () => tiers.value.length > 0 && !tiers.value.some((t) => isSelectable(t)),
     );
-    const tierNumber = computed(() => tiers.value.findIndex((t) => t.id === tierId.value) + 1);
+    // The tier's admin order, as in the rows of "Three ways in".
+    const number = computed(() => tierNumber(tier.value, event.value?.tiers));
     const priceNote = computed(() => {
         const age = event.value?.ageLimit;
         return age ? `All-in price. ${age}, under 12 with an adult.` : "All-in price.";
@@ -58,7 +59,7 @@
                 <aside class="vip-panel" aria-label="Book VIP">
                     <template v-if="tier">
                         <div class="label vip-label" data-test="vip-tier-line">
-                            {{ tierLine(tier, tierNumber) }}
+                            {{ tierLine(tier, number) }}
                         </div>
                         <div class="vip-panel-price">
                             <PriceText :amount="tier.price" />
