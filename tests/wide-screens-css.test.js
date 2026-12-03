@@ -52,9 +52,9 @@ describe("wide-screen page container", () => {
         expect(offenders).toEqual([]);
     });
 
-    it("the wide grids: Home This week 4 columns, Tonight 2, Events and cancelled 3", () => {
+    it("the wide grids: Home This week 4 columns from 1440, Tonight 2, Events and cancelled 3", () => {
         expect(read("pages/HomePage.vue")).toMatch(
-            /min-width: 1920px\) \{[\s\S]*?\.home-tonight \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[\s\S]*?\.home-week \{\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/,
+            /min-width: 1440px\) \{[\s\S]*?\.home-tonight \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[\s\S]*?\.home-week \{\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/,
         );
         expect(read("pages/EventsPage.vue")).toMatch(
             /min-width: 1104px\) \{\s*\.events-grid \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/,
@@ -62,6 +62,39 @@ describe("wide-screen page container", () => {
         expect(read("components/events/CancelledBlock.vue")).toMatch(
             /min-width: 1104px\) \{\s*\.cancelled-grid \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/,
         );
+    });
+
+    it("Home This week is 4 columns at 1440 (4 cards of 304px, 32px gaps)", () => {
+        const home = read("pages/HomePage.vue");
+        expect(home).toMatch(/min-width: 1440px\) \{[\s\S]*?repeat\(4, minmax\(0, 1fr\)\)/);
+        expect(home).toMatch(/max-width: 1439\.98px\) \{\s*\.home-week > :nth-child\(n \+ 4\)/);
+        // 1440 wide minus 2 x 64px margins, 3 gaps of 32px, 4 columns.
+        expect((1440 - 128 - 3 * 32) / 4).toBe(304);
+        // The Events listing is not touched: still 3 columns.
+        expect(read("pages/EventsPage.vue")).toMatch(/repeat\(3, minmax\(0, 1fr\)\)/);
+    });
+
+    it("the Tonight photo is 60% of its card, 3:2, and wider than a This week photo", () => {
+        const card = read("components/events/EventCard.vue");
+        expect(card).toMatch(
+            /min-width: 1440px\) \{\s*\.event-card--horizontal \.event-card-photo \{\s*width: 60%;/,
+        );
+        expect(card).toMatch(/:deep\(\.photo\) \{\s*aspect-ratio: 3 \/ 2 !important;/);
+        // Same maths as the CSS: column = width - 2 x edge, edge = max(64, (width - 1920) / 2).
+        const edge = (w) => Math.max(64, (w - 1920) / 2);
+        for (const [w, tonightPhoto, weekPhoto] of [
+            [1440, 384, 304],
+            [1920, 528, 424],
+            [2560, 566.4, 456],
+        ]) {
+            const column = w - 2 * edge(w);
+            const tonight = 0.6 * ((column - 32) / 2);
+            const week = (column - 3 * 32) / 4;
+            expect(tonight).toBeCloseTo(tonightPhoto, 1);
+            expect(week).toBeCloseTo(weekPhoto, 1);
+            // Both photos are 3:2-ish, so wider also means taller.
+            expect(tonight).toBeGreaterThan(week);
+        }
     });
 
     it("the wide images: hero 1920x800, pick of the week 1920x760", () => {

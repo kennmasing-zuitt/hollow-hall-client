@@ -95,12 +95,12 @@ describe("Home chips, Tonight and This week on a phone (EBS-29)", () => {
         expect(homeSource).toMatch(/\.home-tonight,\s*\.home-week \{[^}]*display: flex/);
     });
 
-    it("shows three This week cards below 1920px (the fourth is hidden), each with a chip", async () => {
+    it("shows three This week cards below 1440px (the fourth is hidden), each with a chip", async () => {
         const wrapper = await mountHome();
         const cards = wrapper.findAll(".home-week .event-card");
         expect(cards).toHaveLength(4);
         expect(homeSource).toMatch(
-            /max-width: 1919\.98px\) \{\s*\.home-week > :nth-child\(n \+ 4\) \{\s*display: none;/,
+            /max-width: 1439\.98px\) \{\s*\.home-week > :nth-child\(n \+ 4\) \{\s*display: none;/,
         );
         for (const card of cards) expect(card.findAll(".photo .chip")).toHaveLength(1);
     });

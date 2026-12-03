@@ -174,7 +174,7 @@ describe("HomePage", () => {
         expect(tonight.length).toBeGreaterThan(0);
         expect(tonight.length).toBeLessThanOrEqual(2);
         expect(week.length).toBeGreaterThan(0);
-        // The fourth is for the wide four-column row; CSS hides it below 1920px.
+        // The fourth is for the four-column row; CSS hides it below 1440px.
         expect(week.length).toBeLessThanOrEqual(4);
         for (const card of tonight) expect(card.classes()).toContain("event-card--horizontal");
         for (const card of week) expect(card.classes()).not.toContain("event-card--horizontal");

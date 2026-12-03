@@ -70,7 +70,7 @@
     });
 
     // Figma shows two Tonight cards, one row of three for This week and three Later rows;
-    // "See all" has the rest. From 1920px wide This week is one row of four: the page keeps a
+    // "See all" has the rest. From 1440px wide This week is one row of four: the page keeps a
     // fourth card and hides it with CSS below that width.
     const TONIGHT_MAX = 2;
     const WEEK_MAX = 4;
@@ -262,14 +262,15 @@
             grid-template-columns: repeat(3, 1fr);
         }
     }
-    /* Below 1920px This week shows three cards; the fourth is for the wide four-column row. */
-    @media (max-width: 1919.98px) {
+    /* Below 1440px This week shows three cards; the fourth is for the four-column row. */
+    @media (max-width: 1439.98px) {
         .home-week > :nth-child(n + 4) {
             display: none;
         }
     }
-    /* 1920 and up: Tonight keeps two columns, This week has four. Empty slots stay empty. */
-    @media (min-width: 1920px) {
+    /* 1440 and up: Tonight keeps two columns, This week has four (1440: 4 cards of 304px, 32px
+       gaps). Empty slots stay empty. */
+    @media (min-width: 1440px) {
         .home-tonight {
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }

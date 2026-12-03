@@ -116,11 +116,15 @@
         min-width: 0;
         padding: 0;
     }
-    /* 1920 and up: the Tonight photo grows with its column, so it stays larger than a This week
-       photo (home size order: hero > pick of the week > Tonight > This week). */
-    @media (min-width: 1920px) {
+    /* 1440 and up: the Tonight photo is 60% of the card and 3:2 (1440: card 640, photo 384x256),
+       so it stays larger than a This week photo at every width (home size order: hero > pick of
+       the week > Tonight > This week). The text column takes the rest and wraps. */
+    @media (min-width: 1440px) {
         .event-card--horizontal .event-card-photo {
-            width: 52%;
+            width: 60%;
+        }
+        .event-card--horizontal .event-card-photo :deep(.photo) {
+            aspect-ratio: 3 / 2 !important;
         }
     }
     @media (max-width: 575.98px) {
