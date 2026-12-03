@@ -31,7 +31,11 @@
 <template>
     <RouterLink
         class="event-row"
-        :class="{ 'event-row--compact': compact, 'is-cancelled': cancelled }"
+        :class="{
+            'event-row--compact': compact,
+            'event-row--few-left': compact && fewLeft && !soldOut && !cancelled,
+            'is-cancelled': cancelled,
+        }"
         :to="target"
     >
         <div class="event-row-when">
@@ -64,7 +68,10 @@
             <template v-else-if="price !== null">
                 <PriceText v-if="price > 0" :amount="price" />
                 <span v-else class="mono">Free</span>
-                <span v-if="compact && fewLeft" class="event-row-few-left">Few left</span>
+                <template v-if="compact && fewLeft">
+                    {{ " " }}
+                    <span class="event-row-few-left">Few left</span>
+                </template>
             </template>
         </div>
     </RouterLink>
@@ -167,6 +174,18 @@
         }
         .event-row--compact.is-cancelled .event-row-name {
             color: var(--ah-ash);
+        }
+        /* Figma 62-1734: the few-left status is one signal line, "₱800 · FEW LEFT". */
+        .event-row--few-left .event-row-status {
+            color: var(--ah-signal);
+        }
+        .event-row--few-left .event-row-few-left {
+            display: inline;
+            margin-top: 0;
+        }
+        .event-row--few-left .event-row-few-left::before {
+            content: "· ";
+            letter-spacing: 0.24em;
         }
         /* On a phone the status sits under the venue, so the tag would say it twice. */
         .event-row-tag--cancelled {

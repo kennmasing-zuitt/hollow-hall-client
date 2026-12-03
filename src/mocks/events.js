@@ -368,6 +368,25 @@ export const mockEvents = [
         tiers: [ga(2200)],
     },
     {
+        // EBS-48: the cancelled row of Home "Later this month" (Figma 61-1820 / 62-1734). It sits
+        // 9 days out; the This week copy above (id 9) stays for the Events list.
+        id: "21",
+        title: "Manila Music Fest",
+        acts: ["Moonstar88", "Juan Karlos"],
+        venue: "BGC, Taguig",
+        city: "Taguig",
+        category: "Festivals",
+        startsAt: daysFromNow(9, "14:00"),
+        doorsAt: daysFromNow(9, "12:00"),
+        photoId: "crowd",
+        status: "cancelled",
+        soldOut: false,
+        pick: false,
+        description: "This festival day was cancelled. We will announce a new date soon.",
+        ageLimit: "All ages",
+        tiers: [ga(2200)],
+    },
+    {
         id: "10",
         title: "Comedy Manila: Big Room",
         acts: ["Michael V", "Pooh"],

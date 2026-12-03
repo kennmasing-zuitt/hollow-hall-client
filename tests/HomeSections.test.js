@@ -9,6 +9,7 @@ const source = (file) => readFileSync(join(import.meta.dirname, "../src", file),
 const heroSource = source("components/home/HomeHero.vue");
 const homeSource = source("pages/HomePage.vue");
 const pickSource = source("components/home/PickOfWeek.vue");
+const rowSource = source("components/events/EventRow.vue");
 
 beforeEach(resetEnvironment);
 
@@ -147,29 +148,42 @@ describe("Home Later this month (EBS-29)", () => {
         const rows = wrapper.findAll(".home .event-row");
         expect(rows).toHaveLength(3);
         for (const row of rows) expect(row.classes()).toContain("event-row--compact");
-        // Manila Music Fest (cancelled) moved into This week for the Events list frame (EBS-30).
         expect(rows.map((row) => flat(row.get(".event-row-venue").text()))).toEqual([
+            "BGC, Taguig · Cancelled",
             "The Basement · Standing",
             "Main Hall · Seated",
-            "The Basement, Manila",
         ]);
         expect(rows.map((row) => row.get(".event-row-name").text())).toEqual([
+            "Manila Music Fest",
             "Hollow Sessions 05",
             "Comedy Manila: Big Room",
-            "Hollow Sessions 06",
         ]);
     });
 
     it("shows price, few left and no sold-out chip in the right column", async () => {
         const wrapper = await mountHome();
         const later = wrapper.findAll(".home .event-row");
-        expect(later.map((row) => flat(row.get(".event-row-status").text()))).toEqual([
-            "₱800Few left",
-            "₱1,200",
-            "₱300",
-        ]);
+        expect(later.map((row) => flat(row.get(".event-row-status").text()).toUpperCase())).toEqual(
+            ["CANCELLED", "₱800 FEW LEFT", "₱1,200"],
+        );
         expect(wrapper.get("#h-later").element.parentElement.querySelector(".chip-sold-out")).toBe(
             null,
+        );
+    });
+
+    it("marks the few-left row so a phone shows one signal line, ₱800 · FEW LEFT (Figma 62-1734)", async () => {
+        const wrapper = await mountHome();
+        const rows = wrapper.findAll(".home .event-row");
+        expect(rows.map((row) => row.classes().includes("event-row--few-left"))).toEqual([
+            false,
+            true,
+            false,
+        ]);
+        expect(rowSource).toMatch(
+            /@media \(max-width: 767\.98px\)[\s\S]*\.event-row--few-left \.event-row-status \{\s*color: var\(--ah-signal\)/,
+        );
+        expect(rowSource).toMatch(
+            /\.event-row--few-left \.event-row-few-left \{\s*display: inline/,
         );
     });
 
@@ -181,11 +195,12 @@ describe("Home Later this month (EBS-29)", () => {
         }
     });
 
-    it("has no cancelled row with the current seed (the cancelled event is in This week)", async () => {
+    it("shows the cancelled event first, in bone mono, with no sold-out chip", async () => {
         const wrapper = await mountHome();
-        for (const row of wrapper.findAll(".home .event-row")) {
-            expect(row.classes()).not.toContain("is-cancelled");
-        }
+        const rows = wrapper.findAll(".home .event-row");
+        expect(rows[0].classes()).toContain("is-cancelled");
+        expect(rows[0].get(".event-row-cancelled").classes()).toContain("mono");
+        expect(wrapper.findAll(".home .event-row .chip-sold-out")).toHaveLength(0);
     });
 
     it("reads THIS MONTH / and ALL → on a phone through CSS-hidden spans", async () => {

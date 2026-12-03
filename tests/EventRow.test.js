@@ -67,11 +67,19 @@ describe("EventRow compact (Home)", () => {
         const tiers = [{ id: "ga", name: "General admission", price: 800, remaining: 30 }];
         const wrapper = await mountRow({ ...base, tiers }, { compact: true });
         const status = wrapper.get(".event-row-status");
-        expect(flat(status.text())).toBe("₱800Few left");
+        expect(flat(status.text())).toBe("₱800 Few left");
         expect(status.get(".mono").text()).toBe("₱800");
         const note = status.get(".event-row-few-left");
         expect(note.text()).toBe("Few left");
         expect(note.element.previousElementSibling.textContent).toBe("₱800");
+        // On a phone the row's CSS turns this into one signal line, "₱800 · FEW LEFT" (Figma 62-1734).
+        expect(wrapper.classes()).toContain("event-row--few-left");
+    });
+
+    it("does not mark a plain or sold-out compact row as few left", async () => {
+        expect((await mountRow(base, { compact: true })).classes()).not.toContain(
+            "event-row--few-left",
+        );
     });
 
     it("shows the price, not the sold-out chip, for a sold-out event", async () => {
