@@ -3,23 +3,29 @@
 // All days are Manila days (PHT, UTC+8, no daylight saving).
 import { manilaDay } from "./events.js";
 
+// Figma (EBS-46) lists Message and Enquiry next to the booking statuses: they are things that
+// need a reply, shown in the same list. Order is the order of the Status chip menu.
 export const STATUS_FILTERS = [
     { key: "", label: "All" },
+    { key: "message", label: "Message" },
     { key: "confirmed", label: "Confirmed" },
+    { key: "enquiry", label: "Enquiry" },
     { key: "pending", label: "Pending" },
     { key: "failed", label: "Failed" },
     { key: "cancelled", label: "Cancelled" },
 ];
 
+// "Last 7 days" is the page default (Figma shows it active). "all" means any time.
+export const DEFAULT_DATE = "7d";
 export const DATE_FILTERS = [
-    { key: "", label: "Any time" },
+    { key: "all", label: "Any time" },
     { key: "today", label: "Today" },
     { key: "7d", label: "Last 7 days" },
     { key: "30d", label: "Last 30 days" },
 ];
 
 const STATUS_KEYS = new Set(STATUS_FILTERS.map((item) => item.key).filter(Boolean));
-const DATE_KEYS = new Set(DATE_FILTERS.map((item) => item.key).filter(Boolean));
+const DATE_KEYS = new Set(DATE_FILTERS.map((item) => item.key));
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PHT_OFFSET_MS = 8 * 60 * 60 * 1000;
 // "Last 7 days" and "Last 30 days" count today as one of the days.
@@ -54,6 +60,7 @@ const text = (value, max) => {
 };
 
 // ?q=&event=&date=&status=&page= for the Bookings list. Junk values fall back to defaults.
+// A list address without `date` means the last 7 days.
 export function parseBookingsQuery(query = {}) {
     const date = text(query.date, 10);
     const status = text(query.status, 10);
@@ -61,7 +68,7 @@ export function parseBookingsQuery(query = {}) {
     return {
         q: text(query.q, 100),
         event: text(query.event, 50),
-        date: DATE_KEYS.has(date) ? date : "",
+        date: DATE_KEYS.has(date) ? date : DEFAULT_DATE,
         status: STATUS_KEYS.has(status) ? status : "",
         page: Number.isInteger(page) && page > 1 ? page : 1,
     };
@@ -72,10 +79,40 @@ export function toBookingsQuery(state = {}) {
     const query = {};
     if (clean.q) query.q = clean.q;
     if (clean.event) query.event = clean.event;
-    if (clean.date) query.date = clean.date;
+    if (clean.date !== DEFAULT_DATE) query.date = clean.date;
     if (clean.status) query.status = clean.status;
     if (clean.page > 1) query.page = String(clean.page);
     return query;
+}
+
+// What the list asks the API for: the address, plus the date always spelled out, so the server
+// never has to know the page default. There is no page: the list shows the first page only.
+export function toBookingsParams(state = {}) {
+    const clean = parseBookingsQuery({ ...state, page: 1 });
+    return { ...toBookingsQuery(clean), date: clean.date };
+}
+
+// "APR 1 · 21:04" in Manila time (Figma 80-2463).
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+export function bookedLabel(iso) {
+    const time = Date.parse(iso ?? "");
+    if (Number.isNaN(time)) return "";
+    const pht = new Date(time + PHT_OFFSET_MS);
+    const clock = pht.toISOString().slice(11, 16);
+    return `${MONTHS[pht.getUTCMonth()]} ${pht.getUTCDate()} · ${clock}`;
+}
+
+// "7 OF 2,418 · NEWEST FIRST". `all` is every booking ever made, not only the ones matching.
+export function countLabel(shown, all) {
+    return `${shown.toLocaleString("en-US")} OF ${all.toLocaleString("en-US")} · NEWEST FIRST`;
+}
+
+// "NEEDS A REPLY: 1 MESSAGE · 1 SKYBOX ENQUIRY". Empty when nothing waits for a reply.
+export function needsReplyNote({ message = 0, enquiry = 0 } = {}) {
+    const parts = [];
+    if (message > 0) parts.push(`${message} ${message === 1 ? "MESSAGE" : "MESSAGES"}`);
+    if (enquiry > 0) parts.push(`${enquiry} SKYBOX ${enquiry === 1 ? "ENQUIRY" : "ENQUIRIES"}`);
+    return parts.length ? `NEEDS A REPLY: ${parts.join(" · ")}` : "";
 }
 
 // ---- CSV export (EBS-21) -----------------------------------------------------------------

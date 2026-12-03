@@ -1,11 +1,12 @@
 <script setup>
     // One booking in the organiser list. The whole row is a link to its details, so it works
     // with a keyboard and a screen reader. Wide screens show a table row; narrow screens stack it.
+    // A Skybox enquiry is not a booking: it shows guests and "On request" and opens the enquiry.
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
     import BookingStatusLabel from "./BookingStatusLabel.vue";
-    import { formatDateTime, formatPrice } from "../../utils/format.js";
-    import { ticketsLabel } from "../../utils/adminBookings.js";
+    import { formatPrice } from "../../utils/format.js";
+    import { bookedLabel, ticketsLabel } from "../../utils/adminBookings.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },
@@ -13,11 +14,27 @@
         query: { type: Object, default: () => ({}) },
     });
 
-    const to = computed(() => ({
-        name: "AdminBookingDetail",
-        params: { ref: props.booking.ref },
-        query: props.query,
-    }));
+    const isEnquiry = computed(() => props.booking.status === "enquiry");
+
+    // TODO(EBS-46): the mock inbox does not hold this sample enquiry, so its page says not found.
+    const to = computed(() =>
+        isEnquiry.value
+            ? { name: "AdminEnquiryDetail", params: { ref: props.booking.ref } }
+            : {
+                  name: "AdminBookingDetail",
+                  params: { ref: props.booking.ref },
+                  query: props.query,
+              },
+    );
+    const tickets = computed(() =>
+        isEnquiry.value
+            ? `${props.booking.qty} ${props.booking.qty === 1 ? "guest" : "guests"}`
+            : ticketsLabel(props.booking.qty, props.booking.tier),
+    );
+    const total = computed(() => {
+        if (isEnquiry.value) return "On request";
+        return props.booking.total === 0 ? "Free" : formatPrice(props.booking.total);
+    });
 </script>
 
 <template>
@@ -32,15 +49,11 @@
                 <span class="cell-event" data-test="row-event">{{ booking.event.title }}</span>
             </span>
             <span class="mono cell-booked" data-test="row-booked">{{
-                formatDateTime(booking.createdAt)
+                bookedLabel(booking.createdAt)
             }}</span>
             <span class="cell-deal">
-                <span class="mono cell-tickets" data-test="row-tickets">{{
-                    ticketsLabel(booking.qty, booking.tier)
-                }}</span>
-                <span class="mono cell-total" data-test="row-total">{{
-                    formatPrice(booking.total)
-                }}</span>
+                <span class="mono cell-tickets" data-test="row-tickets">{{ tickets }}</span>
+                <span class="mono cell-total" data-test="row-total">{{ total }}</span>
             </span>
             <BookingStatusLabel
                 class="cell-status"
@@ -58,13 +71,15 @@
     }
     .booking-row {
         display: grid;
-        /* The same seven columns as the header in AdminBookingsPage. */
+        /* The same seven columns as the header in AdminBookingsPage (Figma 80-2463, 1440 wide). */
         grid-template-columns:
-            minmax(150px, 1.3fr) minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(130px, 1.2fr)
-            minmax(70px, 0.7fr) minmax(70px, 0.8fr) minmax(100px, 0.9fr);
+            minmax(140px, 168fr) minmax(0, 160fr) minmax(0, 206fr) minmax(112px, 136fr)
+            minmax(80px, 104fr) minmax(80px, 90fr) minmax(112px, 120fr);
         align-items: center;
         gap: 16px;
-        padding: 14px 8px;
+        min-height: 67px;
+        padding: 12px 16px;
+        white-space: nowrap;
         border-left: 1px solid transparent;
         color: var(--ah-bone);
         text-decoration: none;
@@ -85,6 +100,14 @@
     .cell-who,
     .cell-deal {
         display: contents;
+    }
+    .cell-event {
+        overflow: hidden;
+        font: 400 0.875rem/1.4 var(--ah-font-sans);
+        text-overflow: ellipsis;
+    }
+    .buyer-name {
+        font: 400 0.875rem/1.4 var(--ah-font-sans);
     }
     .cell-buyer {
         display: flex;
@@ -115,8 +138,10 @@
                 "who who"
                 "deal booked";
             gap: 6px 16px;
-            padding: 16px 0;
+            min-height: 0;
+            padding: 13px 0;
             border-left: 0;
+            white-space: normal;
         }
         .cell-ref {
             grid-area: ref;
