@@ -37,7 +37,6 @@
             <span class="label">Total</span>
             <span class="ts-total-value" data-test="vip-total"><PriceText :amount="total" /></span>
         </div>
-        <p class="ts-note mono">All-in price. Fees included.</p>
         <button
             type="button"
             class="btn btn-primary vip-summary-btn"

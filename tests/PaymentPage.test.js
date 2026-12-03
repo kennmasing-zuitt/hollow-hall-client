@@ -78,7 +78,7 @@ describe("PaymentPage ready state", () => {
         expect(wrapper.text()).toContain("02 Payment");
         expect(wrapper.get("[data-test=hold-time]").text()).toBe("20:00");
         expect(wrapper.text()).toContain("Order summary");
-        expect(wrapper.text()).toContain("All-in price. Fees included.");
+        expect(wrapper.text()).not.toContain("All-in price");
         expect(wrapper.text()).toContain("Secure checkout · PH payment provider");
         expect(wrapper.text()).toContain(mockUsers[0].email);
     });

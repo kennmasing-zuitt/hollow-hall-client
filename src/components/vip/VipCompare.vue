@@ -48,7 +48,6 @@
             >
                 <div class="vip-row-main">
                     <span class="vip-row-name">{{ row.name }}</span>
-                    <span v-if="row.summary" class="vip-row-summary">{{ row.summary }}</span>
                 </div>
                 <div class="vip-row-price">
                     <span v-if="row.price === 0" class="vip-row-amount">Free</span>
@@ -111,13 +110,13 @@
         padding: 20px 0;
         border-bottom: 1px solid var(--ah-rule);
     }
+    /* 2px rule on the left and 1px rule at the bottom across the full row, no right edge.
+       The top is the previous row's grey divider. Brass comes from .vip-line. */
     .vip-row.is-selected {
-        min-height: 107px;
-        margin-top: -1px;
         padding-left: 20px;
-        border: 1px solid var(--ah-rule); /* brass comes from .vip-line */
-        border-right-width: 0;
-        border-left-width: 2px;
+        border-top: 0;
+        border-right: 0;
+        border-left: 2px solid var(--ah-rule);
     }
     .vip-row-main {
         display: flex;
@@ -130,11 +129,6 @@
         color: var(--ah-white);
         font-size: 1.5rem;
         line-height: 1.25;
-    }
-    .vip-row-summary {
-        color: var(--ah-ash);
-        font-size: 0.875rem;
-        line-height: 1.4;
     }
     .vip-row-price {
         display: flex;

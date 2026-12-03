@@ -67,7 +67,6 @@
         >
             {{ soldOut ? "Sold out" : "Book tickets" }}
         </button>
-        <p class="ts-note booking-note">All-in price. You won't be charged yet. Sign in to book.</p>
     </aside>
 </template>
 
@@ -118,20 +117,12 @@
         /* Keeps the button clear of the pinned phone bar when it is scrolled into view. */
         scroll-margin-bottom: 96px;
     }
-    .booking-note {
-        margin: 12px 0 0;
-        font: 400 0.875rem/1.4 var(--ah-font-sans);
-        white-space: nowrap;
-    }
     @media (max-width: 767.98px) {
         .booking {
             padding: 24px;
         }
         .booking-divider {
             margin: 32px -24px;
-        }
-        .booking-note {
-            white-space: normal;
         }
     }
 </style>

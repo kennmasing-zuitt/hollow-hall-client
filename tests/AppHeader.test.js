@@ -23,11 +23,11 @@ describe("AppHeader", () => {
             "Venues",
             "Artists",
             "Gift cards",
+            "VIP",
         ]);
         expect(linkTexts(wrapper, ".ah-nav-account")).toEqual(["Sign in", "Cart · 02"]);
         const text = wrapper.text();
         expect(text).not.toMatch(/\bEvents\b(?! ·)/);
-        expect(text).not.toContain("VIP");
         expect(text).not.toContain("Sign out");
         expect(text).not.toContain("My bookings");
         expect(wrapper.find(".btn-primary").exists()).toBe(false);
@@ -55,6 +55,33 @@ describe("AppHeader", () => {
         await nextTick();
         expect(wrapper.text()).toContain("Sign in");
         expect(wrapper.text()).not.toContain("My bookings");
+    });
+
+    it("VIP is the last centre link, signed out and signed in, and opens /vip", async () => {
+        for (const signedIn of [false, true]) {
+            const { wrapper, router } = await mountAt(AppHeader);
+            if (signedIn) {
+                await useAuthStore().signIn(customer);
+                await nextTick();
+            }
+            const links = wrapper.findAll(".ah-nav-links a");
+            const vip = links.at(-1);
+            expect(vip.text()).toBe("VIP");
+            expect(vip.classes()).toContain("ah-nav-vip");
+            expect(vip.attributes("href")).toBe("/vip");
+            await vip.trigger("click");
+            await flushPromises();
+            expect(router.currentRoute.value.path).toBe("/vip");
+        }
+    });
+
+    it("styles VIP in brass with a 1px brass outline and no signal red", () => {
+        const css = readFileSync("src/styles/amplified-hollow.css", "utf8");
+        const rule = css.match(/\.ah-nav \.nav-link\.ah-nav-vip \{([^}]*)\}/)[1];
+        expect(rule).toContain("border: 1px solid var(--ah-brass)");
+        expect(rule).toContain("padding: 7px 12px");
+        const vipRules = [...css.matchAll(/([^{}]*\.ah-nav-vip[^{}]*)\{([^}]*)\}/g)];
+        for (const [, , body] of vipRules) expect(body).not.toContain("--ah-signal");
     });
 
     it("the Cart link opens the placeholder cart page", async () => {

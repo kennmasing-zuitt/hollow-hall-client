@@ -38,7 +38,6 @@ describe("VipPage content", () => {
         expect(rows[0].text()).toContain(formatPrice(2500));
         expect(rows[0].text()).toContain("TIER 2");
         expect(rows[1].text()).toContain(formatPrice(12500));
-        expect(rows[1].text()).toContain("Front pit · Gate 1");
         expect(compare.text()).not.toContain("On request");
         expect(compare.find("[data-kind=request]").exists()).toBe(false);
         expect(compare.find(".ghost").exists()).toBe(false);
@@ -98,18 +97,44 @@ describe("VipPage hero, intro, price block and perks (EBS-35)", () => {
         ).toBeTruthy();
     });
 
-    it("has the price block with label, price, note and an inline Book VIP button", async () => {
+    it("has the price block with label, price and an inline Book VIP button, and no note", async () => {
         const { wrapper } = await mountVip();
         const panel = wrapper.get(".vip-panel");
         expect(panel.get(".vip-label").text()).toBe("VIP STANDING · TIER 1 · 38 LEFT");
         expect(panel.text()).toContain(formatPrice(12500));
-        expect(panel.get(".vip-panel-note").text()).toBe(
-            "All-in price. 7 and up, under 12 with an adult.",
-        );
+        expect(panel.find(".vip-panel-note").exists()).toBe(false);
+        expect(panel.text()).not.toContain("All-in price");
         const book = panel.get("[data-test=vip-book]");
         expect(book.text()).toBe("Book VIP");
         expect(book.classes().filter((c) => c.startsWith("d-"))).toEqual([]);
         expect(wrapper.find(".bookbar").exists()).toBe(false);
+    });
+
+    it("the price label and the matching row show the same tier number on every seeded VIP event", async () => {
+        const ids = mockEvents.filter((e) => vipTiers(e).length).map((e) => e.id);
+        expect(ids).toContain("6");
+        for (const id of ids) {
+            const { wrapper } = await mountVip(`/events/${id}/vip`);
+            const line = wrapper.find("[data-test=vip-tier-line]");
+            if (!line.exists()) continue;
+            const hero = line.text().match(/^(.*) · TIER (\d+)/);
+            if (!hero) continue;
+            const row = wrapper
+                .findAll(".vip-row")
+                .find((r) => r.get(".vip-row-name").text().toUpperCase() === hero[1]);
+            expect(row, `event ${id}`).toBeTruthy();
+            const meta = row.get(".vip-row-meta").text();
+            // A sold-out row says only "SOLD OUT" (Figma), so it has no number to compare.
+            if (meta !== "SOLD OUT") expect(meta, `event ${id}`).toContain(`TIER ${hero[2]}`);
+        }
+    });
+
+    it("event 6: VIP sorted after GA says TIER 2 in the price label and in its row", async () => {
+        const { wrapper } = await mountVip("/events/6/vip");
+        expect(wrapper.get("[data-test=vip-tier-line]").text()).toContain("TIER 2");
+        const rows = wrapper.findAll(".vip-row");
+        expect(rows[0].get(".vip-row-meta").text()).toContain("TIER 1");
+        expect(rows[1].get(".vip-row-meta").text()).toContain("TIER 2");
     });
 
     it("lists the five perk rows in order, with Big Shoulders capitals for titles", async () => {

@@ -41,8 +41,8 @@
         align-items: center;
         justify-content: space-between;
         gap: 32px;
-        margin: 0 calc(-1 * var(--ah-margin));
-        padding: 48px var(--ah-margin) 46px;
+        margin: 0 calc(-1 * var(--ah-edge));
+        padding: 48px var(--ah-edge) 46px;
         background: var(--ah-stage);
         border-bottom: 1px solid var(--ah-rule);
     }

@@ -184,9 +184,9 @@
     }
     .photo-credit {
         position: absolute;
-        right: 12px;
+        right: var(--photo-inset-x, 12px);
         z-index: 2;
-        max-width: calc(100% - 24px);
+        max-width: calc(100% - 2 * var(--photo-inset-x, 12px));
         font-family: var(--ah-font-label);
         font-size: 11px;
         line-height: 1.3;
@@ -203,7 +203,7 @@
     }
     .photo-credit--left {
         right: auto;
-        left: 12px;
+        left: var(--photo-inset-x, 12px);
         text-align: left;
     }
     .photo-credit--inset {

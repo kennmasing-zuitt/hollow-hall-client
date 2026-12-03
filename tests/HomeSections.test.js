@@ -40,10 +40,10 @@ describe("Home hero (EBS-29)", () => {
         expect(title.text()).toBe("WAKAS AT SIMULA");
     });
 
-    it("labels the photo with the tagline, inside the image box", async () => {
+    it("has no label on the photo", async () => {
         const wrapper = await mountHome();
-        const label = wrapper.get(".hero-media .hero-label");
-        expect(label.text()).toBe("Featured · The trilogy finale /");
+        expect(wrapper.find(".hero-label").exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("Featured");
     });
 
     it("has stat labels Date, Gates, From, Venue and no Doors", async () => {
@@ -95,10 +95,13 @@ describe("Home chips, Tonight and This week on a phone (EBS-29)", () => {
         expect(homeSource).toMatch(/\.home-tonight,\s*\.home-week \{[^}]*display: flex/);
     });
 
-    it("shows three This week cards, each with one chip on the image", async () => {
+    it("shows three This week cards below 1440px (the fourth is hidden), each with a chip", async () => {
         const wrapper = await mountHome();
         const cards = wrapper.findAll(".home-week .event-card");
-        expect(cards).toHaveLength(3);
+        expect(cards).toHaveLength(4);
+        expect(homeSource).toMatch(
+            /max-width: 1439\.98px\) \{\s*\.home-week > :nth-child\(n \+ 4\) \{\s*display: none;/,
+        );
         for (const card of cards) expect(card.findAll(".photo .chip")).toHaveLength(1);
     });
 });

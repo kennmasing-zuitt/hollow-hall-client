@@ -215,4 +215,10 @@
             column-gap: 96px;
         }
     }
+    /* Wider than 1440 the form and the panel are centred as one unit in the page column. */
+    @media (min-width: 1441px) {
+        .enquiry-grid {
+            justify-content: center;
+        }
+    }
 </style>

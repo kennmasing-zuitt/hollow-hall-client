@@ -8,7 +8,7 @@
     import VipSummary from "../components/vip/VipSummary.vue";
     import { clampQty, isSelectable, maxQtyFor, tierAvailability } from "../utils/booking.js";
     import { useVipEvent } from "../utils/useVipEvent.js";
-    import { resolveVipTierId, stripLine, vipTiers } from "../utils/vip.js";
+    import { resolveVipTierId, stripLine, tierNumber, vipTiers } from "../utils/vip.js";
 
     const route = useRoute();
     const router = useRouter();
@@ -25,7 +25,8 @@
     const tiers = computed(() => vipTiers(event.value));
     const onSale = computed(() => tiers.value.filter((t) => isSelectable(t)));
     const tier = computed(() => onSale.value.find((t) => t.id === tierId.value) ?? null);
-    const number = computed(() => tiers.value.findIndex((t) => t.id === tierId.value) + 1);
+    // The tier's admin order, the same number as on the VIP page and its rows.
+    const number = computed(() => tierNumber(tier.value, event.value?.tiers));
     const max = computed(() => maxQtyFor(tier.value));
     // The strip counts ticket types (one tier is chosen), not the quantity. Figma shows "01".
     const typeCount = computed(() => (tier.value ? 1 : 0));
@@ -102,11 +103,6 @@
                     </fieldset>
 
                     <VipPerkThumbs :event="event" />
-
-                    <p class="vip-opens-note">
-                        Under 12 must be with an adult who also holds VIP. Names go on the
-                        wristbands at the next step.
-                    </p>
                 </div>
 
                 <VipSummary :tier="tier" :qty="qty" @continue="proceed" />
@@ -127,8 +123,8 @@
         gap: 16px 32px;
         box-sizing: border-box;
         min-height: 120px;
-        margin: 0 calc(-1 * var(--ah-margin));
-        padding: 32px var(--ah-margin);
+        margin: 0 calc(-1 * var(--ah-edge));
+        padding: 32px var(--ah-edge);
         border-bottom: 1px solid var(--ah-rule);
     }
     .vip-tickets-strip-main {
@@ -162,6 +158,14 @@
         column-gap: 97px;
         align-items: start;
         padding-right: 33px;
+    }
+    /* Wider than 1440 the tickets and the summary (744 + 97 + 438) are centred as one unit. */
+    @media (min-width: 1441px) {
+        .vip-tickets-body {
+            grid-template-columns: 744px 438px;
+            justify-content: center;
+            padding-right: 0;
+        }
     }
     .vip-tickets-title {
         margin: 0 0 27px;
@@ -209,11 +213,6 @@
         gap: 12px;
         color: var(--ah-bone);
     }
-    .vip-opens-note {
-        margin: 33px 0 0;
-        color: var(--ah-ash);
-        font: 400 0.9375rem/1.4 var(--ah-font-sans);
-    }
     /* The two-column body needs 1440 px to give the left column its 744 px, so stack below 1200. */
     @media (max-width: 1199.98px) {
         .vip-tickets-body {
@@ -230,7 +229,7 @@
             flex-direction: column;
             align-items: flex-start;
             gap: 8px;
-            padding: 25px var(--ah-margin);
+            padding: 25px var(--ah-edge);
         }
         .vip-tickets-body,
         .vip-tickets-sold {

@@ -22,6 +22,10 @@
 
     --ah-margin: 64px;
     --ah-gutter: 24px;
+    /* The side space of the one page container: 64px (24px on a phone), and above 1920px wide
+       half of what is left, so content never goes past a centred 1920px column. Nav, footer and
+       .page pad their contents with it; background bars and hero images may run past it. */
+    --ah-edge: max(var(--ah-margin), calc((100vw - 1920px) / 2));
 
     --bs-body-bg: var(--ah-ink);
     --bs-body-bg-rgb: 20, 18, 18;
@@ -59,6 +63,7 @@
 
 html {
     background: var(--ah-ink);
+    scroll-padding-top: 72px;
 }
 
 body {
@@ -154,7 +159,7 @@ input:focus-visible,
 }
 
 .page {
-    padding: 0 var(--ah-margin);
+    padding: 0 var(--ah-edge);
 }
 
 /* The organiser pages bring their own header, side nav and margins. */
@@ -164,8 +169,17 @@ input:focus-visible,
 
 /* Nav bar */
 
+/* The nav and the search band under it stay pinned while the page scrolls under them.
+   Above the page content, below the grain overlay (50), the skip link and the dialogs. */
+.ah-header {
+    position: sticky;
+    top: 0;
+    z-index: 45;
+    background: var(--ah-ink);
+}
+
 .ah-nav {
-    --bs-navbar-padding-x: var(--ah-margin);
+    --bs-navbar-padding-x: var(--ah-edge);
     --bs-navbar-padding-y: 0;
     --bs-navbar-color: var(--ah-bone);
     --bs-navbar-hover-color: var(--ah-signal);
@@ -196,12 +210,6 @@ input:focus-visible,
     letter-spacing: 0.02em;
 }
 
-.ah-brand-tagline {
-    font: 500 0.5625rem/1.2 var(--ah-font-label);
-    letter-spacing: 0.6em;
-    color: var(--ah-ash);
-}
-
 .ah-nav .navbar-nav {
     gap: 40px;
 }
@@ -211,6 +219,19 @@ input:focus-visible,
     letter-spacing: 0.24em;
     text-transform: uppercase;
     transition: color 0.3s ease-out;
+}
+
+/* VIP: the one brass item outside the VIP screens. Brass text, 1px brass outline, no signal red. */
+.ah-nav .nav-link.ah-nav-vip,
+.ah-nav .nav-link.ah-nav-vip:hover,
+.ah-nav .nav-link.ah-nav-vip:focus-visible,
+.ah-nav .nav-link.ah-nav-vip.router-link-active {
+    color: var(--ah-brass);
+}
+
+.ah-nav .nav-link.ah-nav-vip {
+    padding: 7px 12px;
+    border: 1px solid var(--ah-brass);
 }
 
 .ah-nav .ah-nav-account {
@@ -238,6 +259,37 @@ input:focus-visible,
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
+    }
+}
+
+/* Search toggle: square, no fill, ash like the account links. Pressed = 1px bone outline. */
+.ah-search-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--ah-ash);
+    transition: color 0.3s ease-out;
+}
+
+.ah-search-toggle:hover {
+    color: var(--ah-signal);
+}
+
+.ah-search-toggle--open,
+.ah-search-toggle--open:hover {
+    border-color: var(--ah-bone);
+    color: var(--ah-bone);
+}
+
+@media (min-width: 768px) {
+    .ah-search-toggle {
+        margin-left: 24px;
     }
 }
 
@@ -631,7 +683,7 @@ input:focus-visible,
 /* Footer */
 
 .ah-footer {
-    padding: 122px var(--ah-margin) 64px;
+    padding: 122px var(--ah-edge) 64px;
     border-top: 1px solid var(--ah-rule);
     color: var(--ah-ash);
 }
@@ -787,8 +839,8 @@ input:focus-visible,
 .not-found-wave {
     position: absolute;
     top: 50%;
-    left: calc(4px - var(--ah-margin));
-    right: calc(4px - var(--ah-margin));
+    left: calc(4px - var(--ah-edge));
+    right: calc(4px - var(--ah-edge));
     transform: translateY(-50%);
     margin-top: 44px;
     pointer-events: none;
@@ -879,14 +931,15 @@ input:focus-visible,
     grid-template-columns: minmax(568px, 1fr) minmax(380px, 560px);
     align-items: start;
     min-height: 820px;
-    margin-inline: calc(-1 * var(--ah-margin));
+    margin-inline: calc(-1 * var(--ah-edge));
 }
 
 /* Left padding is 220px at 1440 and shrinks to the page margin when the cell is tight.
    The percentage is of the cell width; 504px is the 440px form plus the 64px right padding. */
 .signin-main {
     min-width: 0;
-    padding: 96px var(--ah-margin) 96px clamp(var(--ah-margin), calc(100% - 504px), 220px);
+    padding: 96px var(--ah-margin) 96px
+        max(clamp(var(--ah-margin), calc(100% - 504px), 220px), calc((100% - 440px) / 2));
 }
 
 .signin-head,
@@ -911,6 +964,25 @@ input:focus-visible,
     }
 }
 
+/* 1920 and up: the photo column stays full-bleed to the right edge but also covers the space
+   beside the page column, so its text and credit sit inside that column (the 560px at 1440). */
+@media (min-width: 1920px) {
+    .signin {
+        grid-template-columns: minmax(568px, 1fr) calc(560px + var(--ah-edge) - var(--ah-margin));
+    }
+
+    .signin .signin-photo {
+        align-self: stretch;
+        aspect-ratio: auto !important;
+    }
+
+    /* The photo fills the row instead of setting its height. */
+    .signin .signin-photo .photo-img {
+        position: absolute;
+        inset: 0;
+    }
+}
+
 .signin-photo-text {
     position: absolute;
     left: 40px;
@@ -925,6 +997,11 @@ input:focus-visible,
 
 .signin-title {
     margin: 14px 0 10px;
+}
+
+/* No copy under the title: it takes the copy's gap. */
+.signin-title:last-child {
+    margin-bottom: 32px;
 }
 
 .signin-copy {
@@ -1104,12 +1181,7 @@ input:focus-visible,
 }
 
 .account-title {
-    margin: 12px 0 10px;
-}
-
-.account-copy {
-    margin: 0 0 32px;
-    color: var(--ah-ash);
+    margin: 12px 0 32px;
 }
 
 .account-avatar {
@@ -1543,9 +1615,29 @@ input:focus-visible,
         padding: 8px 0 16px;
     }
 
+    /* The search icon sits next to the menu toggle, left of it. */
+    .ah-search-toggle {
+        order: 1;
+        margin-left: auto;
+        margin-right: 8px;
+    }
+
+    .ah-nav .navbar-toggler {
+        order: 2;
+    }
+
+    .ah-nav .navbar-collapse {
+        order: 3;
+    }
+
     .ah-nav .nav-link {
         align-self: flex-start;
         padding: 16px 0;
+    }
+
+    .ah-nav .nav-link.ah-nav-vip {
+        margin: 9px 0;
+        padding: 7px 12px;
     }
 
     .ah-nav .ah-nav-account {
@@ -1653,4 +1745,12 @@ input:focus-visible,
    The element sets the border width and style; !important beats the component's own colour. */
 .vip-line {
     border-color: var(--ah-brass) !important;
+}
+
+/* Wider than 1440: the account sidebar and its content are centred as one unit in the page column. */
+
+@media (min-width: 1441px) {
+    .account-layout {
+        justify-content: center;
+    }
 }

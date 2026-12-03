@@ -400,28 +400,17 @@ describe("EventDetailPage ticket panel (EBS-32)", () => {
         ]);
     });
 
-    it("puts the total, then BOOK TICKETS, then the footnote, with no hidden classes", async () => {
+    it("puts the total, then BOOK TICKETS, with no footnote and no hidden classes", async () => {
         const { wrapper } = await mountEvent();
         const total = wrapper.get(".booking-total").element;
         const button = wrapper.get(".booking-book").element;
-        const note = wrapper.get(".booking-note").element;
         const follows = (a, b) =>
             Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
         expect(follows(total, button)).toBe(true);
-        expect(follows(button, note)).toBe(true);
+        expect(wrapper.find(".booking-note").exists()).toBe(false);
+        expect(wrapper.get(".booking").text()).not.toContain("All-in price");
         expect(wrapper.get(".booking-book").text()).toBe("Book tickets");
         expect(wrapper.get(".booking-book").classes().join(" ")).not.toContain("d-none");
-    });
-
-    it("footnote is the exact text in Instrument Sans, not mono, on one line", async () => {
-        const { wrapper } = await mountEvent();
-        const note = wrapper.get(".booking-note");
-        expect(note.text()).toBe("All-in price. You won't be charged yet. Sign in to book.");
-        expect(note.classes()).not.toContain("mono");
-        const css = source("components/event/BookingPanel.vue");
-        const rule = css.match(/\.booking-note \{[^}]*\}/)[0];
-        expect(rule).toContain("var(--ah-font-sans)");
-        expect(rule).toContain("white-space: nowrap");
     });
 
     it("CSS holds the Figma sizes: padding 40 / 24, 59px rows, edge-to-edge divider, 56px date", () => {

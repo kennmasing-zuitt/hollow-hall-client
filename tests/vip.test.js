@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mockEvents } from "../src/mocks/events.js";
+import { orderedTiers } from "../src/utils/booking.js";
 import {
     backLabel,
     compareRows,
@@ -15,6 +16,7 @@ import {
     storyTime,
     stripLine,
     tierLine,
+    tierNumber,
     vipTiers,
 } from "../src/utils/vip.js";
 
@@ -68,8 +70,6 @@ describe("VIP helpers", () => {
             ["vip-lounge", "vip"],
             ["vip", "vip"],
         ]);
-        expect(rows[0].summary).toBe("");
-        expect(rows[2].summary).toBe("Own gate");
         expect(rows[2].meta).toBe("TIER 3 · 3 LEFT");
         expect(rows[1].meta).toBe("SOLD OUT");
         expect(rows[1].selectable).toBe(false);
@@ -88,29 +88,34 @@ describe("VIP helpers", () => {
         expect(compareRows(null)).toEqual([]);
     });
 
-    it("compareRows summary: own list, else benefits, else description, else empty", () => {
-        const rows = compareRows(
-            {
-                tiers: [
-                    { id: "a", name: "A", summary: ["One", "Two"], benefits: ["X"] },
-                    { id: "b", name: "B", benefits: ["X", "Y"], description: "Desc" },
-                    { id: "c", name: "C", description: "Desc" },
-                    { id: "d", name: "D" },
-                ],
-            },
-            "",
-            now,
-        );
-        expect(rows.map((r) => r.summary)).toEqual(["One · Two", "X · Y", "Desc", ""]);
+    it("rowMeta: the given tier number, left count and sold out", () => {
+        expect(rowMeta({}, 2)).toBe("TIER 2");
+        expect(rowMeta({ remaining: 38 }, 1)).toBe("TIER 1 · 38 LEFT");
+        expect(rowMeta({ soldOut: true }, 3)).toBe("SOLD OUT");
+        expect(rowMeta({ remaining: 0 }, 3)).toBe("SOLD OUT");
+        expect(rowMeta({ salesEndAt: "2026-12-05T10:00:00+08:00" }, 2)).toBe("TIER 2");
     });
 
-    it("rowMeta: tier number, left count, sold out, and the row position when no sortOrder", () => {
-        expect(rowMeta({ sortOrder: 2 })).toBe("TIER 2");
-        expect(rowMeta({ sortOrder: 1, remaining: 38 })).toBe("TIER 1 · 38 LEFT");
-        expect(rowMeta({ sortOrder: 3, soldOut: true })).toBe("SOLD OUT");
-        expect(rowMeta({ sortOrder: 3, remaining: 0 })).toBe("SOLD OUT");
-        expect(rowMeta({}, 2)).toBe("TIER 3");
-        expect(rowMeta({ sortOrder: 2, salesEndAt: "2026-12-05T10:00:00+08:00" })).toBe("TIER 2");
+    it("tierNumber is the admin order (sortOrder), else the place in the tier list", () => {
+        const tiers = [
+            { id: "ga", sortOrder: 1 },
+            { id: "vip", sortOrder: 2 },
+        ];
+        expect(tierNumber(tiers[0], tiers)).toBe(1);
+        expect(tierNumber(tiers[1], tiers)).toBe(2);
+        // Without sortOrder the list position counts, including a tier that is on request.
+        const plain = [{ id: "sky", onRequest: true }, { id: "ga" }, { id: "vip" }];
+        expect(plain.map((t) => tierNumber(t, plain))).toEqual([1, 2, 3]);
+        expect(compareRows({ tiers: plain }, "", now).map((r) => r.meta)).toEqual([
+            "TIER 2",
+            "TIER 3",
+        ]);
+        // sortOrder wins over the list position.
+        const reversed = [
+            { id: "vip", sortOrder: 2 },
+            { id: "ga", sortOrder: 1 },
+        ];
+        expect(reversed.map((t) => tierNumber(t, reversed))).toEqual([2, 1]);
     });
 
     it("skyboxTier is the first tier on request", () => {
@@ -141,6 +146,55 @@ describe("VIP page hero and price helpers", () => {
         expect(tierLine({ ...vip, remaining: undefined, soldOut: true }, 2, now)).toBe(
             "VIP STANDING · TIER 2 · SOLD OUT",
         );
+    });
+});
+
+describe("VIP tier numbers agree (EBS-49)", () => {
+    it("VIP sorted after GA: the hero label and the row both say TIER 2", () => {
+        const tiers = [
+            { id: "ga", name: "General admission", price: 2500, sortOrder: 1 },
+            { id: "vip", name: "VIP", price: 6500, vip: true, sortOrder: 2 },
+        ];
+        const vip = tiers[1];
+        const row = compareRows({ tiers }, "vip", now).find((r) => r.id === "vip");
+        expect(tierLine(vip, tierNumber(vip, tiers), now)).toBe("VIP · TIER 2");
+        expect(row.meta).toBe("TIER 2");
+    });
+
+    it("without sortOrder the number is the list position, in the hero and the row", () => {
+        const tiers = [
+            { id: "ga", name: "GA" },
+            { id: "vip", name: "VIP", vip: true },
+        ];
+        const row = compareRows({ tiers }, "vip", now).find((r) => r.id === "vip");
+        expect(tierLine(tiers[1], tierNumber(tiers[1], tiers), now)).toBe("VIP · TIER 2");
+        expect(row.meta).toBe("TIER 2");
+    });
+
+    it("every seeded VIP tier gets the same number in the hero label and its row", () => {
+        const withVip = mockEvents.filter(hasVip);
+        expect(withVip.length).toBeGreaterThan(3);
+        for (const e of withVip) {
+            for (const tier of vipTiers(e)) {
+                const row = compareRows(e, tier.id, now).find((r) => r.id === tier.id);
+                const label = tierLine(tier, tierNumber(tier, e.tiers), now);
+                const heroNumber = label.match(/TIER (\d+)/)?.[1];
+                // A sold-out row says only "SOLD OUT" (Figma), so it has no number to compare.
+                if (row.meta === "SOLD OUT") continue;
+                const rowNumber = row.meta.match(/TIER (\d+)/)?.[1];
+                expect(heroNumber, `event ${e.id}`).toBe(rowNumber);
+            }
+        }
+    });
+
+    it("the event page tier list (admin order) shows the same numbers as the rows", () => {
+        for (const e of mockEvents.filter((ev) => ev.tiers?.length)) {
+            const ordered = orderedTiers(e.tiers);
+            ordered.forEach((tier, index) => {
+                if (tier.onRequest) return;
+                expect(tierNumber(tier, e.tiers), `event ${e.id} ${tier.id}`).toBe(index + 1);
+            });
+        }
     });
 });
 

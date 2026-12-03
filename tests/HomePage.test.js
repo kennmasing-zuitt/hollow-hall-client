@@ -167,14 +167,15 @@ describe("HomePage", () => {
         expect(router.currentRoute.value.params.id).toBe(id);
     });
 
-    it("shows at most 2 Tonight cards and 3 This week cards, in one grid each", async () => {
+    it("shows at most 2 Tonight cards and 4 This week cards, in one grid each", async () => {
         const { wrapper } = await mountHome();
         const tonight = wrapper.findAll(".home-tonight .event-card");
         const week = wrapper.findAll(".home-week .event-card");
         expect(tonight.length).toBeGreaterThan(0);
         expect(tonight.length).toBeLessThanOrEqual(2);
         expect(week.length).toBeGreaterThan(0);
-        expect(week.length).toBeLessThanOrEqual(3);
+        // The fourth is for the four-column row; CSS hides it below 1440px.
+        expect(week.length).toBeLessThanOrEqual(4);
         for (const card of tonight) expect(card.classes()).toContain("event-card--horizontal");
         for (const card of week) expect(card.classes()).not.toContain("event-card--horizontal");
     });

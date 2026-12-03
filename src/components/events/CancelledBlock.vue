@@ -41,7 +41,7 @@
     }
     @media (min-width: 1104px) {
         .cancelled-grid {
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(3, minmax(0, 1fr));
         }
     }
 </style>

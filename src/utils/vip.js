@@ -30,22 +30,26 @@ const isSoldOut = (tier) =>
 // The first tier that is sold by enquiry only (the Skybox), or null.
 export const skyboxTier = (event) => (event?.tiers ?? []).find((tier) => tier.onRequest) ?? null;
 
+// The number in every "TIER n" on the VIP page: the tier's admin order (`sortOrder`), else its
+// place in the event's tier list (from 1). The hero label and the rows both use this.
+export function tierNumber(tier, tiers = []) {
+    if (Number.isFinite(tier?.sortOrder)) return tier.sortOrder;
+    return (
+        Math.max(
+            0,
+            tiers.findIndex((t) => t.id === tier?.id),
+        ) + 1
+    );
+}
+
 // The small line under the price in a "Three ways in" row: "TIER 1 · 38 LEFT", "SOLD OUT".
-// "TIER n" is the tier's admin order (`sortOrder`); `index` (from 0) is used when it has none.
+// `number` is the tier's number (see tierNumber).
 // Unlike tierMeta this never adds "SALES END ...": the Figma rows do not show it.
-export function rowMeta(tier, index = 0) {
+export function rowMeta(tier, number = 1) {
     if (isSoldOut(tier)) return "SOLD OUT";
-    const number = Number.isFinite(tier?.sortOrder) ? tier.sortOrder : index + 1;
     const parts = [`TIER ${number}`];
     if (Number.isFinite(tier?.remaining)) parts.push(`${tier.remaining} LEFT`);
     return parts.join(" · ");
-}
-
-// The one-line summary under a row name: the tier's own `summary` list, else its benefits, else
-// its description, joined with " · ".
-function rowSummary(tier) {
-    const list = [tier.summary, tier.benefits].find((items) => items?.length);
-    return list ? list.join(" · ") : (tier.description ?? "");
 }
 
 // Rows for the "Three ways in" list, in the order the event lists its tiers. Tiers sold by
@@ -53,9 +57,10 @@ function rowSummary(tier) {
 // kind: "ga" | "vip" | "other".
 // cta: "selected" (the tier picked on the page), "ga" (Choose GA), "waitlist" (sold out) or null.
 export function compareRows(event, selectedId = "", now = new Date()) {
-    return (event?.tiers ?? [])
+    const all = event?.tiers ?? [];
+    return all
         .filter((tier) => !tier.onRequest)
-        .map((tier, index) => {
+        .map((tier) => {
             let kind = "other";
             if (tier.id === GA_TIER_ID) kind = "ga";
             else if (isVipTier(tier)) kind = "vip";
@@ -74,8 +79,7 @@ export function compareRows(event, selectedId = "", now = new Date()) {
                 selectable,
                 selected,
                 soldOut,
-                summary: rowSummary(tier),
-                meta: rowMeta(tier, index),
+                meta: rowMeta(tier, tierNumber(tier, all)),
                 cta,
             };
         });
@@ -118,8 +122,8 @@ export function backLabel(event) {
     return lead && !title.includes(lead) ? `${lead} · ${title}` : title;
 }
 
-// The label over the VIP price: "VIP STANDING · TIER 1 · 38 LEFT". `number` is the tier's place
-// among the VIP tiers, from 1.
+// The label over the VIP price: "VIP STANDING · TIER 2 · 38 LEFT". `number` is the tier's number
+// (see tierNumber), the same one its "Three ways in" row shows.
 export const tierLine = (tier, number = 1, now = new Date()) =>
     `${String(tier?.name ?? "").toUpperCase()} · ${tierMeta(tier, number - 1, now)}`;
 

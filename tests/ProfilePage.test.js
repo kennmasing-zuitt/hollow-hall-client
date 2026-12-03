@@ -63,15 +63,12 @@ describe("ProfilePage", () => {
 
     it("has the four fields, no email, and the intro line", async () => {
         const { wrapper } = await openProfile();
-        expect(wrapper.findAll("form input").map((i) => i.attributes("name"))).toEqual([
-            "firstName",
-            "lastName",
-            "mobile",
-            "city",
-        ]);
+        expect(
+            wrapper.findAll("form:not([role=search]) input").map((i) => i.attributes("name")),
+        ).toEqual(["firstName", "lastName", "mobile", "city"]);
         expect(wrapper.find("input[name=email]").exists()).toBe(false);
         expect(wrapper.text()).not.toContain("You sign in with this email");
-        expect(wrapper.get(".account-copy").text()).toBe("This name goes on your tickets.");
+        expect(wrapper.find(".account-copy").exists()).toBe(false);
         expect(wrapper.get(".account-avatar").text()).toBe("KM");
     });
 
@@ -141,7 +138,7 @@ describe("ProfilePage", () => {
         const { wrapper, router } = await openProfile();
         await type(wrapper, "firstName", "Anna");
         await type(wrapper, "city", "  Taguig ");
-        await wrapper.get("form").trigger("submit");
+        await wrapper.get("form:not([role=search])").trigger("submit");
         await flushPromises();
 
         const patch = seen.find((c) => c.method === "patch");
@@ -170,7 +167,7 @@ describe("ProfilePage", () => {
     it("shows a field error for a bad mobile number and does not save", async () => {
         const { wrapper } = await openProfile();
         await type(wrapper, "mobile", "12345");
-        await wrapper.get("form").trigger("submit");
+        await wrapper.get("form:not([role=search])").trigger("submit");
         await flushPromises();
         expect(wrapper.get("#profile-mobile-error").text()).toContain("Philippine mobile");
         expect(wrapper.text()).not.toContain("Saved");
@@ -186,7 +183,7 @@ describe("ProfilePage", () => {
             return original(config);
         };
         await type(wrapper, "city", "Taguig");
-        await wrapper.get("form").trigger("submit");
+        await wrapper.get("form:not([role=search])").trigger("submit");
         await flushPromises();
         expect(wrapper.find("#profile-firstName-error").exists()).toBe(true);
         expect(wrapper.text()).not.toContain("Saved");
@@ -242,7 +239,7 @@ describe("ProfilePage", () => {
         await signOut.trigger("click");
         await flushPromises();
         expect(useAuthStore().isSignedIn).toBe(true);
-        expect(wrapper.find("form").exists()).toBe(true);
+        expect(wrapper.find("form:not([role=search])").exists()).toBe(true);
     });
 
     it("warns before the tab closes only while there are unsaved changes", async () => {

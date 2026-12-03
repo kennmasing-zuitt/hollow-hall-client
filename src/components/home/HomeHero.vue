@@ -16,11 +16,6 @@
     const soldOut = computed(() => isSoldOut(props.event));
     const photo = computed(() => props.event.photo ?? null);
 
-    // TODO(EBS-29): `tagline` is a guess until the API sends it.
-    const label = computed(() =>
-        props.event.tagline ? `Featured · ${props.event.tagline} /` : "Featured /",
-    );
-
     const lines = computed(() => splitTitle(props.event.title));
 
     // The stat strip shows the venue name only ("SMDC Festival Grounds"), not the city.
@@ -30,7 +25,6 @@
 <template>
     <section class="hero" aria-label="Featured event">
         <div class="hero-media">
-            <div class="hero-label label">{{ label }}</div>
             <EventPhoto
                 place="hero"
                 ratio="1312 / 520"
@@ -117,6 +111,18 @@
     .hero-book {
         flex: none;
     }
+    /* 1920 and up: the photo is 1920x800 and may run past the page column (it is centred and
+       never wider than the window). */
+    @media (min-width: 1920px) {
+        .hero-media {
+            width: min(1920px, calc(100% + 2 * var(--ah-edge)));
+            margin-inline: calc((100% - min(1920px, 100% + 2 * var(--ah-edge))) / 2);
+            --photo-inset-x: calc(var(--ah-edge) - (100vw - 100%) / 2 + 24px);
+        }
+        .hero-media :deep(figure.photo) {
+            aspect-ratio: 1920 / 800 !important;
+        }
+    }
     @media (max-width: 1199.98px) {
         .hero-title {
             margin-top: -13.9vw;
@@ -126,11 +132,6 @@
         }
     }
     @media (max-width: 767.98px) {
-        /* The credit takes the first line inside the photo, the label sits under it. */
-        .hero-label {
-            top: 42px;
-            left: 24px;
-        }
         .hero-media :deep(.photo) {
             aspect-ratio: 342 / 400 !important;
         }

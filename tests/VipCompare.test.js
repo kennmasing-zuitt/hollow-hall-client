@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { mockEvents } from "../src/mocks/events.js";
@@ -41,15 +42,10 @@ describe("VipCompare rows", () => {
         expect(wrapper.find("[data-kind=request]").exists()).toBe(false);
     });
 
-    it("shows the summaries, prices and meta from Figma", async () => {
+    it("shows the prices and meta from Figma, with no summary line", async () => {
         const wrapper = await mountCompare();
         const rows = wrapper.findAll(".vip-row");
-        const summaries = rows.map((r) => r.get(".vip-row-summary").text());
-        expect(summaries).toEqual([
-            "Festival grounds · All stages · Food village",
-            "Front pit · Gate 1 · VIP bar and restrooms · Soundcheck · Merch pack",
-            "Raised section · Own bars",
-        ]);
+        expect(wrapper.find(".vip-row-summary").exists()).toBe(false);
         expect(rows.map((r) => r.get(".vip-row-amount").text())).toEqual(
             [2500, 12500, 7800].map(formatPrice),
         );
@@ -70,6 +66,19 @@ describe("VipCompare rows", () => {
         expect(selected).toHaveLength(1);
         expect(rows[1].get(".vip-row-selected").text()).toBe("Selected above");
         expect(rows[1].find(".text-link").exists()).toBe(false);
+    });
+
+    it("the selected row is a brass line on the left and at the bottom, no top or right edge", () => {
+        const source = readFileSync("src/components/vip/VipCompare.vue", "utf8");
+        const rule = source.match(/\.vip-row\.is-selected \{([^}]*)\}/)[1];
+        expect(rule).toContain("border-top: 0");
+        expect(rule).toContain("border-right: 0");
+        expect(rule).toContain("border-left: 2px solid");
+        // The bottom stays the 1px row border; the brass colour comes from .vip-line on all sides.
+        expect(rule).not.toContain("border-bottom");
+        expect(rule).not.toContain("margin-top");
+        const css = readFileSync("src/styles/amplified-hollow.css", "utf8");
+        expect(css).toMatch(/\.vip-line \{\s*border-color: var\(--ah-brass\) !important;/);
     });
 
     it("dims the sold-out row only", async () => {

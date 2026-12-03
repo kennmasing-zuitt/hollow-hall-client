@@ -24,6 +24,5 @@
                 ><PriceText :amount="total"
             /></span>
         </div>
-        <p class="ts-note mono">All-in price. Fees included.</p>
     </aside>
 </template>
