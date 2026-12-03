@@ -63,36 +63,146 @@ afterEach(() => {
     document.body.style.overflow = "";
 });
 
+const chips = (wrapper) => wrapper.findAll("[data-test=filter-chip]");
+const chipLabels = (wrapper) => chips(wrapper).map((chip) => chip.find("button").text());
+// Open the chip's menu and pick an option by its text.
+async function choose(wrapper, chipIndex, optionText) {
+    await chips(wrapper)[chipIndex].find("button").trigger("click");
+    const option = chips(wrapper)
+        [chipIndex].findAll("[role=option]")
+        .find((o) => o.text() === optionText);
+    await option.trigger("click");
+    await settle();
+}
+
 describe("Admin bookings list", () => {
-    it("shows reference, buyer, event, time, tickets, total and status for each booking", async () => {
-        const { wrapper } = await open();
+    it("shows the seven Figma rows for the last 7 days, with every column", async () => {
+        const { wrapper, router } = await open();
         const headers = wrapper.find(".bookings-columns").text();
         for (const name of ["Booking", "Buyer", "Event", "Booked", "Tickets", "Total", "Status"]) {
             expect(headers).toContain(name);
         }
 
-        expect(rows(wrapper)).toHaveLength(12);
-        const row = rowFor(wrapper, "HB-261202-1204");
+        expect(refs(wrapper)).toEqual([
+            "HB-260418-0731",
+            "HB-260418-0730",
+            "ENQ-260418-0093",
+            "HB-260419-1188",
+            "HB-260430-0042",
+            "HB-260418-0712",
+            "HB-260509-0112",
+        ]);
+        // The default is the last 7 days, so the address stays clean.
+        expect(currentQuery(router)).toEqual({});
+
+        const row = rowFor(wrapper, "HB-260418-0730");
         expect(row.find("[data-test=row-name]").text()).toBe("Andrea Santos");
         expect(row.find("[data-test=row-email]").text()).toBe("andrea.s@example.com");
-        expect(row.find("[data-test=row-event]").text()).toBe("WAKAS AT SIMULA");
+        expect(row.find("[data-test=row-event]").text()).toBe("SB19 · Wakas at Simula");
         expect(row.find("[data-test=row-tickets]").text()).toBe("2 × VIP");
         expect(row.find("[data-test=row-total]").text()).toBe("₱25,000");
-        expect(row.find("[data-test=row-booked]").text()).toMatch(
-            /^[A-Z]{3}, [A-Z]{3} \d{1,2} · \d{2}:\d{2} PHT$/,
-        );
+        expect(row.find("[data-test=row-booked]").text()).toBe("APR 1 · 20:58");
         expect(row.find("[data-test=row-status]").text()).toBe("Confirmed");
-        expect(wrapper.find("[data-test=bookings-count]").text()).toBe(
-            "32 bookings · newest first",
+    });
+
+    it("shows the toolbar: search with icon, Buyers on, Attendees off, outlined Export CSV", async () => {
+        const { wrapper } = await open();
+        expect(wrapper.find(".filters-search .bi-search").exists()).toBe(true);
+        expect(wrapper.find("#bookings-search").attributes("placeholder")).toBe(
+            "Search booking no., email or name",
+        );
+        const [buyers, attendees] = wrapper.findAll("[data-test=segment-toggle] button");
+        expect(buyers.text()).toBe("Buyers");
+        expect(buyers.classes()).toContain("is-active");
+        expect(attendees.text()).toBe("Attendees");
+        expect(attendees.classes()).not.toContain("is-active");
+
+        const exportButton = wrapper.get("[data-test=export-csv]");
+        expect(exportButton.classes()).toContain("btn-outline");
+        expect(exportButton.classes()).not.toContain("btn-primary");
+        // The organiser Create event button is outlined here too (red only on Events).
+        const create = wrapper.get("[data-test=admin-create]");
+        expect(create.classes()).toContain("btn-outline");
+        expect(create.classes()).not.toContain("btn-primary");
+    });
+
+    it("lets Attendees be pressed but keeps the list on buyers (mock)", async () => {
+        const { wrapper } = await open();
+        const [buyers, attendees] = wrapper.findAll("[data-test=segment-toggle] button");
+        await attendees.trigger("click");
+        expect(attendees.attributes("aria-pressed")).toBe("true");
+        expect(buyers.attributes("aria-pressed")).toBe("false");
+        expect(wrapper.find("[role=status]").text()).toContain("not available yet");
+        expect(rows(wrapper)).toHaveLength(7);
+    });
+
+    it("has three chips and no select, and the count shares their row", async () => {
+        const { wrapper } = await open();
+        expect(wrapper.find("select").exists()).toBe(false);
+        expect(chipLabels(wrapper).map((t) => t.replace("▾", "").trim())).toEqual([
+            "Event: All",
+            "Last 7 days",
+            "Status: All",
+        ]);
+        const [event, date, status] = chips(wrapper);
+        expect(date.find("button").classes()).toContain("is-active");
+        expect(event.find("button").classes()).not.toContain("is-active");
+        expect(status.find("button").classes()).not.toContain("is-active");
+
+        const count = wrapper.get("[data-test=bookings-count]");
+        expect(count.text()).toBe("7 OF 2,418 · NEWEST FIRST");
+        // Chips and count sit in one row.
+        expect(count.element.closest(".filters-chips")).toBe(
+            event.element.closest(".filters-chips"),
         );
     });
 
-    it("shows pagination and moves to page 2", async () => {
-        const { wrapper, router } = await open("/admin/bookings?page=2");
+    it("shows the needs-a-reply note and the demo link, and no pagination", async () => {
+        const { wrapper } = await open();
+        expect(wrapper.get("[data-test=needs-reply]").text()).toBe(
+            "NEEDS A REPLY: 1 MESSAGE · 1 SKYBOX ENQUIRY",
+        );
+        expect(wrapper.get("[data-test=demo-no-results]").text()).toBe(
+            "Demo: search with no results →",
+        );
+        expect(wrapper.find("nav[aria-label=Pagination]").exists()).toBe(false);
+        expect(wrapper.find(".pagination").exists()).toBe(false);
+    });
+
+    it("the demo link shows the no-results state", async () => {
+        const { wrapper, router } = await open();
+        await wrapper.get("[data-test=demo-no-results]").trigger("click");
+        await settle(400);
+        expect(currentQuery(router).q).toBe("zzzz");
+        expect(rows(wrapper)).toHaveLength(0);
+        expect(wrapper.text()).toContain("No bookings found");
+        expect(wrapper.get("[data-test=bookings-count]").text()).toBe("0 OF 2,418 · NEWEST FIRST");
+    });
+
+    it("shows one status look per row and links an enquiry to the enquiry", async () => {
+        const { wrapper } = await open();
+        const statusOf = (ref) => rowFor(wrapper, ref).get("[data-test=row-status]");
+        expect(statusOf("HB-260418-0731").classes()).toContain("is-message");
+        expect(statusOf("HB-260418-0731").text()).toBe("Message");
+        expect(statusOf("HB-260418-0730").classes()).toContain("is-confirmed");
+        expect(statusOf("ENQ-260418-0093").classes()).toContain("is-enquiry");
+        expect(statusOf("HB-260418-0712").classes()).toContain("is-pending");
+        expect(statusOf("HB-260509-0112").classes()).toContain("is-cancelled");
+
+        const enquiry = rowFor(wrapper, "ENQ-260418-0093");
+        expect(enquiry.get("[data-test=row-tickets]").text()).toBe("6 guests");
+        expect(enquiry.get("[data-test=row-total]").text()).toBe("On request");
+        expect(enquiry.get("[data-test=row-event]").text()).toBe("SB19 · Skybox");
+        expect(enquiry.get("a").attributes("href")).toBe("/admin/enquiries/ENQ-260418-0093");
+        expect(rowFor(wrapper, "HB-260509-0112").get("[data-test=row-total]").text()).toBe("Free");
+    });
+
+    it("moves an old ?page= link to the first page and keeps no page controls", async () => {
+        const { wrapper } = await open("/admin/bookings?page=2&date=all");
         expect(rows(wrapper)).toHaveLength(12);
-        expect(refs(wrapper)).not.toContain("HB-261202-1204");
-        expect(router.currentRoute.value.query.page).toBe("2");
-        expect(wrapper.find("nav[aria-label=Pagination]").exists()).toBe(true);
+        // Page 1 again: the Figma sample is dated April, so it comes after the newer seeds.
+        expect(refs(wrapper)).not.toContain("HB-251120-0210");
+        expect(wrapper.find("nav[aria-label=Pagination]").exists()).toBe(false);
     });
 
     it("searches by name after the typing pause and keeps it in the address", async () => {
@@ -103,8 +213,8 @@ describe("Admin bookings list", () => {
         await settle(400);
 
         expect(currentQuery(router).q).toBe("Miguel");
-        expect(refs(wrapper)).toEqual(["HB-261202-1189"]);
-        expect(wrapper.find("[data-test=bookings-count]").text()).toBe("1 booking · newest first");
+        expect(refs(wrapper)).toEqual(["HB-260419-1188"]);
+        expect(wrapper.find("[data-test=bookings-count]").text()).toBe("1 OF 2,418 · NEWEST FIRST");
     });
 
     it("searches by reference and by email", async () => {
@@ -113,44 +223,61 @@ describe("Admin bookings list", () => {
         await settle(400);
         expect(refs(wrapper)).toEqual(["HB-260418-0731"]);
 
-        await wrapper.find("#bookings-search").setValue("tina.garcia@example.com");
+        await wrapper.find("#bookings-search").setValue("bea.cruz@example.com");
         await settle(400);
-        expect(refs(wrapper)).toEqual(["HB-261124-0902"]);
+        expect(refs(wrapper)).toEqual(["HB-260430-0042"]);
     });
 
-    it("filters by status, event and date, and goes back to page 1", async () => {
-        const { wrapper, router } = await open("/admin/bookings?page=2");
+    it("filters by status, event and date through the chips", async () => {
+        const { wrapper, router } = await open();
 
-        await wrapper.find("#bookings-status").setValue("failed");
-        await settle();
-        expect(currentQuery(router)).toEqual({ status: "failed" });
-        expect(rows(wrapper).length).toBeGreaterThan(0);
-        for (const row of rows(wrapper)) {
-            expect(row.find("[data-test=row-status]").text()).toBe("Failed");
-        }
+        await choose(wrapper, 2, "Cancelled");
+        expect(currentQuery(router)).toEqual({ status: "cancelled" });
+        expect(refs(wrapper)).toEqual(["HB-260509-0112"]);
+        expect(chips(wrapper)[2].find("button").classes()).toContain("is-active");
+        expect(chipLabels(wrapper)[2]).toContain("Status: Cancelled");
 
-        await wrapper.find("#bookings-event").setValue("1");
-        await settle();
-        expect(currentQuery(router)).toEqual({ status: "failed", event: "1" });
+        await choose(wrapper, 2, "All");
+        await choose(wrapper, 0, "BINI");
+        expect(currentQuery(router)).toEqual({ event: "2" });
+        expect(refs(wrapper)).toEqual(["HB-260419-1188"]);
+        expect(chips(wrapper)[0].find("button").classes()).toContain("is-active");
 
-        await wrapper.find("#bookings-event").setValue("");
-        await settle();
-        await wrapper.find("#bookings-status").setValue("");
-        await settle();
-        await wrapper.find("#bookings-date").setValue("7d");
-        await settle();
-        expect(currentQuery(router)).toEqual({ date: "7d" });
-        expect(rows(wrapper).length).toBeGreaterThan(0);
-        // Some of the 32 bookings are older than a week.
-        const total = Number(wrapper.find("[data-test=bookings-count]").text().split(" ")[0]);
-        expect(total).toBeGreaterThan(0);
-        expect(total).toBeLessThan(32);
+        await choose(wrapper, 0, "All events");
+        await choose(wrapper, 1, "Any time");
+        expect(currentQuery(router)).toEqual({ date: "all" });
+        expect(rows(wrapper)).toHaveLength(12);
+        expect(chips(wrapper)[1].find("button").classes()).not.toContain("is-active");
+        expect(wrapper.find("[data-test=bookings-count]").text()).toBe(
+            "12 OF 2,418 · NEWEST FIRST",
+        );
+
+        await choose(wrapper, 1, "Last 7 days");
+        expect(currentQuery(router)).toEqual({});
+        expect(rows(wrapper)).toHaveLength(7);
     });
 
-    it("offers every event that has bookings in the Event filter", async () => {
+    it("offers Message and Enquiry in the Status menu, in Figma order", async () => {
         const { wrapper } = await open();
-        const options = wrapper.findAll("#bookings-event option").map((o) => o.text());
+        await chips(wrapper)[2].find("button").trigger("click");
+        expect(
+            chips(wrapper)[2]
+                .findAll("[role=option]")
+                .map((o) => o.text()),
+        ).toEqual(["All", "Message", "Confirmed", "Enquiry", "Pending", "Failed", "Cancelled"]);
+        await chips(wrapper)[2].findAll("[role=option]")[1].trigger("click");
+        await settle();
+        expect(refs(wrapper)).toEqual(["HB-260418-0731"]);
+    });
+
+    it("offers every event that has bookings in the Event chip", async () => {
+        const { wrapper } = await open();
+        await chips(wrapper)[0].find("button").trigger("click");
+        const options = chips(wrapper)[0]
+            .findAll("[role=option]")
+            .map((o) => o.text());
         expect(options[0]).toBe("All events");
+        expect(options).toContain("SB19 · Wakas at Simula");
         expect(options).toContain("WAKAS AT SIMULA");
         expect(options).toContain("Midnight Static");
     });
@@ -172,7 +299,7 @@ describe("Admin bookings list", () => {
         await settle();
         expect(currentQuery(router)).toEqual({});
         expect(wrapper.find("#bookings-search").element.value).toBe("");
-        expect(rows(wrapper)).toHaveLength(12);
+        expect(rows(wrapper)).toHaveLength(7);
     });
 
     it("shows an error with Try again when the list cannot load", async () => {
@@ -184,7 +311,7 @@ describe("Admin bookings list", () => {
         await retry.trigger("click");
         await settle();
         expect(spy).toHaveBeenCalledTimes(2);
-        expect(rows(wrapper)).toHaveLength(12);
+        expect(rows(wrapper)).toHaveLength(7);
     });
 
     it("has a Bookings link in the organiser navigation", async () => {
@@ -194,11 +321,40 @@ describe("Admin bookings list", () => {
     });
 });
 
+describe("Admin bookings list on a phone (Figma 103-3873)", () => {
+    it("shows the 5 newest rows and counts 5", async () => {
+        const { wrapper } = await open("/admin/bookings", { narrow: true });
+        expect(refs(wrapper)).toEqual([
+            "HB-260418-0731",
+            "HB-260418-0730",
+            "ENQ-260418-0093",
+            "HB-260419-1188",
+            "HB-260430-0042",
+        ]);
+        expect(wrapper.get("[data-test=bookings-count]").text()).toBe("5 OF 2,418 · NEWEST FIRST");
+    });
+
+    it("has the shorter search text, the toggle, Export CSV, the chips, the note and the link", async () => {
+        const { wrapper } = await open("/admin/bookings", { narrow: true });
+        expect(wrapper.find("#bookings-search").attributes("placeholder")).toBe(
+            "Booking no., email or name",
+        );
+        expect(wrapper.findAll("[data-test=segment-toggle] button")).toHaveLength(2);
+        expect(wrapper.find("[data-test=export-csv]").exists()).toBe(true);
+        // The chips keep the same order in the page; CSS puts the date first on a phone.
+        expect(chips(wrapper)).toHaveLength(3);
+        expect(chips(wrapper)[1].classes()).toContain("chip-date");
+        expect(wrapper.get("[data-test=needs-reply]").exists()).toBe(true);
+        expect(wrapper.get("[data-test=demo-no-results]").exists()).toBe(true);
+        expect(wrapper.find("select").exists()).toBe(false);
+    });
+});
+
 describe("Admin booking details on a wide screen", () => {
     it("opens a drawer over the list and closes it with Esc, keeping the search", async () => {
         const { wrapper, router } = await open("/admin/bookings?status=confirmed");
-        const link = rowFor(wrapper, "HB-261202-1204").find("a");
-        expect(link.attributes("href")).toBe("/admin/bookings/HB-261202-1204?status=confirmed");
+        const link = rowFor(wrapper, "HB-260418-0730").find("a");
+        expect(link.attributes("href")).toBe("/admin/bookings/HB-260418-0730?status=confirmed");
 
         await link.trigger("click");
         await settle();
@@ -206,18 +362,18 @@ describe("Admin booking details on a wide screen", () => {
 
         const dialog = wrapper.find("[role=dialog]");
         expect(dialog.attributes("aria-modal")).toBe("true");
-        expect(dialog.text()).toContain("HB-261202-1204");
+        expect(dialog.text()).toContain("HB-260418-0730");
         expect(dialog.find("[data-test=details-buyer]").text()).toBe("Andrea Santos");
         expect(dialog.find("[data-test=details-email]").text()).toBe("andrea.s@example.com");
-        expect(dialog.find("[data-test=details-event]").text()).toBe("WAKAS AT SIMULA");
-        expect(dialog.find("[data-test=details-tickets]").text()).toBe("2 × VIP standing");
+        expect(dialog.find("[data-test=details-event]").text()).toBe("SB19 · Wakas at Simula");
+        expect(dialog.find("[data-test=details-tickets]").text()).toBe("2 × VIP");
         expect(dialog.find("[data-test=details-paid]").text()).toBe(
-            "₱25,000 · GCash · ref 1204 1202",
+            "₱25,000 · GCash · ref 7730 0418",
         );
         expect(dialog.text()).toContain("History");
         expect(dialog.text()).toContain("Confirmed");
         // The list is still there behind it.
-        expect(rows(wrapper)).toHaveLength(12);
+        expect(rows(wrapper)).toHaveLength(3);
         expect(document.body.style.overflow).toBe("hidden");
 
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
@@ -226,7 +382,7 @@ describe("Admin booking details on a wide screen", () => {
         expect(router.currentRoute.value.name).toBe("AdminBookings");
         expect(currentQuery(router)).toEqual({ status: "confirmed" });
         expect(document.body.style.overflow).toBe("");
-        expect(rows(wrapper)).toHaveLength(12);
+        expect(rows(wrapper)).toHaveLength(3);
     });
 
     it("opens from a direct link, focuses Close, and closes from the scrim", async () => {
@@ -242,21 +398,21 @@ describe("Admin booking details on a wide screen", () => {
 
     it("closes with the Close button and puts focus back on the row", async () => {
         const { wrapper } = await open();
-        await rowFor(wrapper, "HB-261202-1204").find("a").trigger("click");
+        await rowFor(wrapper, "HB-260418-0730").find("a").trigger("click");
         await settle();
 
         const close = wrapper.find("[role=dialog] button");
         await close.trigger("click");
         await settle();
         expect(wrapper.find("[role=dialog]").exists()).toBe(false);
-        expect(document.activeElement.dataset.ref).toBe("HB-261202-1204");
+        expect(document.activeElement.dataset.ref).toBe("HB-260418-0730");
     });
 
     it("says the booking was not found for an unknown reference", async () => {
         const { wrapper } = await open("/admin/bookings/HB-000000-0000");
         const dialog = wrapper.find("[role=dialog]");
         expect(dialog.text()).toContain("Booking not found");
-        expect(rows(wrapper)).toHaveLength(12);
+        expect(rows(wrapper)).toHaveLength(7);
     });
 });
 
@@ -265,13 +421,13 @@ describe("Admin booking details on a narrow screen", () => {
         const { wrapper, router } = await open("/admin/bookings?status=confirmed", {
             narrow: true,
         });
-        await rowFor(wrapper, "HB-261202-1204").find("a").trigger("click");
+        await rowFor(wrapper, "HB-260418-0730").find("a").trigger("click");
         await settle();
 
         expect(wrapper.find("[role=dialog]").exists()).toBe(false);
         expect(rows(wrapper)).toHaveLength(0);
         const screen = wrapper.find("[data-test=booking-screen]");
-        expect(screen.find("h1").text()).toBe("HB-261202-1204");
+        expect(screen.find("h1").text()).toBe("HB-260418-0730");
         expect(screen.find("[data-test=details-buyer]").text()).toBe("Andrea Santos");
 
         const back = screen.findAll("a").find((a) => a.text() === "← Bookings");
@@ -300,7 +456,12 @@ describe("Admin bookings: Export CSV (EBS-21)", () => {
         await settle();
 
         expect(exportSpy).toHaveBeenCalledTimes(1);
-        expect(exportSpy).toHaveBeenCalledWith({ q: "example.com", status: "confirmed" });
+        // The date is always spelled out, and there is no page.
+        expect(exportSpy).toHaveBeenCalledWith({
+            q: "example.com",
+            status: "confirmed",
+            date: "7d",
+        });
         expect(download.downloadText).toHaveBeenCalledTimes(1);
         const [filename, csv] = download.downloadText.mock.calls[0];
         expect(filename).toMatch(/^hollow-hall-bookings-\d{4}-\d{2}-\d{2}\.csv$/);
