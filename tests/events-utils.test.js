@@ -5,6 +5,7 @@ import {
     FEW_LEFT_THRESHOLD,
     groupByWhen,
     isCancelled,
+    isFewLeft,
     isSoldOut,
     lowestPrice,
     pickHero,
@@ -219,5 +220,36 @@ describe("mock events", () => {
         const labels = mockEvents.map((e) => cardChip(e)?.label);
         expect(labels).toContain("FREE");
         expect(labels.some((l) => l?.startsWith("FROM ₱"))).toBe(true);
+    });
+});
+
+describe("isFewLeft", () => {
+    const at = "2026-12-05T20:00:00+08:00";
+    const make = (extra) => event("e", at, extra);
+
+    it("is true when the cheapest open tier is at or under the threshold", () => {
+        expect(isFewLeft(make({ tiers: [{ price: 800, remaining: FEW_LEFT_THRESHOLD }] }))).toBe(
+            true,
+        );
+        expect(isFewLeft(make({ tiers: [{ price: 800, remaining: 30 }] }))).toBe(true);
+    });
+
+    it("is true for the fewLeft flag on an open event", () => {
+        expect(isFewLeft(make({ fewLeft: true, tiers: [{ price: 700 }] }))).toBe(true);
+    });
+
+    it("is false for sold out, cancelled, and plentiful or free events", () => {
+        const soldOut = make({
+            soldOut: true,
+            fewLeft: true,
+            tiers: [{ price: 800, remaining: 3 }],
+        });
+        const cancelled = make({ status: "cancelled", tiers: [{ price: 800, remaining: 3 }] });
+        const plenty = make({ tiers: [{ price: 800, remaining: FEW_LEFT_THRESHOLD + 1 }] });
+        expect(isFewLeft(soldOut)).toBe(false);
+        expect(isFewLeft(cancelled)).toBe(false);
+        expect(isFewLeft(plenty)).toBe(false);
+        expect(isFewLeft(make({ tiers: [{ price: 0 }] }))).toBe(false);
+        expect(isFewLeft(make({ tiers: [] }))).toBe(false);
     });
 });

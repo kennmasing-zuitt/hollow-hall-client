@@ -160,6 +160,19 @@ describe("Home Later this month (EBS-29)", () => {
         ]);
     });
 
+    it("shows price, few left and no sold-out chip in the right column", async () => {
+        const wrapper = await mountHome();
+        const later = wrapper.findAll(".home .event-row");
+        expect(later.map((row) => flat(row.get(".event-row-status").text()))).toEqual([
+            "₱800Few left",
+            "₱1,200",
+            "₱300",
+        ]);
+        expect(wrapper.get("#h-later").element.parentElement.querySelector(".chip-sold-out")).toBe(
+            null,
+        );
+    });
+
     it("sets the date as a short day over the clock time", async () => {
         const wrapper = await mountHome();
         for (const row of wrapper.findAll(".home .event-row")) {

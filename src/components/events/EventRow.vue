@@ -2,7 +2,7 @@
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
     import { formatClock, formatShortDate, formatTime } from "../../utils/format.js";
-    import { isCancelled, isSoldOut, lowestPrice } from "../../utils/events.js";
+    import { isCancelled, isFewLeft, isSoldOut, lowestPrice } from "../../utils/events.js";
     import DateTime from "../DateTime.vue";
     import PriceText from "../Price.vue";
 
@@ -22,6 +22,7 @@
     );
     const soldOut = computed(() => isSoldOut(props.event));
     const cancelled = computed(() => isCancelled(props.event));
+    const fewLeft = computed(() => isFewLeft(props.event));
     // The tag after the venue: "BGC, Taguig · Cancelled", "The Basement · Standing".
     // TODO(EBS-29): `admission` is a guess until the API sends it.
     const tag = computed(() => (cancelled.value ? "Cancelled" : (props.event.admission ?? "")));
@@ -59,10 +60,11 @@
         </div>
         <div class="event-row-status">
             <span v-if="cancelled" class="mono event-row-cancelled">Cancelled</span>
-            <span v-else-if="soldOut" class="chip chip-sold-out">Sold out</span>
+            <span v-else-if="soldOut && !compact" class="chip chip-sold-out">Sold out</span>
             <template v-else-if="price !== null">
                 <PriceText v-if="price > 0" :amount="price" />
                 <span v-else class="mono">Free</span>
+                <span v-if="compact && fewLeft" class="event-row-few-left">Few left</span>
             </template>
         </div>
     </RouterLink>
@@ -101,6 +103,14 @@
         text-align: right;
         color: var(--ah-white);
     }
+    .event-row-few-left {
+        display: block;
+        margin-top: 4px;
+        color: var(--ah-signal);
+        font: 500 0.6875rem/1.2 var(--ah-font-label);
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+    }
     .event-row-cancelled {
         color: var(--ah-ash);
         text-transform: uppercase;
@@ -112,6 +122,9 @@
         gap: 0;
         min-height: 120px;
         padding: 36px 0 20px;
+    }
+    .event-row--compact .event-row-cancelled {
+        color: var(--ah-bone);
     }
     .event-row--compact .event-row-when {
         gap: 0;

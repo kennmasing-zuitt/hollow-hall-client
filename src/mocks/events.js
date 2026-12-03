@@ -298,7 +298,7 @@ export const mockEvents = [
         soldOut: false,
         pick: false,
         // TODO(EBS-27): Figma shows this one as FREE. Seeded bookings and admin revenue are priced on
-        // this tier, so the free sample is "Hollow Sessions 05" below until those seeds move.
+        // this tier, so the free sample is "Hollow Sessions 07" below until those seeds move.
         tiers: [ga(450)],
     },
     {
@@ -340,14 +340,15 @@ export const mockEvents = [
         // TODO(EBS-29): `admission` is a guess until the API exists.
         admission: "Standing",
         city: "Manila",
-        category: "Free",
+        category: "Bands",
         startsAt: daysFromNow(10, "20:00"),
         doorsAt: daysFromNow(10, "19:00"),
         photoId: "after",
         status: "scheduled",
         soldOut: false,
         pick: false,
-        tiers: [ga(0)],
+        // TODO(EBS-27): Figma shows 800 with FEW LEFT; `remaining: 30` is a guess until the API sends it.
+        tiers: [ga(800, { remaining: 30 })],
     },
     {
         id: "9",
@@ -502,14 +503,14 @@ export const mockEvents = [
         acts: ["Reality Club", "Munimuni"],
         venue: "The Basement, Manila",
         city: "Manila",
-        category: "Bands",
+        category: "Free",
         startsAt: daysFromNow(24, "20:00"),
         doorsAt: daysFromNow(24, "19:00"),
         photoId: "band",
         status: "scheduled",
         soldOut: false,
         pick: false,
-        tiers: [ga(350)],
+        tiers: [ga(0)],
     },
     {
         id: "19",
