@@ -63,6 +63,7 @@
 
 html {
     background: var(--ah-ink);
+    scroll-padding-top: 72px;
 }
 
 body {

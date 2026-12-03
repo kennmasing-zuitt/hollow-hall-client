@@ -122,6 +122,12 @@ describe("search toggle", () => {
         expect(wrapper.find("button.ah-search-toggle").exists()).toBe(false);
     });
 
+    it("anchor jumps leave room for the 72px sticky nav", () => {
+        const css = readFileSync("src/styles/amplified-hollow.css", "utf8");
+        const html = css.match(/\nhtml \{([^}]*)\}/)[1];
+        expect(html).toContain("scroll-padding-top: 72px");
+    });
+
     it("the header is sticky at the top above the page, and the band slides in 300ms", () => {
         const css = readFileSync("src/styles/amplified-hollow.css", "utf8");
         const header = css.match(/\.ah-header \{([^}]*)\}/)[1];
