@@ -16,5 +16,10 @@ export default defineConfig([
         files: ["*.config.{js,mjs}"],
         languageOptions: { globals: globals.node },
     },
+    {
+        // Dev scripts run in Node but also hold a function that runs inside the page.
+        files: ["scripts/**/*.mjs"],
+        languageOptions: { globals: { ...globals.node, ...globals.browser } },
+    },
     prettier,
 ]);
