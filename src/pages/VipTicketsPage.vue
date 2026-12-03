@@ -103,11 +103,6 @@
                     </fieldset>
 
                     <VipPerkThumbs :event="event" />
-
-                    <p class="vip-opens-note">
-                        Under 12 must be with an adult who also holds VIP. Names go on the
-                        wristbands at the next step.
-                    </p>
                 </div>
 
                 <VipSummary :tier="tier" :qty="qty" @continue="proceed" />
@@ -217,11 +212,6 @@
         align-items: center;
         gap: 12px;
         color: var(--ah-bone);
-    }
-    .vip-opens-note {
-        margin: 33px 0 0;
-        color: var(--ah-ash);
-        font: 400 0.9375rem/1.4 var(--ah-font-sans);
     }
     /* The two-column body needs 1440 px to give the left column its 744 px, so stack below 1200. */
     @media (max-width: 1199.98px) {

@@ -57,13 +57,10 @@ describe("VipTicketsPage", () => {
         for (const li of items) expect(li.findAll(".vip-opens-caption *")).toHaveLength(0);
     });
 
-    it("tells under-12s to come with an adult, in the body font", async () => {
+    it("has no helper note under the wristband thumbnails (UI minimalism)", async () => {
         const { wrapper } = await mountVip();
-        const note = wrapper.get("p.vip-opens-note");
-        expect(note.text()).toBe(
-            "Under 12 must be with an adult who also holds VIP. Names go on the wristbands at the next step.",
-        );
-        expect(note.classes()).not.toContain("mono");
+        expect(wrapper.find(".vip-opens-note").exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("Under 12 must be with an adult");
     });
 
     it("the summary lists the tickets, merch pack and delivery", async () => {

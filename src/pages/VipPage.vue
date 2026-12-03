@@ -28,10 +28,6 @@
     );
     // The tier's admin order, as in the rows of "Three ways in".
     const number = computed(() => tierNumber(tier.value, event.value?.tiers));
-    const priceNote = computed(() => {
-        const age = event.value?.ageLimit;
-        return age ? `All-in price. ${age}, under 12 with an adult.` : "All-in price.";
-    });
     const headline = computed(() => event.value?.vipHeadline || "Your night, up close.");
 
     function book() {
@@ -64,7 +60,6 @@
                         <div class="vip-panel-price">
                             <PriceText :amount="tier.price" />
                         </div>
-                        <p class="vip-panel-note">{{ priceNote }}</p>
                     </template>
                     <button
                         type="button"
@@ -118,11 +113,6 @@
     .vip-panel-price :deep(.mono) {
         font: inherit;
         letter-spacing: normal;
-    }
-    .vip-panel-note {
-        margin: 16px 0 0;
-        color: var(--ah-ash);
-        font: 400 0.8125rem/1.4 var(--ah-font-sans);
     }
     .vip-panel-btn {
         width: 100%;

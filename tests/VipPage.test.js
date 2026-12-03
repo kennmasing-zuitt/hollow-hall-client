@@ -98,14 +98,13 @@ describe("VipPage hero, intro, price block and perks (EBS-35)", () => {
         ).toBeTruthy();
     });
 
-    it("has the price block with label, price, note and an inline Book VIP button", async () => {
+    it("has the price block with label, price and an inline Book VIP button, and no note", async () => {
         const { wrapper } = await mountVip();
         const panel = wrapper.get(".vip-panel");
         expect(panel.get(".vip-label").text()).toBe("VIP STANDING · TIER 1 · 38 LEFT");
         expect(panel.text()).toContain(formatPrice(12500));
-        expect(panel.get(".vip-panel-note").text()).toBe(
-            "All-in price. 7 and up, under 12 with an adult.",
-        );
+        expect(panel.find(".vip-panel-note").exists()).toBe(false);
+        expect(panel.text()).not.toContain("All-in price");
         const book = panel.get("[data-test=vip-book]");
         expect(book.text()).toBe("Book VIP");
         expect(book.classes().filter((c) => c.startsWith("d-"))).toEqual([]);
