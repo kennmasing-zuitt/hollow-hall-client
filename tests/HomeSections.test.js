@@ -201,6 +201,9 @@ describe("Home Later this month (EBS-29)", () => {
         expect(rows[0].classes()).toContain("is-cancelled");
         expect(rows[0].get(".event-row-cancelled").classes()).toContain("mono");
         expect(wrapper.findAll(".home .event-row .chip-sold-out")).toHaveLength(0);
+        expect(rowSource).toMatch(
+            /@media \(max-width: 767\.98px\)[\s\S]*\.event-row--compact \.event-row-cancelled \{\s*color: var\(--ah-ash\)/,
+        );
     });
 
     it("reads THIS MONTH / and ALL → on a phone through CSS-hidden spans", async () => {

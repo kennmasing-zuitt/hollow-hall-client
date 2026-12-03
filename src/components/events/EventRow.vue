@@ -175,6 +175,10 @@
         .event-row--compact.is-cancelled .event-row-name {
             color: var(--ah-ash);
         }
+        /* Figma 62-1734: CANCELLED under the venue is ash on a phone (bone on desktop). */
+        .event-row--compact .event-row-cancelled {
+            color: var(--ah-ash);
+        }
         /* Figma 62-1734: the few-left status is one signal line, "₱800 · FEW LEFT". */
         .event-row--few-left .event-row-status {
             color: var(--ah-signal);
