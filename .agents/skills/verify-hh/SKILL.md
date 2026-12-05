@@ -1,0 +1,75 @@
+---
+name: verify-hh
+description: "Drive the Hollow Hall client (Vue 3, mock API) like a user and capture proof: screenshots at 390/1440, whole journeys, layout checks. Use before calling any UI change done, to reproduce a bug, or to attach evidence to a PR."
+---
+
+# Verify Hollow Hall
+
+`npm run verify -- <command>` runs one isolated instance per checkout: a production build served by `vite preview` on a free port, plus headless Chrome. Every command prints one JSON object. On failure it has `error` and a `hint` that says what to do. Exit code 1 means a failed command or check.
+
+Read [`features/README.md`](features/README.md) first: it maps every route to its feature file, with the commands that drive it and the end state that proves it works.
+
+## Launch
+
+```bash
+npm ci                                   # once per checkout
+npm run verify -- up --label EBS-50      # build + serve + Chrome; about 5 s
+```
+
+Ready means `up` printed `"ok": true` with a `base` URL. `--no-build` reuses `dist/` (doctor then flags it). The app runs on mock data in page memory: a reload (`reset`) drops sign-in, holds and new bookings.
+
+## Doctor
+
+Run it first whenever anything looks off:
+
+```bash
+npm run verify -- doctor
+```
+
+It checks: both processes alive, the app and Chrome answer, the build matches the current files (any edit after `up` makes it fail with "run `down` then `up`"), the Vue app mounted, who is signed in, and the current page.
+
+## Drive
+
+```bash
+npm run verify -- signin --as customer          # or admin; through the real sign-in page
+npm run verify -- go /events/1                  # moves inside the app, no reload
+npm run verify -- shot /events/1 --width 390,1440 --full
+npm run verify -- text h1                       # what a user reads
+npm run verify -- eval 'document.title'
+npm run verify -- flow --list                   # book, guards, admin, tour
+npm run verify -- flow book --width 1440,390    # whole journey, a screenshot per step
+npm run verify -- fit admin                     # admin pages fit 390 px (scripts/check-admin-390.mjs)
+npm run verify -- fit wide                      # public content stays in the 1920 px column (scripts/check-wide.mjs)
+```
+
+- Selectors and journeys live in `scripts/verify/project.mjs`. Add a flow there when a ticket adds a journey; don't paste long `eval` scripts into PRs.
+- `go` to the page you are already on runs no route guard. Go somewhere else first.
+
+## Evidence
+
+Files go to `.verify/evidence/<label>/` (git-ignored). `down` keeps them. Proof standards:
+
+- Exercise the real user path (the sign-in page, the Book button), not store setters, unless the feature map says otherwise.
+- Capture the action and the result: the steps of a flow, not only the last screen.
+- UI change: screenshots at 390 and 1440 of every changed page, plus `fit admin` or `fit wide` when layout changed.
+- Bug fix: the failing output before the fix and the passing output after it, from the same command.
+- Paste the JSON results (trimmed) and list the screenshot files in the PR's Verification section. Say what you did not check.
+
+## Cleanup
+
+```bash
+npm run verify -- down --dry-run   # shows what it would stop and delete
+npm run verify -- down             # stops only what `up` started (by process group), deletes the Chrome profile; keeps evidence
+```
+
+Never kill Chrome or vite by name: other checkouts and agents may run their own.
+
+## Helpers
+
+- `scripts/verify/cli.mjs`, `core.mjs`: shared core (copied from the Hermes `verify-core` skill; change it there first).
+- `scripts/verify/project.mjs`: this app's layer (build/serve, demo users, sign-in, flows, `fit`).
+- `tests/verify-feature-map.test.js`: fails when a route in `src/router.js` is missing from the feature map or from `flow tour`.
+
+## Keep it current
+
+A PR that adds or changes a route, journey or check updates the feature map and, when useful, a flow. Run `npm run verify -- flow tour` before handing over a change that touches routing, guards or layouts.
