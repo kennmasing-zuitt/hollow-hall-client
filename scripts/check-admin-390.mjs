@@ -257,9 +257,10 @@ async function main() {
             input.form.requestSubmit();
         })()`);
     await send("Page.navigate", { url: `${base}/sign-in` });
-    await waitForPage("input");
+    // The header search is also an input: fill the sign-in form's email field.
+    await waitForPage("main input[type=email]");
     log("sign-in page");
-    await fill("input", ADMIN.email);
+    await fill("main input[type=email]", ADMIN.email);
     await waitForPage("input[type=password]");
     await fill("input[type=password]", ADMIN.password);
     await sleep(800);
