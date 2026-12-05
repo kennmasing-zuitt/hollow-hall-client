@@ -23,3 +23,5 @@ dist-ssr
 *.sln
 *.sw?
 !.vscode/settings.json
+# verify CLI instance state and evidence (scripts/verify)
+.verify/

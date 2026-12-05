@@ -6,3 +6,9 @@ Rules for coding agents working in this repo. DESIGN.md holds the visual system;
 
 - **Let the layout do the explaining:** cut taglines, helper text and secondary labels. If a screen needs them to make sense, fix the layout instead of patching it with copy.
 - This rule wins over Figma and DESIGN.md copy. When you touch a screen, remove such copy there and list every removal in the PR.
+
+### Verify your change like a user
+
+- Before you call a UI change done, drive it with `npm run verify` (skill: `.agents/skills/verify-hh/SKILL.md`; feature map: `.agents/skills/verify-hh/features/README.md`).
+- Put the evidence in the PR's Verification section: screenshots at 390 and 1440 of each changed page, the `flow` or `fit` result, and for a bug fix the failing output before and the passing output after. Say what you did not check.
+- When you add or change a route or journey, update the feature map (a test checks it) and add or adjust a flow in `scripts/verify/project.mjs`.
