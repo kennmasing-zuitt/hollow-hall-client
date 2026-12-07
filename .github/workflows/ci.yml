@@ -22,3 +22,68 @@ jobs:
             - run: npm run format:check
             - run: npm test --if-present
             - run: npm run build
+
+    # Builds the image and runs it, without pushing. Pull requests only: a push to main builds no image.
+    image:
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - name: Build
+              run: docker build -t hh-client:ci .
+            - name: Run
+              run: |
+                  docker run -d --name hh -p 8080:8080 hh-client:ci
+                  for i in $(seq 1 30); do
+                      curl -fsS -o /dev/null http://127.0.0.1:8080/ && break
+                      sleep 1
+                  done
+                  docker logs hh
+            - name: Check the served app
+              run: |
+                  base=http://127.0.0.1:8080
+                  fail() { echo "::error::$1"; exit 1; }
+                  # Status line and headers of a URL
+                  headers() { curl -sS -D - -o /dev/null "$1"; }
+
+                  echo "--- 1. / returns the app"
+                  headers "$base/" | head -n 1 | grep -q ' 200' || fail "/ is not 200"
+                  headers "$base/" | grep -iE '^(HTTP|content-type|cache-control)'
+                  curl -sS "$base/" | grep -F '<div id="app">' || fail "/ has no app div"
+
+                  echo "--- 2. deep link /events/1 returns the same page"
+                  headers "$base/events/1" | head -n 1 | grep -q ' 200' || fail "/events/1 is not 200"
+                  headers "$base/events/1" | grep -iE '^(HTTP|content-type|cache-control)'
+                  [ "$(curl -sS "$base/events/1")" = "$(curl -sS "$base/")" ] || fail "/events/1 is not index.html"
+
+                  echo "--- 3. index.html and the deep link are no-cache"
+                  headers "$base/" | grep -iE '^cache-control: no-cache' || fail "/ is not no-cache"
+                  headers "$base/events/1" | grep -iE '^cache-control: no-cache' || fail "/events/1 is not no-cache"
+
+                  echo "--- 4. a hashed asset is immutable"
+                  asset=$(curl -sS "$base/" | grep -oE '/assets/[^"]+\.js' | head -n 1)
+                  echo "asset: $asset"
+                  [ -n "$asset" ] || fail "no asset URL in index.html"
+                  headers "$base$asset" | head -n 1 | grep -q ' 200' || fail "$asset is not 200"
+                  headers "$base$asset" | grep -iE '^(HTTP|cache-control)'
+                  headers "$base$asset" | grep -iE '^cache-control:.*immutable' || fail "$asset is not immutable"
+
+                  echo "--- 5. a missing asset is a real 404"
+                  headers "$base/assets/nope.js" | head -n 1 | tee /dev/stderr | grep -q ' 404' || fail "/assets/nope.js is not 404"
+
+                  echo "--- 6. the container does not run as root"
+                  uid=$(docker exec hh id -u)
+                  echo "uid: $uid"
+                  [ "$uid" != "0" ] || fail "container runs as root"
+
+                  echo "--- 7. the API base is /api and there is no .env"
+                  docker exec hh grep -rlE 'baseURL:.{1}/api' /usr/share/nginx/html/assets || fail "built JS has no /api base"
+                  envfiles=$(docker exec hh find / -xdev -name '.env*' -not -path '/proc/*')
+                  echo "env files: [${envfiles}]"
+                  [ -z "$envfiles" ] || fail "found an env file in the image"
+            - name: Container log
+              if: always()
+              run: docker logs hh || true
+            - name: Remove the container
+              if: always()
+              run: docker rm -f hh || true

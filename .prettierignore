@@ -8,3 +8,6 @@ public
 *.local
 DESIGN.md
 docs/
+# release-please writes these (`*` bullets, 2-space JSON)
+CHANGELOG.md
+.release-please-manifest.json
