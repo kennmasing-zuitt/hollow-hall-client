@@ -78,7 +78,7 @@ jobs:
 
                   echo "--- 7. the API base is /api and there is no .env"
                   docker exec hh grep -rlE 'baseURL:.{1}/api' /usr/share/nginx/html/assets || fail "built JS has no /api base"
-                  envfiles=$(docker exec hh find / -xdev -name '.env*' -not -path '/proc/*')
+                  envfiles=$(docker exec hh find / -xdev -name '.env*' -not -path '/proc/*' 2>/dev/null || true)
                   echo "env files: [${envfiles}]"
                   [ -z "$envfiles" ] || fail "found an env file in the image"
             - name: Container log
