@@ -53,29 +53,29 @@ describe("wide-screen page container", () => {
     });
 
     it("the wide grids: Home This week 4 columns from 1440, Tonight 2, Events and cancelled 3", () => {
-        expect(read("pages/HomePage.vue")).toMatch(
+        expect(read("pages/public/HomePage.vue")).toMatch(
             /min-width: 1440px\) \{[\s\S]*?\.home-tonight \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[\s\S]*?\.home-week \{\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/,
         );
-        expect(read("pages/EventsPage.vue")).toMatch(
+        expect(read("pages/public/EventsPage.vue")).toMatch(
             /min-width: 1104px\) \{\s*\.events-grid \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/,
         );
-        expect(read("components/events/CancelledBlock.vue")).toMatch(
+        expect(read("mods/events/components/CancelledBlock.vue")).toMatch(
             /min-width: 1104px\) \{\s*\.cancelled-grid \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/,
         );
     });
 
     it("Home This week is 4 columns at 1440 (4 cards of 304px, 32px gaps)", () => {
-        const home = read("pages/HomePage.vue");
+        const home = read("pages/public/HomePage.vue");
         expect(home).toMatch(/min-width: 1440px\) \{[\s\S]*?repeat\(4, minmax\(0, 1fr\)\)/);
         expect(home).toMatch(/max-width: 1439\.98px\) \{\s*\.home-week > :nth-child\(n \+ 4\)/);
         // 1440 wide minus 2 x 64px margins, 3 gaps of 32px, 4 columns.
         expect((1440 - 128 - 3 * 32) / 4).toBe(304);
         // The Events listing is not touched: still 3 columns.
-        expect(read("pages/EventsPage.vue")).toMatch(/repeat\(3, minmax\(0, 1fr\)\)/);
+        expect(read("pages/public/EventsPage.vue")).toMatch(/repeat\(3, minmax\(0, 1fr\)\)/);
     });
 
     it("the Tonight photo is 60% of its card, 3:2, and wider than a This week photo", () => {
-        const card = read("components/events/EventCard.vue");
+        const card = read("mods/events/components/EventCard.vue");
         expect(card).toMatch(
             /min-width: 1440px\) \{\s*\.event-card--horizontal \.event-card-photo \{\s*width: 60%;/,
         );
@@ -98,23 +98,23 @@ describe("wide-screen page container", () => {
     });
 
     it("the wide images: hero 1920x800, pick of the week 1920x760", () => {
-        expect(read("components/home/HomeHero.vue")).toMatch(
+        expect(read("mods/events/components/HomeHero.vue")).toMatch(
             /aspect-ratio: 1920 \/ 800 !important/,
         );
-        expect(read("components/home/PickOfWeek.vue")).toMatch(
+        expect(read("mods/events/components/PickOfWeek.vue")).toMatch(
             /aspect-ratio: 1920 \/ 760 !important/,
         );
     });
 
     it("the Events pick spans two of the three card columns and its text starts on the third", () => {
-        expect(read("components/events/FeaturedPick.vue")).toMatch(
+        expect(read("mods/events/components/FeaturedPick.vue")).toMatch(
             /min-width: 1920px\) \{[\s\S]*?repeat\(3, minmax\(0, 1fr\)\)[\s\S]*?grid-column: 1 \/ span 2;[\s\S]*?grid-column: 3;/,
         );
     });
 
     it("the two-part blocks are centred above 1440 and left as they are at 1440", () => {
         for (const [file, selector] of [
-            ["pages/EventDetailPage.vue", ".event-body"],
+            ["pages/public/EventDetailPage.vue", ".event-body"],
             ["pages/CheckoutPage.vue", ".checkout-grid"],
             ["pages/VipTicketsPage.vue", ".vip-tickets-body"],
             ["pages/EnquiryPage.vue", ".enquiry-grid"],

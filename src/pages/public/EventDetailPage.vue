@@ -1,27 +1,27 @@
 <script setup>
     import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import TextLink from "../components/ui/TextLink.vue";
-    import BookingPanel from "../components/event/BookingPanel.vue";
-    import EventFacts from "../components/event/EventFacts.vue";
-    import EventPoster from "../components/event/EventPoster.vue";
-    import FaqList from "../components/event/FaqList.vue";
-    import GettingHereBand from "../components/event/GettingHereBand.vue";
-    import LineupBlock from "../components/event/LineupBlock.vue";
-    import MobileBookBar from "../components/event/MobileBookBar.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { fetchEvent } from "../services/events.js";
+    import TextLink from "../../components/ui/TextLink.vue";
+    import BookingPanel from "../../mods/events/components/BookingPanel.vue";
+    import EventFacts from "../../mods/events/components/EventFacts.vue";
+    import EventPoster from "../../mods/events/components/EventPoster.vue";
+    import FaqList from "../../mods/events/components/FaqList.vue";
+    import GettingHereBand from "../../mods/events/components/GettingHereBand.vue";
+    import LineupBlock from "../../mods/events/components/LineupBlock.vue";
+    import MobileBookBar from "../../mods/events/components/MobileBookBar.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { fetchEvent } from "../../mods/events/events.api.js";
     import {
         chosenLines,
         defaultQuantities,
         selectableTiers,
         ticketCount,
-    } from "../mods/bookings/lib/booking.js";
-    import { isCancelled, lowestPrice } from "../utils/events.js";
-    import { hasVip } from "../utils/vip.js";
-    import { formatClock, formatTime } from "../lib/format.js";
+    } from "../../mods/bookings/lib/booking.js";
+    import { isCancelled, lowestPrice } from "../../mods/events/lib/events.js";
+    import { hasVip } from "../../utils/vip.js";
+    import { formatClock, formatTime } from "../../lib/format.js";
 
     const route = useRoute();
     const router = useRouter();

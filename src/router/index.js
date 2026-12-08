@@ -9,9 +9,6 @@ import AdminRefundsPage from "../pages/AdminRefundsPage.vue";
 import CheckoutPage from "../pages/CheckoutPage.vue";
 import EnquiryPage from "../pages/EnquiryPage.vue";
 import ErrorPage from "../pages/public/ErrorPage.vue";
-import EventDetailPage from "../pages/EventDetailPage.vue";
-import EventsPage from "../pages/EventsPage.vue";
-import HomePage from "../pages/HomePage.vue";
 import NoAccessPage from "../pages/public/NoAccessPage.vue";
 import PaymentPage from "../pages/PaymentPage.vue";
 import PlaceholderPage from "../pages/public/PlaceholderPage.vue";
@@ -21,6 +18,7 @@ import VipPage from "../pages/VipPage.vue";
 import VipTicketsPage from "../pages/VipTicketsPage.vue";
 import { authRoutes } from "../mods/auth/auth.routes.js";
 import { bookingsRoutes } from "../mods/bookings/bookings.routes.js";
+import { eventsRoutes } from "../mods/events/events.routes.js";
 import { installAuthGuard } from "./guards.js";
 
 // Route `meta` marks who may open a page: requiresAuth (signed in) or requiresAdmin (admin
@@ -42,14 +40,7 @@ const devRoutes = import.meta.env.DEV
 // TODO(EBS-74): Kenneth confirms where the shell routes (NoAccess, Error, PhotoLooks and the
 // placeholder pages) live. They stay here until each module card adds its own <area>.routes.js.
 export const routes = [
-    { path: "/", name: "Home", component: HomePage },
-    { path: "/events", name: "Events", component: EventsPage, meta: { title: "Events" } },
-    {
-        path: "/events/:id",
-        name: "EventDetail",
-        component: EventDetailPage,
-        meta: { title: "Event" },
-    },
+    ...eventsRoutes,
     { path: "/vip", name: "VIP", component: VipIndexPage, meta: { title: "VIP" } },
     { path: "/events/:id/vip", name: "VipEvent", component: VipPage, meta: { title: "VIP" } },
     {

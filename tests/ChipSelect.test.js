@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import ChipSelect from "../src/components/events/ChipSelect.vue";
+import ChipSelect from "../src/mods/events/components/ChipSelect.vue";
 
 const options = [
     { value: "", label: "Any price" },

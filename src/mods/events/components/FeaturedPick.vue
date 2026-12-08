@@ -1,10 +1,10 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { formatPrice } from "../../lib/format.js";
-    import { lowestPrice } from "../../utils/events.js";
-    import DateTime from "../ui/DateTime.vue";
-    import EventPhoto from "../ui/EventPhoto.vue";
+    import { formatPrice } from "../../../lib/format.js";
+    import { lowestPrice } from "../lib/events.js";
+    import DateTime from "../../../components/ui/DateTime.vue";
+    import EventPhoto from "../../../components/ui/EventPhoto.vue";
 
     // The team's pick, as the big two-column block at the top of the Events list.
     // The photo is the page's one faded-colour photo, left as it is; the title sits beside it

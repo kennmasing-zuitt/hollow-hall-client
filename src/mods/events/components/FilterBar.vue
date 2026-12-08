@@ -1,6 +1,6 @@
 <script setup>
     import { computed } from "vue";
-    import { AREA_OPTIONS, PRICE_OPTIONS, WHEN_OPTIONS } from "../../utils/listingQuery.js";
+    import { AREA_OPTIONS, PRICE_OPTIONS, WHEN_OPTIONS } from "../lib/listingQuery.js";
     import ChipSelect from "./ChipSelect.vue";
 
     const props = defineProps({

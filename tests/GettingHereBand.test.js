@@ -2,14 +2,14 @@ import { mount } from "@vue/test-utils";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import GettingHereBand from "../src/components/event/GettingHereBand.vue";
+import GettingHereBand from "../src/mods/events/components/GettingHereBand.vue";
 
 const props = {
     name: "SMDC Festival Grounds",
     detail: "Aseana City, Parañaque City · Shuttle from SM Mall of Asia",
 };
 const source = readFileSync(
-    join(import.meta.dirname, "../src/components/event/GettingHereBand.vue"),
+    join(import.meta.dirname, "../src/mods/events/components/GettingHereBand.vue"),
     "utf8",
 );
 

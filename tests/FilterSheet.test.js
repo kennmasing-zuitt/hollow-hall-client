@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
-import FilterSheet from "../src/components/events/FilterSheet.vue";
+import FilterSheet from "../src/mods/events/components/FilterSheet.vue";
 
 const filters = {
     when: "week",

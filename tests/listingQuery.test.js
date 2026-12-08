@@ -4,7 +4,7 @@ import {
     parseListingQuery,
     toListingQuery,
     toSearchParams,
-} from "../src/utils/listingQuery.js";
+} from "../src/mods/events/lib/listingQuery.js";
 
 // What an empty URL means: THIS WEEK, Metro Manila, soonest first.
 const empty = {

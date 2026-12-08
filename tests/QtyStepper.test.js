@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import QtyStepper from "../src/components/event/QtyStepper.vue";
+import QtyStepper from "../src/mods/events/components/QtyStepper.vue";
 
 const buttons = (wrapper) => wrapper.findAll("button");
 

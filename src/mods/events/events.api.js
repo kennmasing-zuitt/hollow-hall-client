@@ -1,5 +1,5 @@
 // Event requests for the pages. Everything goes through the single API client.
-import { api } from "../api.js";
+import { api } from "../../api.js";
 
 // Upcoming events, earliest first.
 export async function fetchUpcomingEvents() {

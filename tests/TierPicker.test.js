@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import TierPicker from "../src/components/event/TierPicker.vue";
+import TierPicker from "../src/mods/events/components/TierPicker.vue";
 import { mockEvents } from "../src/mocks/events.js";
 import { formatMonthDay, formatPrice } from "../src/lib/format.js";
 import { mountAt, resetEnvironment } from "./helpers.js";
@@ -87,7 +87,7 @@ describe("TierPicker", () => {
         expect(wrapper.find("input[type=radio]").exists()).toBe(false);
         expect(wrapper.find("[role=radiogroup]").exists()).toBe(false);
         expect(wrapper.find(".is-selected").exists()).toBe(false);
-        const css = source("components/event/TierPicker.vue");
+        const css = source("mods/events/components/TierPicker.vue");
         expect(css).not.toMatch(/is-selected/);
         expect(css).not.toMatch(/--ah-haze/);
         expect(css).not.toMatch(/inset \d/);
@@ -123,7 +123,7 @@ describe("TierPicker", () => {
         expect(wrapper.find(".vip-label").exists()).toBe(false);
         expect(vip.get(".tier-meta").classes()).toEqual(["tier-meta", "mono"]);
         expect(vip.find(".tier-note--low").exists()).toBe(false);
-        const css = source("components/event/TierPicker.vue");
+        const css = source("mods/events/components/TierPicker.vue");
         const meta = css.match(/\.tier-meta \{[^}]*\}/)[0];
         expect(meta).toContain("var(--ah-ash)");
         expect(meta).not.toMatch(/brass|signal/);
@@ -147,7 +147,7 @@ describe("TierPicker", () => {
     });
 
     it("lays rows out on a grid with words that never break mid-word", () => {
-        const css = source("components/event/TierPicker.vue");
+        const css = source("mods/events/components/TierPicker.vue");
         expect(css).toMatch(/overflow-wrap: normal/);
         expect(css).not.toMatch(/overflow-wrap: anywhere/);
         expect(css).toMatch(/min-width: 0/);

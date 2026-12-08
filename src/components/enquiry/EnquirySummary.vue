@@ -1,7 +1,7 @@
 <script setup>
     import { computed } from "vue";
     import { formatDateYear } from "../../lib/format.js";
-    import EventFacts from "../event/EventFacts.vue";
+    import EventFacts from "../../mods/events/components/EventFacts.vue";
 
     // The panel beside the form: what the box includes and the facts of the night.
     // It shows no price: a Skybox is on request.

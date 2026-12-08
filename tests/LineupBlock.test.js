@@ -2,12 +2,12 @@ import { mount } from "@vue/test-utils";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import LineupBlock from "../src/components/event/LineupBlock.vue";
+import LineupBlock from "../src/mods/events/components/LineupBlock.vue";
 
 const members = ["Pablo", "Josh", "Stell", "Ken", "Justin"];
 const props = { headliner: "SB19", members, note: "Special guests to be announced" };
 const css = readFileSync(
-    join(import.meta.dirname, "../src/components/event/LineupBlock.vue"),
+    join(import.meta.dirname, "../src/mods/events/components/LineupBlock.vue"),
     "utf8",
 );
 

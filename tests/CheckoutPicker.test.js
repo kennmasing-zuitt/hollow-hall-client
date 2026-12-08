@@ -73,7 +73,7 @@ describe("CheckoutPicker", () => {
         expect(wrapper.findAll(".stepper")).toHaveLength(2);
         expect(rowOf(wrapper, "General admission").get(".stepper-value").text()).toBe("1");
         expect(rowOf(wrapper, "VIP standing").get(".stepper-value").text()).toBe("0");
-        const css = readFileSync(resolve("src/components/event/QtyStepper.vue"), "utf8");
+        const css = readFileSync(resolve("src/mods/events/components/QtyStepper.vue"), "utf8");
         expect(css).toMatch(/width:\s*118px/);
         expect(css).toMatch(/height:\s*38px/);
     });

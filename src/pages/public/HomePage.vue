@@ -1,15 +1,15 @@
 <script setup>
     import { computed, onBeforeUnmount, onMounted, ref } from "vue";
     import { RouterLink } from "vue-router";
-    import EventCard from "../components/events/EventCard.vue";
-    import EventRow from "../components/events/EventRow.vue";
-    import HomeHero from "../components/home/HomeHero.vue";
-    import PickOfWeek from "../components/home/PickOfWeek.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { fetchPickOfWeek, fetchUpcomingEvents } from "../services/events.js";
-    import { groupByWhen, pickHero } from "../utils/events.js";
+    import EventCard from "../../mods/events/components/EventCard.vue";
+    import EventRow from "../../mods/events/components/EventRow.vue";
+    import HomeHero from "../../mods/events/components/HomeHero.vue";
+    import PickOfWeek from "../../mods/events/components/PickOfWeek.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { fetchPickOfWeek, fetchUpcomingEvents } from "../../mods/events/events.api.js";
+    import { groupByWhen, pickHero } from "../../mods/events/lib/events.js";
 
     // The Events page shows THIS WEEK unless told otherwise, so "all events" links send when=any.
     const ALL_EVENTS = { path: "/events", query: { when: "any" } };

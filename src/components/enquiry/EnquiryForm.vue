@@ -6,7 +6,7 @@
         OCCASION_OPTIONS,
         validateEnquiry,
     } from "../../utils/enquiry.js";
-    import QtyStepper from "../event/QtyStepper.vue";
+    import QtyStepper from "../../mods/events/components/QtyStepper.vue";
     import CheckField from "../ui/CheckField.vue";
     import FormField from "../ui/FormField.vue";
 

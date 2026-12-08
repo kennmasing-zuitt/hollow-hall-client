@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitTitle } from "../src/utils/heroTitle.js";
+import { splitTitle } from "../src/mods/events/lib/heroTitle.js";
 
 describe("splitTitle", () => {
     it("splits two words onto two lines", () => {

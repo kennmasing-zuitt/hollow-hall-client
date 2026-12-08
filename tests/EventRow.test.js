@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import EventRow from "../src/components/events/EventRow.vue";
+import EventRow from "../src/mods/events/components/EventRow.vue";
 import { createTestApp } from "./helpers.js";
 
 const base = {

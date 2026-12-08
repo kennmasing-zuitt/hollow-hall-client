@@ -9,7 +9,7 @@
 // to the buyer.
 import { enquiryRef, validateEnquiry } from "../utils/enquiry.js";
 import { validateReply } from "../utils/adminEnquiries.js";
-import { paginate } from "../utils/eventSearch.js";
+import { paginate } from "../mods/events/lib/eventSearch.js";
 import { mockEvents } from "./events.js";
 
 // The seeded enquiries end in 0079-0092. A new one counts on from 0093, like the ticket's

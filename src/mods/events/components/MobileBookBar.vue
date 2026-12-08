@@ -1,5 +1,5 @@
 <script setup>
-    import PriceText from "../ui/Price.vue";
+    import PriceText from "../../../components/ui/Price.vue";
 
     // Pinned to the bottom of the screen on phones: "From" with the lowest price, and Book.
     // It only shows while the panel's own Book button is out of view (`visible`).

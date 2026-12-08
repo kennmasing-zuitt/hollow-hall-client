@@ -1,11 +1,11 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import arrowUrl from "../../assets/arrow.svg";
-    import { lowestPrice } from "../../utils/events.js";
-    import DateTime from "../ui/DateTime.vue";
-    import EventPhoto from "../ui/EventPhoto.vue";
-    import PriceText from "../ui/Price.vue";
+    import arrowUrl from "../../../assets/arrow.svg";
+    import { lowestPrice } from "../lib/events.js";
+    import DateTime from "../../../components/ui/DateTime.vue";
+    import EventPhoto from "../../../components/ui/EventPhoto.vue";
+    import PriceText from "../../../components/ui/Price.vue";
 
     const props = defineProps({
         event: { type: Object, required: true },

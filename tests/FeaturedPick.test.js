@@ -2,12 +2,12 @@ import { mount } from "@vue/test-utils";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import FeaturedPick from "../src/components/events/FeaturedPick.vue";
+import FeaturedPick from "../src/mods/events/components/FeaturedPick.vue";
 import { mockEvents } from "../src/mocks/events.js";
 import { createTestApp } from "./helpers.js";
 
 const source = readFileSync(
-    join(import.meta.dirname, "../src/components/events/FeaturedPick.vue"),
+    join(import.meta.dirname, "../src/mods/events/components/FeaturedPick.vue"),
     "utf8",
 );
 const bini = { ...mockEvents.find((event) => event.id === "2"), pick: true };

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { inWhen, matchesQuery, paginate, searchEvents } from "../src/utils/eventSearch.js";
+import {
+    inWhen,
+    matchesQuery,
+    paginate,
+    searchEvents,
+} from "../src/mods/events/lib/eventSearch.js";
 
 // 10:00 on 1 Dec 2026, Manila time.
 const NOW = new Date("2026-12-01T10:00:00+08:00");
