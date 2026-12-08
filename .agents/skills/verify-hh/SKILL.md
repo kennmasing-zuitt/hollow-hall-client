@@ -16,7 +16,25 @@ npm ci                                   # once per checkout
 npm run verify -- up --label EBS-50      # build + serve + Chrome; about 5 s
 ```
 
-Ready means `up` printed `"ok": true` with a `base` URL. `--no-build` reuses `dist/` (doctor then flags it). The app runs on mock data in page memory: a reload (`reset`) drops sign-in, holds and new bookings.
+Ready means `up` printed `"ok": true` with a `base` URL. Default (or `--mocks on`) is the unchanged mock mode: a reload (`reset`) drops sign-in, holds and new bookings. `--no-build` reuses only a recorded build with matching source, mode and dist fingerprint; doctor detects overwritten output.
+
+For local real-API proof (one-step startup):
+
+```bash
+npm run verify -- up --mocks off
+npm run verify -- doctor
+npm run verify -- signin --as customer   # or admin; server demo seed users
+npm run verify -- flow real-smoke --width 390,1440
+npm run verify -- down
+```
+
+`HH_SERVER_DIR` defaults to `~/projects/hollow-hall-server` (install its dependencies first). Startup invokes that repository's own verify stack: private rs0 MongoDB, migrations, mail catcher, fake payment provider, then its demo-user seed and `seed-events`. It refuses an existing server state; a non-release checkout is reported as a warning in `ownedServer.release`. `down` stops only the recorded owned stack, not an externally supplied API. Server tracked files are never edited.
+
+Alternatively, seed and start a local server yourself, then `up --mocks off --api http://127.0.0.1:<port>`. Only loopback HTTP origins are accepted (no paths or credentials). `signin` reads the versioned demo fixtures in `HH_SERVER_DIR/src/scripts/seed.ts`, never `.env`; the seeded emails are `user@example.com` and `admin@example.com`.
+
+Both modes build with `/api`; real mode sets `VITE_USE_MOCKS=false`. A loopback Vite preview proxy serves client and API on one origin, adding `/v1` to unversioned API paths. Local-only HTTP tradeoff: the proxy translates its same-origin Origin header to the server verify allowlist and sends `X-Forwarded-Proto: https`. It preserves the Secure/HttpOnly/SameSite cookie flags; Chromium accepts Secure cookies on trustworthy loopback origins. This is not TLS/transport-security proof. No application API adapter or production config changes.
+
+Flows named `real-*` require mocks off; all other flows require mocks on. The lead runner uses this naming convention to separate passes. `real-smoke` checks demo sign-in, server fixture event titles, and `/auth/me` after a full reload, with screenshots at both widths.
 
 ## Doctor
 

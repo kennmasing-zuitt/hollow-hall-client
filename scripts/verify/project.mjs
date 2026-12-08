@@ -2,7 +2,18 @@
 // The shared half is core.mjs + cli.mjs. This file says how to build, serve, sign in, move
 // around and run whole journeys. Keep selectors here, not in the skill text.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+    checkBuild,
+    fingerprint,
+    modeArgs,
+    readJson,
+    realUsers,
+    saveBuild,
+    serverDir,
+    startServer,
+    stopServer,
+} from "./runtime.mjs";
 import { join } from "node:path";
 import {
     VerifyError,
@@ -84,8 +95,8 @@ const button = (text, scope = "document") =>
         b.textContent.trim().toLowerCase().startsWith(${JSON.stringify(text.toLowerCase())}))`;
 
 // Signs in through the real sign-in page: email step, then password step.
-async function signIn(page, role) {
-    const user = USERS[role];
+async function signIn(page, role, users = USERS) {
+    const user = users[role];
     if (!user)
         throw new VerifyError(
             `No demo user with role "${role}".`,
@@ -105,6 +116,31 @@ async function signIn(page, role) {
 // ---------- flows: whole journeys, one tab, screenshots at each step ----------
 
 const flows = {
+    "real-smoke": {
+        about: "Real API only: demo customer signs in, seeded server events render and session survives reload.",
+        async run(page, shot, state) {
+            const users = realUsers(state.runtime.serverDir);
+            const signin = await signIn(page, "customer", users);
+            await page.navigate(await page.run("location.origin + '/events'"));
+            await page.until(ROUTER, "Vue app after reload");
+            await settle(page);
+            const expected = ["Parañaque Nights", "Verify Show 02"];
+            const visible = await page.run("document.querySelector('main').innerText");
+            const me = await page.run(
+                "fetch('/api/auth/me').then(async r => ({status:r.status, user:(await r.json()).user?.email}))",
+            );
+            return {
+                ok:
+                    expected.every((title) => visible.includes(title)) &&
+                    me.status === 200 &&
+                    me.user === users.customer.email,
+                signin,
+                expected,
+                me,
+                files: await shot("real-smoke-events"),
+            };
+        },
+    },
     tour: {
         about: "Opens every route of the feature map as the right user; flags wrong landings and error states.",
         async run(page, shot) {
@@ -329,18 +365,33 @@ export const TOUR = [
 export default {
     name: "hollow-hall-client",
     defaultWidths: "390,1440",
+    validateUp: modeArgs,
+    stopExtra: stopServer,
     settle,
     go,
 
     // Builds (unless --no-build) and serves dist/ with vite preview on a free port.
     async startApp(instance, args) {
-        const revision = sourceRevision(instance.root);
-        if (!args["no-build"]) {
+        const runtime = modeArgs(args);
+        if (runtime.mocks === "off") runtime.serverDir = serverDir();
+        let revision = sourceRevision(instance.root);
+        const buildFile = join(instance.dir, "build.json");
+        if (args["no-build"]) {
+            if (!existsSync(buildFile))
+                throw new VerifyError("No verify build record; run up without --no-build.");
+            const build = readJson(buildFile);
+            checkBuild(build, runtime, revision, fingerprint(instance.root));
+            revision = build.revision;
+        } else {
             try {
                 execFileSync(join("node_modules", ".bin", "vite"), ["build"], {
                     cwd: instance.root,
                     stdio: "pipe",
-                    env: { ...process.env, VITE_USE_MOCKS: "true" },
+                    env: {
+                        ...process.env,
+                        VITE_USE_MOCKS: runtime.mocks === "on" ? "true" : "false",
+                        VITE_API_URL: "/api",
+                    },
                 });
             } catch (err) {
                 throw new VerifyError(
@@ -349,27 +400,59 @@ export default {
                 );
             }
         }
+        saveBuild(instance, {
+            revision,
+            mocks: runtime.mocks,
+            apiBase: "/api",
+            dist: fingerprint(instance.root),
+        });
+        if (runtime.mocks === "off" && !runtime.api)
+            runtime.api = (await startServer(instance)).api;
         const port = await freePort();
-        const proc = instance.start("app", join("node_modules", ".bin", "vite"), [
-            "preview",
-            "--host",
-            "127.0.0.1",
-            "--port",
+        const proc = instance.start("app", process.execPath, [
+            "scripts/verify/preview.mjs",
             String(port),
-            "--strictPort",
+            ...(runtime.api ? [runtime.api] : []),
         ]);
         const base = `http://127.0.0.1:${port}/`;
         await waitForHttp(base, "vite preview");
         return {
             ...proc,
             base,
-            revision: args["no-build"] ? `${revision} (not rebuilt)` : revision,
+            revision,
+            runtime,
         };
     },
 
-    async doctor(page) {
+    async doctor(page, state) {
         const mounted = await page.run(`Boolean(document.querySelector("#app")?.__vue_app__)`);
-        const checks = [{ check: "Vue app mounted", ok: mounted }];
+        const build = readJson(
+            join(new URL("../..", import.meta.url).pathname, ".verify/build.json"),
+        );
+        const checks = [
+            { check: "Vue app mounted", ok: mounted },
+            {
+                check: "verify mode",
+                ok: build.mocks === state.runtime.mocks,
+                detail: state.runtime,
+            },
+            {
+                check: "dist matches verify build",
+                ok: build.dist === fingerprint(new URL("../..", import.meta.url).pathname),
+            },
+        ];
+        if (state.runtime.mocks === "off") {
+            let healthy = false;
+            try {
+                const res = await fetch(`${state.runtime.api}/health`, {
+                    signal: AbortSignal.timeout(3000),
+                });
+                healthy = res.ok && (await res.json()).status === "ok";
+            } catch {
+                /* doctor reports it below */
+            }
+            checks.push({ check: "local API health", ok: healthy, detail: state.runtime.api });
+        }
         if (mounted) {
             checks.push({
                 check: "signed in as",
@@ -386,7 +469,8 @@ export default {
     },
 
     help: [
-        "signin --as customer|admin         sign in through the sign-in page (demo users from src/mocks/users.js)",
+        "up --mocks on|off [--api <local origin>]  defaults to mocks on; off starts the local server verify stack unless --api is supplied",
+        "signin --as customer|admin         sign in through the sign-in page (mode-specific demo fixtures)",
         "signout                            sign out (store action, no reload)",
         "flow <name> [--width 390,1440]     run a whole journey with screenshots; `flow --list` names them",
         "fit admin|wide [script args]       run scripts/check-admin-390.mjs or check-wide.mjs against this instance",
@@ -394,9 +478,13 @@ export default {
 
     commands: {
         signin(args, { withPage }) {
-            return withPage(async (page) => ({
+            return withPage(async (page, state) => ({
                 ok: true,
-                ...(await signIn(page, args.as ?? "customer")),
+                ...(await signIn(
+                    page,
+                    args.as ?? "customer",
+                    state.runtime?.mocks === "off" ? realUsers(state.runtime.serverDir) : USERS,
+                )),
             }));
         },
 
@@ -421,6 +509,12 @@ export default {
                     `Flows: ${Object.keys(flows).join(", ")}.`,
                 );
             return withPage(async (page, state) => {
+                const real = args._[0].startsWith("real-");
+                if (real !== (state.runtime?.mocks === "off"))
+                    throw new VerifyError(
+                        real ? "This flow requires --mocks off." : "This flow requires --mocks on.",
+                        "Run down, then up in the matching mode.",
+                    );
                 const list = widths(args.width, "1440");
                 const width = list[0];
                 await page.setWidth(width);
@@ -439,7 +533,7 @@ export default {
                     return files.map(rel);
                 };
                 const started = Date.now();
-                const result = await flow.run(page, shot);
+                const result = await flow.run(page, shot, state);
                 return {
                     flow: args._[0],
                     seconds: Math.round((Date.now() - started) / 100) / 10,

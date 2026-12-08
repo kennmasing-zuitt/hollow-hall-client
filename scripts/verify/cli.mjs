@@ -2,7 +2,8 @@
 // verify CLI entry point (shared core). Generic commands live here; project.mjs adds the
 // project's own (sign-in, flows, layout checks). Run `npm run verify -- help`.
 //
-// Source of truth: Hermes skill `verify-core` (templates/cli.mjs). verify-core version: 1
+// Based on Hermes skill `verify-core` (templates/cli.mjs), version 1.
+// Local extension: project lifecycle hooks + provisional group records for real-API startup.
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative, resolve } from "node:path";
 import {
@@ -40,35 +41,87 @@ async function withPage(fn) {
 
 const generic = {
     async up(args) {
+        project.validateUp?.(args);
         const existing = instance.read();
-        if (existing && Object.values(existing.processes).every((p) => isAlive(p.pid))) {
+        if (
+            existing?.processes?.app?.pid &&
+            existing?.processes?.chrome?.pid &&
+            Object.values(existing.processes).every((p) => isAlive(p.pid))
+        ) {
+            if (
+                (args.mocks ?? "on") !== existing.runtime?.mocks ||
+                (args.api && args.api.replace(/\/$/, "") !== existing.runtime?.api)
+            )
+                throw new VerifyError(
+                    "Instance is already running in a different mode.",
+                    "Run down before changing --mocks or --api.",
+                );
             return {
                 ok: true,
                 note: "Already running. Use `down` first to restart.",
                 ...summary(existing),
             };
         }
-        if (existing) await instance.stop(existing);
+        if (existing) {
+            await project.stopExtra?.(existing);
+            await instance.stop(existing);
+        }
         const label = args.label ?? stamp();
-        const app = await project.startApp(instance, args);
-        const chrome = await startChrome(instance);
-        const state = {
-            project: project.name,
-            base: app.base,
-            revision: app.revision,
-            builtAt: new Date().toISOString(),
-            label,
-            evidence: rel(evidenceDir(instance, label)),
-            processes: {
-                app: { pid: app.pid, log: app.log },
-                chrome: { pid: chrome.pid, log: chrome.log },
-            },
-            chrome: { port: chrome.port },
-            chromeProfile: chrome.profile,
+        instance.write({
+            processes: {},
+            chrome: { port: null },
+            chromeProfile: join(instance.dir, "chrome-profile"),
+        });
+        // Record each group before readiness checks (including Chrome); down also recovers
+        // an interrupted up. These hooks keep project-specific server ownership out of core.
+        const start = instance.start.bind(instance);
+        instance.start = (...params) => {
+            const proc = start(...params);
+            const state = instance.read();
+            instance.write({ ...state, processes: { ...state.processes, [params[0]]: proc } });
+            return proc;
         };
-        instance.write(state);
-        await withPage((page) => page.navigate(state.base).then(() => ({})));
-        return { ok: true, ...summary(state) };
+        const cleanup = async () => {
+            const state = instance.read();
+            try {
+                await project.stopExtra?.(state);
+            } finally {
+                if (state) await instance.stop(state);
+            }
+        };
+        const interrupted = () => cleanup().finally(() => process.exit(1));
+        process.once("SIGINT", interrupted);
+        process.once("SIGTERM", interrupted);
+        try {
+            const app = await project.startApp(instance, args);
+            const chrome = await startChrome(instance);
+            const state = {
+                ...instance.read(),
+                runtime: app.runtime,
+                project: project.name,
+                base: app.base,
+                revision: app.revision,
+                builtAt: new Date().toISOString(),
+                label,
+                evidence: rel(evidenceDir(instance, label)),
+                processes: {
+                    app: { pid: app.pid, log: app.log },
+                    chrome: { pid: chrome.pid, log: chrome.log },
+                },
+                chrome: { port: chrome.port },
+                chromeProfile: chrome.profile,
+            };
+            instance.write(state);
+            await withPage((page) => page.navigate(state.base).then(() => ({})));
+            return { ok: true, ...summary(state) };
+        } catch (err) {
+            await cleanup();
+            throw err;
+        } finally {
+            instance.start = start;
+            process.removeListener("SIGINT", interrupted);
+            process.removeListener("SIGTERM", interrupted);
+        }
     },
 
     async doctor() {
@@ -111,8 +164,20 @@ const generic = {
         const state = instance.read();
         if (!state) return { ok: true, note: "Nothing to stop." };
         const dryRun = Boolean(args["dry-run"]);
-        const actions = await instance.stop(state, { dryRun });
-        return { ok: true, dryRun, actions, evidenceKept: state.evidence };
+        let serverActions;
+        let actions;
+        try {
+            serverActions = await project.stopExtra?.(state, dryRun);
+        } finally {
+            actions = await instance.stop(state, { dryRun });
+        }
+        return {
+            ok: true,
+            dryRun,
+            actions,
+            ...(serverActions ? { serverActions } : {}),
+            evidenceKept: state.evidence,
+        };
     },
 
     // Moves inside the app without a reload (mock data lives in page memory).
@@ -197,6 +262,8 @@ function summary(state) {
         project: state.project,
         base: state.base,
         revision: state.revision,
+        runtime: state.runtime,
+        ...(state.ownedServer ? { ownedServer: state.ownedServer } : {}),
         evidence: state.evidence,
     };
 }

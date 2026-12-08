@@ -20,12 +20,15 @@ Routes: `/events`
 npm run verify -- shot /events --width 390,1440 --full
 npm run verify -- go "/events?q=bini"
 npm run verify -- text h1   # e.g. "7 EVENTS IN METRO MANILA"
+# After up --mocks off (see Launch in ../SKILL.md):
+npm run verify -- flow real-smoke --width 390,1440
 ```
 
 ## What proves it works
 
 - h1 states the count. A query in the address filters the list and survives back/forward.
 - An empty search shows the empty state with "Clear filters".
+- Real API: `real-smoke` proves the server seed titles "Parañaque Nights" and "Verify Show 02" render, and the demo customer session still answers `/auth/me` with 200 after a full reload. It refuses mock mode; it does not prove booking or payment wiring.
 
 ## Gotchas
 
