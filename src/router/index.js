@@ -1,10 +1,10 @@
 import { createRouter, createWebHistory } from "vue-router";
-import AdminEnquiriesPage from "../pages/AdminEnquiriesPage.vue";
 import AdminRefundsPage from "../pages/AdminRefundsPage.vue";
 import ErrorPage from "../pages/public/ErrorPage.vue";
 import NoAccessPage from "../pages/public/NoAccessPage.vue";
 import PlaceholderPage from "../pages/public/PlaceholderPage.vue";
 import { adminBookingsRoutes } from "../mods/admin-bookings/admin-bookings.routes.js";
+import { adminEnquiriesRoutes } from "../mods/admin-enquiries/admin-enquiries.routes.js";
 import { adminEventsRoutes } from "../mods/admin-events/admin-events.routes.js";
 import { accountRoutes } from "../mods/account/account.routes.js";
 import { authRoutes } from "../mods/auth/auth.routes.js";
@@ -63,19 +63,7 @@ export const routes = [
     { path: "/admin", name: "Admin", redirect: { name: "AdminEvents" } },
     ...adminEventsRoutes,
     ...adminBookingsRoutes,
-    // The Skybox enquiry inbox (EBS-18). Same pattern: one page, details with a ref.
-    {
-        path: "/admin/enquiries",
-        name: "AdminEnquiries",
-        component: AdminEnquiriesPage,
-        meta: adminMeta("Enquiries"),
-    },
-    {
-        path: "/admin/enquiries/:ref",
-        name: "AdminEnquiryDetail",
-        component: AdminEnquiriesPage,
-        meta: adminMeta("Enquiry"),
-    },
+    ...adminEnquiriesRoutes,
     // Refunds: filter by status and retry a failed one (EBS-23).
     {
         path: "/admin/refunds",

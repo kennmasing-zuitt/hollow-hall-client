@@ -6,7 +6,7 @@ import {
     parseEnquiriesQuery,
     toEnquiriesQuery,
     validateReply,
-} from "../src/utils/adminEnquiries.js";
+} from "../src/mods/admin-enquiries/lib/adminEnquiries.js";
 
 describe("validateReply", () => {
     it("accepts a normal reply", () => {

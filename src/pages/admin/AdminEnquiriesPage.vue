@@ -5,27 +5,27 @@
     // ones. Enquiries only: buyer messages come later.
     import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import AdminBookingDrawer from "../components/ui/AdminBookingDrawer.vue";
-    import AdminEnquiryDetails from "../components/admin/AdminEnquiryDetails.vue";
-    import AdminEnquiryRow from "../components/admin/AdminEnquiryRow.vue";
-    import AdminStatusFilter from "../components/ui/AdminStatusFilter.vue";
-    import ListPagination from "../components/ui/ListPagination.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { notify } from "../lib/notify.js";
+    import AdminBookingDrawer from "../../components/ui/AdminBookingDrawer.vue";
+    import AdminEnquiryDetails from "../../mods/admin-enquiries/components/AdminEnquiryDetails.vue";
+    import AdminEnquiryRow from "../../mods/admin-enquiries/components/AdminEnquiryRow.vue";
+    import AdminStatusFilter from "../../components/ui/AdminStatusFilter.vue";
+    import ListPagination from "../../components/ui/ListPagination.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { notify } from "../../lib/notify.js";
     import {
         fetchAdminEnquiry,
         listAdminEnquiries,
         replyToEnquiry,
-    } from "../services/adminEnquiries.js";
+    } from "../../mods/admin-enquiries/admin-enquiries.api.js";
     import {
         STATUS_FILTERS,
         enquiryStatusLabel,
         parseEnquiriesQuery,
         toEnquiriesQuery,
-    } from "../utils/adminEnquiries.js";
-    import { useMediaQuery } from "../lib/useMediaQuery.js";
+    } from "../../mods/admin-enquiries/lib/adminEnquiries.js";
+    import { useMediaQuery } from "../../lib/useMediaQuery.js";
 
     const route = useRoute();
     const router = useRouter();
