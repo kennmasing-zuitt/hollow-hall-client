@@ -3,7 +3,7 @@
     // Ash while it is pending, bone when done, signal when it failed. Green stays for a
     // confirmed booking only.
     import { computed } from "vue";
-    import { refundLabel } from "../../utils/cancel.js";
+    import { refundLabel } from "../lib/cancel.js";
 
     const props = defineProps({
         status: { type: String, required: true }, // pending | refunded | failed
