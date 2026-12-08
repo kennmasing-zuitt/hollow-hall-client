@@ -13,6 +13,8 @@
         quantities: { type: Object, default: () => ({}) },
         // True when nothing on this event can be bought.
         soldOut: { type: Boolean, default: false },
+        // True when booking is closed for another reason (a past event): Book stays off.
+        closed: { type: Boolean, default: false },
     });
     const emit = defineEmits(["update:quantities", "book"]);
 
@@ -22,7 +24,7 @@
 
     const count = computed(() => ticketCount(props.quantities));
     const total = computed(() => totalForQuantities(props.event, props.quantities));
-    const canBook = computed(() => count.value > 0 && !props.soldOut);
+    const canBook = computed(() => count.value > 0 && !props.soldOut && !props.closed);
 
     // Figma shows the venue name only (no town) in capitals.
     const venueName = computed(() => (props.event.venue ?? "").split(",")[0].trim().toUpperCase());

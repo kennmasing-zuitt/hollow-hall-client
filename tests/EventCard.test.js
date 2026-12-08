@@ -49,7 +49,6 @@ describe("EventCard", () => {
 
     it.each([
         ["price", base, "FROM ₱1,500", "chip-price"],
-        ["free", { ...base, tiers: [{ id: "ga", price: 0 }] }, "FREE", "chip-price"],
         [
             "few left",
             { ...base, tiers: [{ id: "ga", price: 2200, remaining: 40 }] },

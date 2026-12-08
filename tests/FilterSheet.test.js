@@ -76,12 +76,12 @@ describe("FilterSheet", () => {
             .findAll(".filter-chip")
             .find((b) => b.text() === "This month")
             .trigger("click");
-        await wrapper.get("#sheet-price").setValue("free");
+        await wrapper.get("#sheet-price").setValue("under-1000");
         await wrapper.get("#sheet-category").setValue("OPM");
         const expected = {
             when: "month",
             date: "",
-            price: "free",
+            price: "under-1000",
             category: "OPM",
             area: "metro-manila",
         };
@@ -91,8 +91,8 @@ describe("FilterSheet", () => {
     });
 
     it("starts from the applied filters and Clear resets the draft to every date", async () => {
-        await openSheet({ filters: { ...filters, when: "today", price: "free" } });
-        expect(wrapper.get("#sheet-price").element.value).toBe("free");
+        await openSheet({ filters: { ...filters, when: "today", price: "under-1000" } });
+        expect(wrapper.get("#sheet-price").element.value).toBe("under-1000");
         await wrapper.get(".sheet-clear").trigger("click");
         expect(wrapper.emitted("draft").at(-1)[0]).toEqual({
             when: "any",

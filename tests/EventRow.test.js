@@ -89,10 +89,10 @@ describe("EventRow compact (Home)", () => {
         expect(wrapper.find(".chip-sold-out").exists()).toBe(false);
     });
 
-    it("shows Free for a free event", async () => {
-        const tiers = [{ id: "ga", name: "General admission", price: 0 }];
+    it("shows no price for an event without a priced tier", async () => {
+        const tiers = [{ id: "sky", name: "Skybox", price: null, onRequest: true }];
         const wrapper = await mountRow({ ...base, tiers }, { compact: true });
-        expect(wrapper.get(".event-row-status").text()).toBe("Free");
+        expect(wrapper.get(".event-row-status").text()).toBe("");
     });
 
     it("keeps the sold-out chip in the default row", async () => {

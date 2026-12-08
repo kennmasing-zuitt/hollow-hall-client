@@ -144,7 +144,6 @@ describe("HomePage", () => {
             "/events?category=Bands&when=any",
             "/events?category=Comedy&when=any",
             "/events?category=Festivals&when=any",
-            "/events?category=Free&when=any",
         ]);
     });
 

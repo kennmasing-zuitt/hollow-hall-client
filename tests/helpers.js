@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { clearCsrf } from "../src/api.js";
 import { resetMockServer } from "../src/mocks/adapter.js";
 import { giveBooking } from "../src/mocks/bookings.js";
+import { daysFromNow, mockEvents } from "../src/mocks/events.js";
 import AdminLayout from "../src/layouts/AdminLayout.vue";
 import { mockUsers } from "../src/mocks/users.js";
 import { routes } from "../src/router/index.js";
@@ -54,4 +55,21 @@ export function storedKeys() {
 // (a VIP one, a cancel, a refund state) calls this after resetEnvironment() to own it.
 export function bookFor(refs, user = mockUsers[0]) {
     for (const ref of [].concat(refs)) giveBooking(ref, user.id);
+}
+
+// A zero-price event that exists for a test only. The mock data has no free event (the server has
+// no zero-price tier), but the free-booking screens (cancel in the app) still have to be proven.
+// It is added to the mock events of the calling test file only (each file has its own modules).
+export function addFreeBookingEvent() {
+    const event = {
+        id: "test-free-event",
+        title: "Test free show",
+        acts: [],
+        venue: "Test Lounge, Makati",
+        startsAt: daysFromNow(24, "20:00"),
+        doorsAt: daysFromNow(24, "19:00"),
+        tiers: [{ id: "ga", name: "General admission", price: 0, inclusions: [] }],
+    };
+    mockEvents.push(event);
+    return event;
 }

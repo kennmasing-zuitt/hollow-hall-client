@@ -24,7 +24,6 @@
     const cancelled = computed(() => isCancelled(props.event));
     const fewLeft = computed(() => isFewLeft(props.event));
     // The tag after the venue: "BGC, Taguig · Cancelled", "The Basement · Standing".
-    // TODO(EBS-29): `admission` is a guess until the API sends it.
     const tag = computed(() => (cancelled.value ? "Cancelled" : (props.event.admission ?? "")));
 </script>
 
@@ -66,8 +65,7 @@
             <span v-if="cancelled" class="mono event-row-cancelled">Cancelled</span>
             <span v-else-if="soldOut && !compact" class="chip chip-sold-out">Sold out</span>
             <template v-else-if="price !== null">
-                <PriceText v-if="price > 0" :amount="price" />
-                <span v-else class="mono">Free</span>
+                <PriceText :amount="price" />
                 <template v-if="compact && fewLeft">
                     {{ " " }}
                     <span class="event-row-few-left">Few left</span>

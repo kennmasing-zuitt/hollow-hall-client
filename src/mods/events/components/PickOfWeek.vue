@@ -37,8 +37,7 @@
             <DateTime class="pick-date" :value="event.startsAt" />
             <span class="pick-venue">{{ event.venue }}</span>
             <span v-if="price !== null" class="mono pick-price">
-                <template v-if="price > 0">From <PriceText :amount="price" /></template>
-                <template v-else>Free</template>
+                From <PriceText :amount="price" />
             </span>
             <span class="text-link pick-more">
                 See event

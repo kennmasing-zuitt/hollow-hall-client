@@ -184,4 +184,16 @@ describe("TierPicker", () => {
                 .some((b) => b.attributes("disabled") === undefined),
         ).toBe(true);
     });
+
+    it("shows a price only for a tier that has one, and never says Free", async () => {
+        const list = [
+            { id: "ga", name: "General admission", price: 1200, inclusions: [] },
+            { id: "open", name: "No price yet", price: null, inclusions: [] },
+        ];
+        const wrapper = await mountPicker({ ga: 1, open: 0 }, list);
+        const [priced, unpriced] = wrapper.findAll(".tier");
+        expect(priced.text()).toContain(formatPrice(1200));
+        expect(unpriced.get(".tier-price").text()).toBe("");
+        expect(wrapper.text()).not.toContain("Free");
+    });
 });

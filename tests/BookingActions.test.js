@@ -60,8 +60,8 @@ describe("BookingActions", () => {
         expect(there.attributes("href")).toBe("/events/1#getting-here");
     });
 
-    it("links GETTING THERE to an event page that opens, for the free demo and a past booking", async () => {
-        for (const id of ["extra-1", "past-1"]) {
+    it("links GETTING THERE to an event page that opens, for a listed event and a past booking", async () => {
+        for (const id of ["1", "past-1"]) {
             resetEnvironment();
             const { pinia, router } = await createTestApp();
             const wrapper = mount(BookingActions, {

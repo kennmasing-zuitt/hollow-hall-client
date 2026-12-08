@@ -98,8 +98,8 @@ describe("bookingTitle", () => {
         expect(bookingTitle({ title: "SB19 · Wakas at Simula", acts: ["SB19"] })).toBe(
             "SB19 · Wakas at Simula",
         );
-        expect(bookingTitle({ title: "Hollow Sessions: Open Mic", acts: [] })).toBe(
-            "Hollow Sessions: Open Mic",
+        expect(bookingTitle({ title: "Hollow Sessions: Lounge", acts: [] })).toBe(
+            "Hollow Sessions: Lounge",
         );
         expect(bookingTitle({ title: "SB19", acts: [] })).toBe("SB19");
     });

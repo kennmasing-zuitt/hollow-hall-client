@@ -13,7 +13,7 @@
 
     // The Events page shows THIS WEEK unless told otherwise, so "all events" links send when=any.
     const ALL_EVENTS = { path: "/events", query: { when: "any" } };
-    const CATEGORIES = ["All", "P-Pop", "OPM", "Bands", "Comedy", "Festivals", "Free"];
+    const CATEGORIES = ["All", "P-Pop", "OPM", "Bands", "Comedy", "Festivals"];
 
     const state = ref("loading"); // loading | ready | error
     const events = ref([]);

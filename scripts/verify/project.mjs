@@ -144,6 +144,217 @@ const flows = {
             };
         },
     },
+    "real-events": {
+        about: "Real API only: Home, Events, filters and event pages show what the local server's seeded events say (list, search, pick, unlisted, draft, cancelled, past, sold out).",
+        async run(page, shot, state) {
+            const users = realUsers(state.runtime.serverDir);
+            const checks = [];
+            const check = (name, ok, detail) =>
+                checks.push({ check: name, ok: Boolean(ok), detail });
+            const files = [];
+            // The server's fixed ids (scripts/verify/fixtures/events.mjs there): 65f0 + 16 zeros + hex.
+            const id = (n) => `65f0${"0".repeat(16)}${n.toString(16).padStart(4, "0")}`;
+            const ID = {
+                pick: id(0x10),
+                unlisted: id(0x20),
+                draft: id(0x21),
+                cancelled: id(0x22),
+                past: id(0x23),
+                soldOut: id(0x24),
+            };
+            const signin = await signIn(page, "customer", users);
+            // One read from the page, so the browser's cookies and the proxy are used.
+            const call = (path) =>
+                page.run(`fetch("/api${path}").then(async (r) => ({
+                    status: r.status,
+                    body: await r.json().catch(() => null),
+                }))`);
+            // CSS upper-cases many labels in innerText: compare in lower case.
+            const main = () =>
+                page.run(`(document.querySelector("main")?.innerText ?? "").toLowerCase()`);
+            const heading = () =>
+                page.run(
+                    `(document.querySelector("h1")?.innerText ?? "").replace(/\\s+/g, " ").toLowerCase()`,
+                );
+            const titles = (selector) =>
+                page.run(
+                    `[...document.querySelectorAll(${JSON.stringify(selector)})].map((n) => n.innerText.trim())`,
+                );
+
+            // --- the API, as the page sees it ---
+            const list = await call("/events");
+            const listIds = list.body?.map((e) => e.id) ?? [];
+            check(
+                "GET /events: 18 listed, no draft, unlisted or past",
+                list.status === 200 &&
+                    list.body.length === 18 &&
+                    ![ID.draft, ID.unlisted, ID.past].some((x) => listIds.includes(x)),
+                { status: list.status, count: list.body?.length },
+            );
+            const first = await call("/events/search?when=any");
+            const second = await call("/events/search?when=any&page=2");
+            check(
+                "GET /events/search: total 18, 12 on page 1, 6 on page 2, cancelled last",
+                first.status === 200 &&
+                    first.body.total === 18 &&
+                    first.body.pageSize === 12 &&
+                    first.body.items.length === 12 &&
+                    second.status === 200 &&
+                    second.body.items.length === 6 &&
+                    second.body.items.at(-1).id === ID.cancelled &&
+                    first.body.items[0].id === ID.pick,
+                { page1: first.body?.items?.length, page2: second.body?.items?.length },
+            );
+            const sb19 = await call("/events/search?when=any&q=sb19");
+            check(
+                "search q=sb19: one event",
+                sb19.status === 200 && sb19.body.total === 1,
+                sb19.body?.total,
+            );
+            const none = await call("/events/search?when=any&q=zzzz");
+            check(
+                "search q=zzzz: empty",
+                none.status === 200 && none.body.total === 0 && none.body.items.length === 0,
+                none.body?.total,
+            );
+            const cheap = await call("/events/search?when=any&price=under-1000&sort=price");
+            const cheapPrices = cheap.body?.items?.map((e) => e.tiers[0].price) ?? [];
+            check(
+                "search price=under-1000&sort=price: 500, 750, then the cancelled 900",
+                cheap.status === 200 && cheapPrices.join() === "500,750,900",
+                cheapPrices,
+            );
+            for (const bad of ["when=soon", "date=2026-02-30", "page=0"]) {
+                const r = await call(`/events/search?${bad}`);
+                check(
+                    `search ?${bad}: 422 with errors`,
+                    r.status === 422 && Boolean(r.body?.errors),
+                    { status: r.status, errors: r.body?.errors },
+                );
+            }
+            const pick = await call("/events/pick");
+            check(
+                "GET /events/pick: Wakas at Simula",
+                pick.status === 200 && pick.body.event?.title === "Wakas at Simula",
+                pick.body?.event?.title,
+            );
+            const unlisted = await call(`/events/${ID.unlisted}`);
+            check(
+                "unlisted event: 200 by its link, absent from list, search and pick",
+                unlisted.status === 200 &&
+                    !listIds.includes(ID.unlisted) &&
+                    !first.body.items.some((e) => e.id === ID.unlisted) &&
+                    !second.body.items.some((e) => e.id === ID.unlisted) &&
+                    pick.body.event?.id !== ID.unlisted,
+                unlisted.body?.title,
+            );
+            for (const [name, value] of [
+                ["draft", ID.draft],
+                ["a bad id", "not-an-id"],
+            ]) {
+                const r = await call(`/events/${value}`);
+                check(`${name}: 404 { message }`, r.status === 404 && Boolean(r.body?.message), {
+                    status: r.status,
+                    message: r.body?.message,
+                });
+            }
+            const sold = await call(`/events/${ID.soldOut}`);
+            check(
+                "sold-out event: soldOut true",
+                sold.status === 200 && sold.body.soldOut === true,
+            );
+            const cancelled = await call(`/events/${ID.cancelled}`);
+            check(
+                "cancelled event: status cancelled",
+                cancelled.status === 200 && cancelled.body.status === "cancelled",
+            );
+            const past = await call(`/events/${ID.past}`);
+            check("past event: status past", past.status === 200 && past.body.status === "past");
+
+            // --- the screens ---
+            const open = async (path, name) => {
+                const where = await go(page, path);
+                files.push(...(await shot(name)));
+                return where;
+            };
+            await open("/", "real-events-home");
+            const home = await main();
+            check(
+                "Home shows the server's pick and no Free",
+                home.includes("wakas at simula") &&
+                    home.includes("pick of the week") &&
+                    !/\bfree\b/i.test(home),
+            );
+
+            await open("/events?when=any", "real-events-list");
+            const count = await heading();
+            const featured = await titles(".featured");
+            const cards = await titles(".events-grid .event-card-name");
+            check(
+                "Events: h1 counts the 17 live events, the pick leads, 16 cards, cancelled apart",
+                /^17 events/.test(count) &&
+                    /wakas at simula/i.test(featured[0] ?? "") &&
+                    cards.length === 16 &&
+                    (await main()).includes("verify cancelled"),
+                { count, featured: featured[0]?.slice(0, 40), cards: cards.length },
+            );
+
+            await go(page, "/events?when=any&q=sb19");
+            const sb19Cards = await titles(".featured, .events-grid .event-card-name");
+            check(
+                "Events ?q=sb19: only Wakas at Simula",
+                sb19Cards.length === 1 && /wakas at simula/i.test(sb19Cards[0]),
+                sb19Cards,
+            );
+
+            await go(page, "/events?when=any&price=under-1000&sort=price");
+            const cheapCards = await titles(".events-grid .event-card-name");
+            check(
+                "Events price + sort: 500 then 750 (Parañaque Nights, Verify Show 02), cancelled apart",
+                cheapCards.join("|") === "Parañaque Nights|Verify Show 02",
+                cheapCards,
+            );
+
+            await open("/events?when=any&q=zzzz", "real-events-empty");
+            check("Events ?q=zzzz: empty state", (await main()).includes("no events match"));
+
+            await go(page, "/events?when=any&price=free");
+            check(
+                "Events ?price=free from an old link: no Free option, the full list",
+                /^17 events/.test(await heading()),
+            );
+
+            await open(`/events/${ID.pick}`, "real-events-detail");
+            const detail = await main();
+            check(
+                "detail: title, server venue and tier price",
+                (await heading()).includes("wakas") &&
+                    detail.includes("smdc festival grounds") &&
+                    detail.includes("1,500"),
+            );
+
+            await open(`/events/${ID.unlisted}`, "real-events-unlisted");
+            check("unlisted detail opens by link", (await heading()).includes("verify unlisted"));
+
+            await open(`/events/${ID.draft}`, "real-events-not-found");
+            check("draft detail: not-found state", (await main()).includes("event not found"));
+
+            await open(`/events/${ID.soldOut}`, "real-events-sold-out");
+            check("sold-out detail: Sold out", /sold out/i.test(await main()));
+
+            await open(`/events/${ID.past}`, "real-events-past");
+            const pastWhere = await page.run(
+                `(() => { const b = document.querySelector(".bookbar button"); return b ? b.disabled : null })()`,
+            );
+            check(
+                "past detail opens and its phone Book button is disabled",
+                (await main()).includes("verify past show") && pastWhere !== false,
+                { disabled: pastWhere },
+            );
+
+            return { ok: checks.every((c) => c.ok), signin, checks, files };
+        },
+    },
     "real-auth": {
         about: "Real API only: register (first/last name, 8-72 byte password), reload, sign out, sign in, wrong password, CSRF, no demo links.",
         async run(page, shot, state) {

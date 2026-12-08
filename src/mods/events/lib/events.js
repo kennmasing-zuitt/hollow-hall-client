@@ -62,16 +62,16 @@ export function isCancelled(event) {
 }
 
 // A tier with this many tickets left or fewer counts as "few left".
-// TODO(EBS-27): the threshold (50) is a guess until the API sends a few-left flag.
+// TODO(EBS-90): Kenneth confirms the threshold (50). The server sends no few-left flag, so this is
+// a client rule on the tier `remaining`.
 export const FEW_LEFT_THRESHOLD = 50;
 
-// True when an open event is nearly gone: the few-left flag, or the cheapest open tier is at or
-// under the threshold. False for cancelled, sold out, or an event with no open priced tier.
+// True when an open event is nearly gone: the cheapest open tier is at or under the threshold. False for cancelled, sold out, or an event with no open priced tier.
 export function isFewLeft(event) {
     if (isCancelled(event) || isSoldOut(event)) return false;
     const cheapest = cheapestOpenTier(event);
     if (!cheapest) return false;
-    return Boolean(event.fewLeft) || (cheapest.remaining ?? Infinity) <= FEW_LEFT_THRESHOLD;
+    return (cheapest.remaining ?? Infinity) <= FEW_LEFT_THRESHOLD;
 }
 
 function cheapestOpenTier(event) {
@@ -89,15 +89,12 @@ export function cardChip(event) {
     if (isFewLeft(event)) {
         return { kind: "fewLeft", label: `FEW LEFT · ${formatPrice(cheapest.price)}` };
     }
-    const price = lowestPrice(event);
-    if (price === 0) return { kind: "price", label: "FREE" };
-    return { kind: "price", label: `FROM ${formatPrice(price)}` };
+    return { kind: "price", label: `FROM ${formatPrice(lowestPrice(event))}` };
 }
 
 // The hero: the team's featured event when one is open, otherwise the first upcoming
 // event that is not cancelled. A sold-out event is only used when nothing else is left.
 // Null when there is none.
-// TODO(EBS-29): `featured` is a guess until the API says which event is the Home hero.
 export function pickHero(events, now = new Date()) {
     const open = upcoming(events, now).filter((event) => !isCancelled(event));
     const bookable = open.filter((event) => !isSoldOut(event));

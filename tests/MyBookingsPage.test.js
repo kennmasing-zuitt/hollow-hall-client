@@ -9,8 +9,8 @@ import { bookFor, createTestApp, resetEnvironment } from "./helpers.js";
 
 // Only confirmed and cancelled bookings are listed: the processing one (0915) and the one that
 // was not paid (0644) are not tickets yet.
-// The first user has the Figma sample: two upcoming, one past, none cancelled.
-const UPCOMING = ["HB-260418-0731", "HB-260509-0214"];
+// The first user has the Figma sample: one upcoming, one past, none cancelled.
+const UPCOMING = ["HB-260418-0731"];
 const PAST = ["HB-251120-0210"];
 // Cancelled seeds belong to other buyers; a test hands them to the first user.
 const CANCELLED = ["HB-260418-0520", "HB-260418-0611", "HB-260418-0612"];
@@ -40,7 +40,7 @@ describe("My bookings page", () => {
         expect(refsOn(wrapper).sort()).toEqual([...UPCOMING].sort());
         expect(wrapper.text()).not.toContain(OTHER_USER);
         const tabs = wrapper.findAll("[role=tab]").map((t) => t.text());
-        expect(tabs).toEqual(["Upcoming · 2", "Past · 1", "Cancelled · 0"]);
+        expect(tabs).toEqual(["Upcoming · 1", "Past · 1", "Cancelled · 0"]);
     });
 
     it("lists confirmed bookings only: no Processing and no Payment not completed", async () => {
@@ -60,18 +60,6 @@ describe("My bookings page", () => {
         );
         expect(wrapper.get("#bookings-tab-upcoming").classes()).toContain("is-active");
         expect(wrapper.get("#bookings-tab-past").classes()).not.toContain("is-active");
-    });
-
-    it("shows the free booking as Free, with the doors time", async () => {
-        await signIn();
-        const { wrapper } = await open();
-        const row = wrapper
-            .findAll("[data-test=booking-row]")
-            .find((r) => r.text().includes("Open Mic"));
-        expect(row.text()).toContain("Hollow Sessions: Open Mic");
-        expect(row.text()).toContain("Free");
-        expect(row.text()).toContain("2 × Free admission");
-        expect(row.text()).toContain("Doors 19:00 PHT");
     });
 
     it("shows only its own bookings for the other user", async () => {

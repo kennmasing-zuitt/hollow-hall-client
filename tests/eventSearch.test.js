@@ -4,6 +4,7 @@ import {
     matchesQuery,
     paginate,
     searchEvents,
+    searchProblems,
 } from "../src/mods/events/lib/eventSearch.js";
 
 // 10:00 on 1 Dec 2026, Manila time.
@@ -124,7 +125,7 @@ describe("searchEvents: when=any, price, category and sort (EBS-30)", () => {
     const priced = (price) => ({ tiers: [{ id: "ga", price, soldOut: false }] });
     const events = [
         event("a", "2026-12-03T20:00:00+08:00", { ...priced(2500), category: "OPM" }),
-        event("b", "2026-12-20T20:00:00+08:00", { ...priced(0), category: "Bands" }),
+        event("b", "2026-12-20T20:00:00+08:00", { ...priced(null), category: "Bands" }),
         event("c", "2026-12-10T20:00:00+08:00", { ...priced(650), category: "OPM" }),
         event("d", "2026-12-05T20:00:00+08:00", { ...priced(4000), category: "P-Pop" }),
         event("p", "2026-12-25T20:00:00+08:00", { ...priced(3500), pick: true }),
@@ -140,7 +141,8 @@ describe("searchEvents: when=any, price, category and sort (EBS-30)", () => {
 
     it("filters by price band from the lowest tier price", () => {
         const band = (price) => ids(searchEvents(events, { price }, NOW));
-        expect(band("free")).toEqual(["b"]);
+        // The server accepts the "free" band but no event is free.
+        expect(band("free")).toEqual([]);
         expect(band("under-1000")).toEqual(["c"]);
         expect(band("1000-3000")).toEqual(["a"]);
         expect(band("3000-plus")).toEqual(["p", "d"]);
@@ -163,11 +165,11 @@ describe("searchEvents: when=any, price, category and sort (EBS-30)", () => {
         ]);
         expect(ids(searchEvents(events, { sort: "price" }, NOW))).toEqual([
             "p",
-            "b",
             "c",
             "a",
             "d",
             "x",
+            "b",
         ]);
         const withCancelled = [
             ...events,
@@ -195,5 +197,46 @@ describe("paginate", () => {
 
     it("has one empty page for an empty list", () => {
         expect(paginate([], 1)).toMatchObject({ items: [], page: 1, total: 0, totalPages: 1 });
+    });
+});
+
+describe("searchProblems (what the server answers with a 422)", () => {
+    it("accepts an empty query and every documented value", () => {
+        expect(searchProblems({})).toEqual({});
+        expect(
+            searchProblems({
+                q: "sb19",
+                when: "date",
+                date: "2026-12-05",
+                venue: "Main Hall",
+                price: "3000-plus",
+                category: "OPM",
+                area: "anything",
+                sort: "price",
+                page: "2",
+            }),
+        ).toEqual({});
+        expect(searchProblems({ when: "", price: "", sort: "", date: "", page: "" })).toEqual({});
+        expect(searchProblems({ price: "free" })).toEqual({});
+    });
+
+    it("names each bad field with the server's message", () => {
+        expect(searchProblems({ when: "soon" })).toEqual({ when: "Choose a valid time filter." });
+        expect(searchProblems({ price: "cheap" })).toEqual({ price: "Choose a valid price." });
+        expect(searchProblems({ sort: "random" })).toEqual({ sort: "Choose a valid sort." });
+        expect(searchProblems({ date: "2026-02-30" })).toEqual({
+            date: "Enter a real date as YYYY-MM-DD.",
+        });
+        expect(searchProblems({ page: "0" })).toEqual({ page: "Page must be 1 or more." });
+        expect(searchProblems({ page: "1.5" })).toEqual({ page: "Page must be a whole number." });
+        expect(searchProblems({ page: "x" })).toEqual({ page: "Page must be a whole number." });
+        expect(searchProblems({ page: "100001" })).toEqual({ page: "Page is too large." });
+        expect(searchProblems({ q: "a".repeat(101) })).toEqual({
+            q: "Use 100 characters or fewer.",
+        });
+        expect(searchProblems({ venue: "a".repeat(121), category: "b".repeat(61) })).toEqual({
+            venue: "Use 120 characters or fewer.",
+            category: "Use 60 characters or fewer.",
+        });
     });
 });

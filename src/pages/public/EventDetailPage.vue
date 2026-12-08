@@ -84,8 +84,11 @@
             Boolean(event.value) &&
             (Boolean(event.value.soldOut) || selectableTiers(event.value).length === 0),
     );
+    // The server returns a past event by its link, but holds on it are refused.
+    const past = computed(() => event.value?.status === "past");
     const canBook = computed(
-        () => !cancelled.value && !soldOut.value && ticketCount(quantities.value) > 0,
+        () =>
+            !cancelled.value && !past.value && !soldOut.value && ticketCount(quantities.value) > 0,
     );
     const barAmount = computed(() => lowestPrice(event.value ?? {}) ?? 0);
 
@@ -150,6 +153,7 @@
         return [
             { label: "Age", value: e.ageLimit },
             { label: "Gates", value: gates },
+            // The server never sends `goodToKnow` (TODO(EBS-58) there): only mock mode has these rows.
             ...(e.goodToKnow ?? []),
         ];
     });
@@ -206,6 +210,7 @@
                             v-model:quantities="quantities"
                             :event="event"
                             :sold-out="soldOut"
+                            :closed="past"
                             @book="book"
                         />
                     </div>

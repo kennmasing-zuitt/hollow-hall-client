@@ -32,7 +32,7 @@ describe("parseListingQuery", () => {
                 when: "date",
                 date: "2026-12-05",
                 venue: "Main Hall",
-                price: "free",
+                price: "3000-plus",
                 category: "OPM",
                 area: "any",
                 sort: "price",
@@ -43,7 +43,7 @@ describe("parseListingQuery", () => {
             when: "date",
             date: "2026-12-05",
             venue: "Main Hall",
-            price: "free",
+            price: "3000-plus",
             category: "OPM",
             area: "any",
             sort: "price",
@@ -94,12 +94,17 @@ describe("toListingQuery", () => {
         expect(
             toListingQuery({
                 ...empty,
-                price: "free",
+                price: "3000-plus",
                 category: "OPM",
                 sort: "latest",
                 area: "any",
             }),
-        ).toEqual({ price: "free", category: "OPM", sort: "latest", area: "any" });
+        ).toEqual({ price: "3000-plus", category: "OPM", sort: "latest", area: "any" });
+    });
+
+    it("drops price=free from an old link: there is no Free option, no event is free", () => {
+        expect(parseListingQuery({ price: "free" }).price).toBe("");
+        expect(toListingQuery({ ...empty, price: "free" })).toEqual({});
     });
 
     it("writes the page as text from page 2", () => {
@@ -125,9 +130,9 @@ describe("toListingQuery", () => {
 describe("toSearchParams", () => {
     it("always spells out when, even for the default week", () => {
         expect(toSearchParams({})).toEqual({ when: "week" });
-        expect(toSearchParams({ when: "any", price: "free" })).toEqual({
+        expect(toSearchParams({ when: "any", price: "3000-plus" })).toEqual({
             when: "any",
-            price: "free",
+            price: "3000-plus",
         });
     });
 });
@@ -138,6 +143,6 @@ describe("activeFilterCount", () => {
         expect(activeFilterCount({ ...empty, q: "x", page: 3, sort: "latest" })).toBe(2);
         expect(activeFilterCount({ ...empty, when: "any", area: "any" })).toBe(0);
         expect(activeFilterCount({ ...empty, when: "today", venue: "A" })).toBe(3);
-        expect(activeFilterCount({ ...empty, price: "free", category: "OPM" })).toBe(4);
+        expect(activeFilterCount({ ...empty, price: "3000-plus", category: "OPM" })).toBe(4);
     });
 });

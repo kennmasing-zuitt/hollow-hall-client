@@ -1,5 +1,5 @@
-// Pure helpers for the Events list. The mock "server" uses them today; the real
-// API will do the same work later. Days are Manila (PHT) days.
+// Pure helpers for the Events list. The mock "server" uses them; the real API does the same work.
+// Days are Manila (PHT) days.
 import {
     dayFromIso,
     isCancelled,
@@ -10,6 +10,46 @@ import {
 } from "./events.js";
 
 export const PAGE_SIZE = 12;
+
+// What the real server answers to a bad search query (422 `errors`, first message per field).
+// An empty value means "not set". The mock "server" returns the same, so mock mode matches.
+const SEARCH_ENUMS = {
+    when: [["any", "today", "week", "month", "date"], "Choose a valid time filter."],
+    price: [["under-1000", "1000-3000", "3000-plus", "free"], "Choose a valid price."],
+    sort: [["soonest", "latest", "price"], "Choose a valid sort."],
+};
+const SEARCH_TEXT_MAX = { q: 100, venue: 120, category: 60 };
+const MAX_PAGE = 100_000;
+
+export function searchProblems(params = {}) {
+    const errors = {};
+    const given = (key) => {
+        const value = params[key];
+        return value === undefined || value === null || value === "" ? undefined : value;
+    };
+    for (const [key, max] of Object.entries(SEARCH_TEXT_MAX)) {
+        const value = given(key);
+        if (value !== undefined && String(value).trim().length > max) {
+            errors[key] = `Use ${max} characters or fewer.`;
+        }
+    }
+    for (const [key, [values, message]] of Object.entries(SEARCH_ENUMS)) {
+        const value = given(key);
+        if (value !== undefined && !values.includes(value)) errors[key] = message;
+    }
+    const date = given("date");
+    if (date !== undefined && Number.isNaN(dayFromIso(date))) {
+        errors.date = "Enter a real date as YYYY-MM-DD.";
+    }
+    const page = given("page");
+    if (page !== undefined) {
+        const number = Number(page);
+        if (!Number.isInteger(number)) errors.page = "Page must be a whole number.";
+        else if (number < 1) errors.page = "Page must be 1 or more.";
+        else if (number > MAX_PAGE) errors.page = "Page is too large.";
+    }
+    return errors;
+}
 
 // Lower case, no accents, single spaces: "Parañaque" matches "paranaque".
 export function normalize(text) {
@@ -53,8 +93,9 @@ export function inPriceBand(event, band) {
     if (!band) return true;
     const price = lowestPrice(event);
     if (price === null) return false;
-    if (band === "free") return price === 0;
-    if (band === "under-1000") return price > 0 && price < 1000;
+    // The server accepts the "free" band but no event is free, so it matches nothing.
+    if (band === "free") return false;
+    if (band === "under-1000") return price < 1000;
     if (band === "1000-3000") return price >= 1000 && price <= 3000;
     if (band === "3000-plus") return price > 3000;
     return true;
