@@ -5,7 +5,7 @@
         ".": {
             "release-type": "node",
             "package-name": "hollow-hall-client",
-            "initial-version": "0.1.0",
+            "initial-version": "1.0.0",
             "include-component-in-tag": false,
             "changelog-path": "CHANGELOG.md"
         }
