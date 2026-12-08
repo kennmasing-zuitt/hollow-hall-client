@@ -1,5 +1,5 @@
 import { onMounted, ref } from "vue";
-import { getProfile } from "../services/profile.js";
+import { getProfile } from "../account.api.js";
 
 // Loads the signed-in user's profile for the Account pages.
 export function useProfileData() {

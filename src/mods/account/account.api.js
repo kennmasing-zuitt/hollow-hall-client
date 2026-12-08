@@ -1,5 +1,5 @@
 // Account profile requests. Everything goes through the single API client.
-import { api } from "../api.js";
+import { api } from "../../api.js";
 
 // { firstName, lastName, email, mobile, city, memberSince }
 // TODO(EBS-9): the path and the response shape are guesses until the backend exists.

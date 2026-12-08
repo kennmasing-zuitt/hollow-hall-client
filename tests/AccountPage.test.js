@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it } from "vitest";
-import AccountPage from "../src/pages/AccountPage.vue";
+import AccountPage from "../src/pages/account/AccountPage.vue";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { useAuthStore } from "../src/mods/auth/auth.store.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";

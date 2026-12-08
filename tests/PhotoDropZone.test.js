@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import PhotoDropZone from "../src/components/account/PhotoDropZone.vue";
+import PhotoDropZone from "../src/mods/account/components/PhotoDropZone.vue";
 
 const file = (name, type, size = 10) => {
     const f = new File(["x"], name, { type });

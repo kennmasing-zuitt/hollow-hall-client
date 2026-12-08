@@ -4,7 +4,7 @@ import { RouterView } from "vue-router";
 import { api } from "../src/api.js";
 import AppHeader from "../src/components/layout/AppHeader.vue";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import ProfilePage from "../src/pages/ProfilePage.vue";
+import ProfilePage from "../src/pages/account/ProfilePage.vue";
 import { useAuthStore } from "../src/mods/auth/auth.store.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 

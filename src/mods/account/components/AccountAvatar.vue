@@ -1,6 +1,6 @@
 <script setup>
     import { computed } from "vue";
-    import { initialsOf } from "../../utils/profile.js";
+    import { initialsOf } from "../lib/profile.js";
 
     // Round avatar: the photo preview when there is one, otherwise initials.
     // TODO(EBS-38): a saved photo needs file storage; the preview lasts for the session only.

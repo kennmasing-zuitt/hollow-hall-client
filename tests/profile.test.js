@@ -8,7 +8,7 @@ import {
     isProfileDirty,
     normalizeProfile,
     validateProfile,
-} from "../src/utils/profile.js";
+} from "../src/mods/account/lib/profile.js";
 
 const ana = {
     firstName: "Ana",

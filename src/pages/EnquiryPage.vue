@@ -10,7 +10,7 @@
     import { notify } from "../lib/notify.js";
     import { sendEnquiry } from "../services/enquiries.js";
     import { fetchEvent } from "../mods/events/events.api.js";
-    import { getProfile } from "../services/profile.js";
+    import { getProfile } from "../mods/account/account.api.js";
     import { useAuthStore } from "../mods/auth/auth.store.js";
     import { formatSubBarDate } from "../lib/format.js";
 
