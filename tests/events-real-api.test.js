@@ -559,7 +559,8 @@ describe("Event detail over the real transport", () => {
         expect(wrapper.get("#tickets").text()).toContain("This event has ended");
         expect(wrapper.find(".booking").exists()).toBe(false);
         expect(wrapper.find(".bookbar").exists()).toBe(false);
-        expect(wrapper.text()).not.toMatch(/left|total/i);
+        expect(wrapper.find(".poster-choose").exists()).toBe(false);
+        expect(wrapper.text()).not.toMatch(/left|total|choose tickets/i);
         expect(wrapper.findAll("button").some((b) => /book tickets/i.test(b.text()))).toBe(false);
         expect(router.currentRoute.value.name).not.toBe("Checkout");
     });

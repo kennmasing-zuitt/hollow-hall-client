@@ -348,15 +348,17 @@ const flows = {
                     state: document.querySelector("#tickets")?.innerText ?? "",
                     book: [...document.querySelectorAll("button")].filter((b) => /book tickets/i.test(b.textContent)).length,
                     stepper: document.querySelectorAll("#tickets .booking, .bookbar").length,
+                    choose: [...document.querySelectorAll(".poster-choose")].filter((e) => e.offsetParent !== null).length,
                 }))()`,
             );
             check(
-                "past detail: ended state, no stepper, total, Book or phone bar",
+                "past detail: ended state, no stepper, total, Book, phone bar or Choose tickets link",
                 (await main()).includes("verify past show") &&
                     /this event has ended/i.test(pastPanel.state) &&
                     pastPanel.book === 0 &&
-                    pastPanel.stepper === 0,
-                { book: pastPanel.book, panelBlocks: pastPanel.stepper },
+                    pastPanel.stepper === 0 &&
+                    pastPanel.choose === 0,
+                { book: pastPanel.book, panelBlocks: pastPanel.stepper, choose: pastPanel.choose },
             );
 
             return { ok: checks.every((c) => c.ok), signin, checks, files };
