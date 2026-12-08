@@ -1,5 +1,5 @@
 // Pure helpers for the VIP pages (EBS-7).
-import { isSelectable, tierMeta } from "./booking.js";
+import { isSelectable, tierMeta } from "../mods/bookings/lib/booking.js";
 import { formatDateMixed, formatTime } from "../lib/format.js";
 
 export const GA_TIER_ID = "ga";

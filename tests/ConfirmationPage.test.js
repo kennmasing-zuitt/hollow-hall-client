@@ -6,8 +6,8 @@ import { createBooking } from "../src/mocks/bookings.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import ConfirmationPage from "../src/pages/ConfirmationPage.vue";
-import { POLL_MS, MAX_POLLS } from "../src/utils/useBookingPoll.js";
+import ConfirmationPage from "../src/pages/account/ConfirmationPage.vue";
+import { POLL_MS, MAX_POLLS } from "../src/mods/bookings/composables/useBookingPoll.js";
 import { bookFor, createTestApp, resetEnvironment } from "./helpers.js";
 
 const START = new Date("2026-12-01T10:00:00.000Z");
@@ -316,18 +316,18 @@ describe("ConfirmationPage: long text at 390 (EBS-41)", () => {
 
     it("never forces a single line on the stat values, email line or receipt lines", () => {
         for (const file of [
-            "pages/ConfirmationPage.vue",
-            "components/confirmation/BookingFacts.vue",
+            "pages/account/ConfirmationPage.vue",
+            "mods/bookings/components/BookingFacts.vue",
         ]) {
             expect(source(file)).not.toMatch(/white-space:\s*nowrap/);
         }
     });
 
     it("lets long values break", () => {
-        expect(source("components/confirmation/BookingFacts.vue")).toMatch(
+        expect(source("mods/bookings/components/BookingFacts.vue")).toMatch(
             /\.stat-value\)\s*\{\s*overflow-wrap: anywhere/,
         );
-        expect(source("pages/ConfirmationPage.vue")).toMatch(
+        expect(source("pages/account/ConfirmationPage.vue")).toMatch(
             /\.confirmation-receipt \{[^}]*overflow-wrap: anywhere/,
         );
     });

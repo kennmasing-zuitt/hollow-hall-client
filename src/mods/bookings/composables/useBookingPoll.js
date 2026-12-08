@@ -2,7 +2,7 @@
 // every 3 seconds (up to 20 more times). The status is never worked out here: it is what the
 // server says.
 import { onBeforeUnmount, ref, watch } from "vue";
-import { fetchBooking } from "../services/bookings.js";
+import { fetchBooking } from "../bookings.api.js";
 
 export const POLL_MS = 3000;
 export const MAX_POLLS = 20;

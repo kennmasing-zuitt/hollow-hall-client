@@ -2,7 +2,7 @@
     // Confirm before cancelling a whole booking. Modal on a 70% ink scrim (DESIGN.md), the same
     // pattern as admin/CancelEventDialog. There is no quantity control: it is all or nothing.
     import { computed, onMounted, ref } from "vue";
-    import { formatPrice } from "../../lib/format.js";
+    import { formatPrice } from "../../../lib/format.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },

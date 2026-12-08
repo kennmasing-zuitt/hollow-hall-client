@@ -1,6 +1,6 @@
 <script setup>
     import { computed } from "vue";
-    import { clampQty, MAX_QTY, MIN_QTY } from "../../utils/booking.js";
+    import { clampQty, MAX_QTY, MIN_QTY } from "../../mods/bookings/lib/booking.js";
 
     // One quantity: `min` (1 by default) to `max`, and never above `ceiling` (6 tickets by
     // default; the Skybox party size raises it to the box size). `label` and `noun` name it for

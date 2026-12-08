@@ -1,10 +1,10 @@
 <script setup>
     // The three links under the VIEW MY TICKETS button (Figma 42-1034, 43-1125).
     import { computed } from "vue";
-    import { notify } from "../../lib/notify.js";
-    import { buildIcs } from "../../utils/calendar.js";
-    import { downloadText } from "../../lib/download.js";
-    import TextLink from "../ui/TextLink.vue";
+    import { notify } from "../../../lib/notify.js";
+    import { buildIcs } from "../lib/calendar.js";
+    import { downloadText } from "../../../lib/download.js";
+    import TextLink from "../../../components/ui/TextLink.vue";
 
     const props = defineProps({
         booking: { type: Object, required: true },

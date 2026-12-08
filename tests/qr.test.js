@@ -1,7 +1,14 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import BookingQr from "../src/components/bookings/BookingQr.vue";
-import { QR_BONE, QR_INK, QR_QUIET, qrMatrix, qrPath, qrSize } from "../src/utils/qr.js";
+import BookingQr from "../src/mods/bookings/components/BookingQr.vue";
+import {
+    QR_BONE,
+    QR_INK,
+    QR_QUIET,
+    qrMatrix,
+    qrPath,
+    qrSize,
+} from "../src/mods/bookings/lib/qr.js";
 
 const PAYLOAD = "HHB1:HB-260418-0731";
 

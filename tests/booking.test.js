@@ -20,7 +20,7 @@ import {
     ticketCount,
     totalFor,
     totalForQuantities,
-} from "../src/utils/booking.js";
+} from "../src/mods/bookings/lib/booking.js";
 
 const now = new Date("2026-12-01T00:00:00+08:00");
 const event = {

@@ -4,8 +4,8 @@ import { api } from "../src/api.js";
 import { createBooking, failNextRefund } from "../src/mocks/bookings.js";
 import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import BookingDetailPage from "../src/pages/BookingDetailPage.vue";
-import { POLL_MS } from "../src/utils/useBookingPoll.js";
+import BookingDetailPage from "../src/pages/account/BookingDetailPage.vue";
+import { POLL_MS } from "../src/mods/bookings/composables/useBookingPoll.js";
 import { bookFor, createTestApp, resetEnvironment } from "./helpers.js";
 
 const HOUR = 3600000;

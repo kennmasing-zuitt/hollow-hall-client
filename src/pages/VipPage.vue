@@ -7,7 +7,7 @@
     import VipHero from "../components/vip/VipHero.vue";
     import VipStory from "../components/vip/VipStory.vue";
     import { formatDate } from "../lib/format.js";
-    import { isSelectable } from "../utils/booking.js";
+    import { isSelectable } from "../mods/bookings/lib/booking.js";
     import { defaultVipTierId, tierLine, tierNumber, vipTiers } from "../utils/vip.js";
     import { useVipEvent } from "../utils/useVipEvent.js";
 

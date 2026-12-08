@@ -18,7 +18,7 @@
         defaultQuantities,
         selectableTiers,
         ticketCount,
-    } from "../utils/booking.js";
+    } from "../mods/bookings/lib/booking.js";
     import { isCancelled, lowestPrice } from "../utils/events.js";
     import { hasVip } from "../utils/vip.js";
     import { formatClock, formatTime } from "../lib/format.js";

@@ -1,7 +1,7 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { ORDER_MAX } from "../../utils/booking.js";
+    import { ORDER_MAX } from "../../mods/bookings/lib/booking.js";
     import { formatClock, formatDateYear, formatTime } from "../../lib/format.js";
     import TierPicker from "../event/TierPicker.vue";
 

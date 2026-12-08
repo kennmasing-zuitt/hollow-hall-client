@@ -1,13 +1,13 @@
 <script setup>
     import { computed, onMounted, ref } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import BookingRow from "../components/bookings/BookingRow.vue";
-    import BookingTabs from "../components/bookings/BookingTabs.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { fetchMyBookings } from "../services/bookings.js";
-    import { groupBookings, normalizeTab } from "../utils/myBookings.js";
+    import BookingRow from "../../mods/bookings/components/BookingRow.vue";
+    import BookingTabs from "../../mods/bookings/components/BookingTabs.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { fetchMyBookings } from "../../mods/bookings/bookings.api.js";
+    import { groupBookings, normalizeTab } from "../../mods/bookings/lib/myBookings.js";
 
     // The signed-in user's bookings. The server decides whose they are; this page only
     // splits them into Upcoming, Past and Cancelled. The tab is kept in the address (?tab=).

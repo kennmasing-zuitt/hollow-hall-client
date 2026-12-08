@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { createBooking } from "../src/mocks/bookings.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import MyBookingsPage from "../src/pages/MyBookingsPage.vue";
-import * as bookingsService from "../src/services/bookings.js";
+import MyBookingsPage from "../src/pages/account/MyBookingsPage.vue";
+import * as bookingsService from "../src/mods/bookings/bookings.api.js";
 import { bookFor, createTestApp, resetEnvironment } from "./helpers.js";
 
 // Only confirmed and cancelled bookings are listed: the processing one (0915) and the one that

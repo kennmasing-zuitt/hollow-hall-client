@@ -2,7 +2,7 @@
     // The booking's QR code as an inline SVG. `payload` is the text the server issued;
     // this component draws it as it is and adds nothing.
     import { computed } from "vue";
-    import { QR_BONE, QR_INK, qrMatrix, qrPath, qrSize } from "../../utils/qr.js";
+    import { QR_BONE, QR_INK, qrMatrix, qrPath, qrSize } from "../lib/qr.js";
 
     const props = defineProps({
         payload: { type: String, required: true },

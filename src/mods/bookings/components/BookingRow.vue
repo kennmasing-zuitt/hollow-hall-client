@@ -3,9 +3,9 @@
     // booking details.
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import BookingStatus from "../confirmation/BookingStatus.vue";
-    import { formatPrice, formatTime } from "../../lib/format.js";
-    import { bookingTitle, dateBadge } from "../../utils/myBookings.js";
+    import BookingStatus from "./BookingStatus.vue";
+    import { formatPrice, formatTime } from "../../../lib/format.js";
+    import { bookingTitle, dateBadge } from "../lib/myBookings.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },

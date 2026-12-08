@@ -2,10 +2,10 @@
     // The red download button and the three links under the order rows on the booking details
     // page (Figma 51-1306, 51-2854). Shown for a confirmed booking only.
     import { computed } from "vue";
-    import { notify } from "../../lib/notify.js";
-    import { buildIcs } from "../../utils/calendar.js";
-    import { downloadText } from "../../lib/download.js";
-    import TextLink from "../ui/TextLink.vue";
+    import { notify } from "../../../lib/notify.js";
+    import { buildIcs } from "../lib/calendar.js";
+    import { downloadText } from "../../../lib/download.js";
+    import TextLink from "../../../components/ui/TextLink.vue";
 
     const props = defineProps({
         booking: { type: Object, required: true },

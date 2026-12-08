@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateBadge, groupBookings, normalizeTab } from "../src/utils/myBookings.js";
+import { dateBadge, groupBookings, normalizeTab } from "../src/mods/bookings/lib/myBookings.js";
 
 const make = (ref, startsAt, status = "confirmed") => ({ ref, status, event: { startsAt } });
 // 2026-04-18 12:00 in Manila.
