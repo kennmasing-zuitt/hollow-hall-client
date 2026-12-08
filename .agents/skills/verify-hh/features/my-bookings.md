@@ -31,8 +31,8 @@ npm run verify -- flow real-bookings --width 390,1440
 ## What proves it works
 
 - A booking just paid appears as a row linking to /bookings/<ref>.
-- `flow book` (mocks): the confirmation Tickets block and the My bookings row have 2 `[data-test=booking-line]`, the details have 2 order lines and one `[data-test=booking-amount]`, and the QR `data-payload` matches `^HHB1:HHB-\d{6}-\d{4,}\.[2-9A-HJKMNP-TV-Z]{6}$`.
-- `flow real-bookings` (real API, v1.3.0, run 2026-12-09, 26 of 26 checks): `GET /bookings` is a page (`page`, `pageSize`, `total`, `totalPages`) with the new ref and no `qrCode`; `GET /bookings/:ref` has `qrCode` equal to the QR `data-payload`; detail line count equals `items.length`; signed out 401, `HHB-1` 404, `limit=0` 422; the admin account gets 404 and "Booking not found" for the customer's ref. The seed has only single-tier events, so the real run had one line; two lines are covered by `tests/bookings-real-api.test.js`.
+- `flow book` (mocks): the confirmation Tickets block and the My bookings row each have 2 `[data-test=booking-line]` with a type, a unit price and a line total each (6 cells), the details have 2 order lines and one `[data-test=booking-amount]`, and the QR `data-payload` matches `^HHB1:HHB-\d{6}-\d{4,}\.[2-9A-HJKMNP-TV-Z]{6}$`.
+- `flow real-bookings` (real API, v1.3.0, run 2026-12-09, 26 of 26 checks): `GET /bookings` is a page (`page`, `pageSize`, `total`, `totalPages`) with the new ref and no `qrCode`; `GET /bookings/:ref` has `qrCode` equal to the QR `data-payload`; detail line count equals `items.length`; the confirmation block and the My bookings row show type, unit price and line total for every item; signed out 401, `HHB-1` 404, `limit=0` 422; the admin account gets 404 and "Booking not found" for the customer's ref. The seed has only single-tier events, so the real run had one line; two lines are covered by `tests/bookings-real-api.test.js`.
 
 ## Gotchas
 

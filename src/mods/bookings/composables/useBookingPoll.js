@@ -40,11 +40,12 @@ export function useBookingPoll(getRef) {
         }
         timer = setTimeout(() => {
             polls += 1;
-            fetchOnce();
+            fetchOnce({ background: true });
         }, POLL_MS);
     }
 
-    async function fetchOnce() {
+    // `background`: a timed re-read of a booking already on the page.
+    async function fetchOnce({ background = false } = {}) {
         const id = ++requestId;
         try {
             const data = await fetchBooking(getRef());
@@ -52,6 +53,10 @@ export function useBookingPoll(getRef) {
             show(data);
         } catch (error) {
             if (!alive || id !== requestId) return;
+            // Only the email or a refund is still settling: a failed re-read (a 429, a dropped
+            // connection) must not hide a booking that is already shown and not pending. Stop
+            // asking quietly.
+            if (background && booking.value && booking.value.status !== "pending") return;
             state.value = error.response?.status === 404 ? "notFound" : "error";
         }
     }

@@ -1374,6 +1374,9 @@ const flows = {
                 const row = document.querySelector('a[href$="/bookings/${ref}"]');
                 return {
                     lines: row.querySelectorAll("[data-test=booking-line]").length,
+                    units: row.querySelectorAll("[data-test=booking-line-unit]").length,
+                    lineTotals: row.querySelectorAll("[data-test=booking-line-total]").length,
+                    types: row.querySelectorAll(".booking-line-type").length,
                     total: row.querySelector(".booking-row-price")?.innerText ?? null,
                     qr: Boolean(document.querySelector("[data-test=booking-qr]")),
                     hasCode: document.body.innerHTML.includes("HHB1:"),
@@ -1381,8 +1384,12 @@ const flows = {
             })()`);
             evidence.push(...(await shot("real-bookings-list")));
             check(
-                "My bookings row has one line per tier and the total",
-                mine.lines === lines.length && mine.total === money(server.total),
+                "My bookings row has type, unit price and line total per tier, and the total",
+                mine.lines === lines.length &&
+                    mine.units === lines.length &&
+                    mine.lineTotals === lines.length &&
+                    mine.types === lines.length &&
+                    mine.total === money(server.total),
                 mine,
             );
             check("My bookings shows no QR code", !mine.qr && !mine.hasCode);
@@ -1433,6 +1440,9 @@ const flows = {
                 h1: document.querySelector("h1")?.innerText ?? null,
                 tickets: [...document.querySelectorAll(".stat-block")].find((b) => /^tickets/i.test(b.innerText))
                     ?.querySelectorAll("[data-test=booking-line]").length ?? 0,
+                cells: [...document.querySelectorAll(".stat-block")]
+                    .find((b) => /^tickets/i.test(b.innerText))
+                    ?.querySelectorAll("[data-test=booking-line-unit], [data-test=booking-line-total], .booking-line-type").length ?? 0,
                 email: document.querySelector("[data-test=confirmation-email]")?.innerText ?? null,
                 pdf: [...document.querySelectorAll(".text-link")].find((l) => /^download pdf$/i.test(l.innerText.trim()))?.disabled ?? null,
                 text: document.body.innerText,
@@ -1444,9 +1454,9 @@ const flows = {
                 conf.h1,
             );
             check(
-                "confirmation Tickets block has one line per item",
-                conf.tickets === server.items.length,
-                conf.tickets,
+                "confirmation Tickets block has type, unit price and line total per item",
+                conf.tickets === server.items.length && conf.cells === 3 * server.items.length,
+                { lines: conf.tickets, cells: conf.cells },
             );
             check(
                 hasEmailField
@@ -1591,13 +1601,16 @@ const flows = {
                 lines: [...document.querySelectorAll(".stat-block")]
                     .find((b) => /^tickets/i.test(b.innerText))
                     ?.querySelectorAll("[data-test=booking-line]").length ?? 0,
+                cells: [...document.querySelectorAll(".stat-block")]
+                    .find((b) => /^tickets/i.test(b.innerText))
+                    ?.querySelectorAll("[data-test=booking-line-unit], [data-test=booking-line-total], .booking-line-type").length ?? 0,
                 email: document.querySelector("[data-test=confirmation-email]")?.innerText ?? null,
             }))()`);
             steps.push({
                 step: "confirmation",
                 ref,
                 ...confirmation,
-                ok: confirmation.lines === 2,
+                ok: confirmation.lines === 2 && confirmation.cells === 6,
                 files: await shot("book-4-confirmation"),
             });
             await go(page, "/my-bookings");
@@ -1605,13 +1618,14 @@ const flows = {
                 const link = document.querySelector('a[href$="/bookings/${ref}"]');
                 return link
                     ? { lines: link.querySelectorAll("[data-test=booking-line]").length,
+                        cells: link.querySelectorAll("[data-test=booking-line-unit], [data-test=booking-line-total], .booking-line-type").length,
                         price: link.querySelector(".booking-row-price")?.innerText ?? null }
                     : null;
             })()`);
             steps.push({
-                step: "my bookings lists the new ref with two ticket rows and one total",
+                step: "my bookings lists the new ref with two ticket rows (type, unit price, line total) and one total",
                 ...row,
-                ok: row?.lines === 2,
+                ok: row?.lines === 2 && row?.cells === 6,
                 files: await shot("book-5-my-bookings"),
             });
             await go(page, `/bookings/${ref}`);

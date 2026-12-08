@@ -111,11 +111,6 @@
                     </RouterLink>
                 </EmptyState>
             </div>
-
-            <p class="my-bookings-note">
-                Tickets are also in your email. Lost one? Open the booking to show the QR at the
-                gate.
-            </p>
         </template>
     </section>
 </template>
@@ -145,11 +140,6 @@
     }
     .my-bookings-older:hover {
         color: var(--ah-signal);
-    }
-    .my-bookings-note {
-        margin: 32px 0 0;
-        color: var(--ah-ash);
-        font: 400 0.9375rem/1.4 var(--ah-font-sans);
     }
     @media (max-width: 575.98px) {
         .my-bookings {

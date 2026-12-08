@@ -52,12 +52,11 @@ describe("My bookings page", () => {
         expect(refsOn(wrapper)).not.toContain("HHB-260418-0644");
     });
 
-    it("shows the Figma footnote and marks the open tab", async () => {
+    it("claims nothing about email and marks the open tab", async () => {
         await signIn();
         const { wrapper } = await open();
-        expect(wrapper.get(".my-bookings-note").text()).toBe(
-            "Tickets are also in your email. Lost one? Open the booking to show the QR at the gate.",
-        );
+        expect(wrapper.text()).not.toMatch(/in your email/i);
+        expect(wrapper.find(".my-bookings-note").exists()).toBe(false);
         expect(wrapper.get("#bookings-tab-upcoming").classes()).toContain("is-active");
         expect(wrapper.get("#bookings-tab-past").classes()).not.toContain("is-active");
     });

@@ -1,10 +1,11 @@
 <script setup>
     // One row per tier bought, from `booking.items`: type, "qty × name", unit price, line total.
-    // `compact` leaves the prices out (the stat block on the confirmation page, where "General admission" reads "GA"). The booking
-    // total is not here: the page that shows it shows it once.
+    // `compact` only changes the layout (left-aligned rows, for the confirmation stat block and
+    // the My bookings row); the same four facts show everywhere. The booking total is not here:
+    // the page that shows it shows it once.
     import { computed } from "vue";
     import { formatPrice } from "../../../lib/format.js";
-    import { bookingLines, isVipLine, lineShortName } from "../lib/lines.js";
+    import { bookingLines, isVipLine } from "../lib/lines.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },
@@ -17,24 +18,16 @@
 <template>
     <ul class="booking-lines" :class="{ 'booking-lines--compact': compact }">
         <li v-for="line in lines" :key="line.tierId" class="booking-line" data-test="booking-line">
-            <span
-                v-if="!compact"
-                class="label booking-line-type"
-                :class="{ 'vip-label': isVipLine(line) }"
-                >{{ isVipLine(line) ? "VIP" : "GA" }}</span
+            <span class="label booking-line-type" :class="{ 'vip-label': isVipLine(line) }">{{
+                isVipLine(line) ? "VIP" : "GA"
+            }}</span>
+            <span class="booking-line-name">{{ line.qty }} × {{ line.name }}</span>
+            <span class="mono booking-line-unit" data-test="booking-line-unit"
+                >{{ formatPrice(line.unitPrice) }}<span class="visually-hidden"> each</span></span
             >
-            <span class="booking-line-name"
-                >{{ line.qty }} × {{ compact ? lineShortName(line) : line.name }}</span
-            >
-            <template v-if="!compact">
-                <span class="mono booking-line-unit" data-test="booking-line-unit"
-                    >{{ formatPrice(line.unitPrice)
-                    }}<span class="visually-hidden"> each</span></span
-                >
-                <span class="mono booking-line-total" data-test="booking-line-total">{{
-                    formatPrice(line.lineTotal)
-                }}</span>
-            </template>
+            <span class="mono booking-line-total" data-test="booking-line-total">{{
+                formatPrice(line.lineTotal)
+            }}</span>
         </li>
     </ul>
 </template>
@@ -63,9 +56,9 @@
     .booking-line-unit {
         color: var(--ah-ash);
     }
-    /* In the stat block the lines read as the block's value, one per row. */
+    /* In the stat block and the list row the lines read left-aligned, one per row. */
     .booking-lines--compact .booking-line {
-        display: block;
+        justify-content: flex-start;
         text-align: left;
     }
     .booking-lines--compact .booking-line + .booking-line {

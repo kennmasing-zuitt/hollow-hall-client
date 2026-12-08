@@ -77,14 +77,16 @@ describe("ConfirmationPage: confirmed booking", () => {
 
     it("shows the four stat values under their labels", async () => {
         const wrapper = await open(GA);
-        const labels = wrapper.findAll(".stat-block .label").map((l) => l.text());
+        const labels = wrapper.findAll(".stat-block > .label").map((l) => l.text());
         expect(labels).toEqual(["Event", "Date", "Gates", "Tickets"]);
         expect(statValue(wrapper, "Event")).toBe("SB19 · WAKAS AT SIMULA");
         expect(statValue(wrapper, "Date")).toMatch(
             /^(MON|TUE|WED|THU|FRI|SAT|SUN)\. [A-Z]{3}\. \d+$/,
         );
         expect(statValue(wrapper, "Gates")).toBe("15:00 PHT");
-        expect(statValue(wrapper, "Tickets")).toBe("1 × GA");
+        expect(statValue(wrapper, "Tickets")).toMatch(
+            /^GA1 × General admission₱[\d,]+ each₱[\d,]+$/,
+        );
     });
 
     it("keeps the event date as a <time> with an ISO value", async () => {
@@ -166,7 +168,7 @@ describe("ConfirmationPage: confirmed booking", () => {
         ]) {
             expect(block.text()).toContain(item);
         }
-        expect(statValue(wrapper, "Tickets")).toBe("2 × VIP standing");
+        expect(statValue(wrapper, "Tickets")).toBe("VIP2 × VIP standing₱12,500 each₱25,000");
         expect(wrapper.text()).toContain("₱25,000 paid by GCash");
     });
 

@@ -36,9 +36,11 @@ describe("BookingRow", () => {
         expect(wrapper.get(".booking-row-date").text()).toBe("APR18SAT");
         expect(wrapper.get(".booking-row-title").text()).toBe("SB19 · Wakas at Simula");
         const lines = wrapper.findAll(".booking-row-line");
-        expect(lines).toHaveLength(2);
+        expect(lines).toHaveLength(1);
         expect(lines[0].text()).toContain("SMDC Festival Grounds, Parañaque · Gates 15:00 PHT");
-        expect(lines[1].text()).toBe("1 × General admission");
+        const tickets = wrapper.findAll("[data-test=booking-line]");
+        expect(tickets).toHaveLength(1);
+        expect(tickets[0].text()).toMatch(/^GA1 × General admission₱[\d,]+ each₱[\d,]+$/);
     });
 
     it("does not show the order reference, only to screen readers", async () => {

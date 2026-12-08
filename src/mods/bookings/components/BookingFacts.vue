@@ -36,6 +36,21 @@
 </template>
 
 <style scoped>
+    /* Each ticket line in the big block: the type, the name, then the two prices, stacked, so a
+       wrapped name never runs into the type label. */
+    .booking-facts :deep(.booking-line) {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 4px 16px;
+    }
+    .booking-facts :deep(.booking-line-type),
+    .booking-facts :deep(.booking-line-name) {
+        flex: 0 0 100%;
+    }
+    .booking-facts :deep(.booking-lines--compact .booking-line + .booking-line) {
+        margin-top: 12px;
+    }
     /* Figma 42-1034: one row, 64px between blocks, centred. */
     .booking-facts {
         display: flex;

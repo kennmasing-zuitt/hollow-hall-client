@@ -341,8 +341,8 @@ describe("My bookings over the real transport", () => {
             rows(wrapper)[0]
                 .findAll("[data-test=booking-line]")
                 .map((l) => l.text()),
-        ).toEqual(["2 × General admission", "1 × Gold"]);
-        expect(rows(wrapper)[0].text().split("₱9,000")).toHaveLength(2);
+        ).toEqual(["GA2 × General admission₱1,500 each₱3,000", "VIP1 × Gold₱6,000 each₱6,000"]);
+        expect(rows(wrapper)[0].find(".booking-row-price").text()).toBe("₱9,000");
         expect(wrapper.text()).toContain("Cancelled · 1");
         expect(wrapper.find("[data-test=booking-qr]").exists()).toBe(false);
         expect(wrapper.html()).not.toContain("HHB1:");
@@ -552,8 +552,9 @@ describe("Confirmation over the real transport", () => {
             wrapper
                 .findAll(".stat-block")
                 .find((b) => b.text().startsWith("Tickets"))
-                .findAll("[data-test=booking-line]"),
-        ).toHaveLength(2);
+                .findAll("[data-test=booking-line]")
+                .map((l) => l.text()),
+        ).toEqual(["GA2 × General admission₱1,500 each₱3,000", "VIP1 × Gold₱6,000 each₱6,000"]);
         expect(wrapper.get("[data-test=vip-inclusions]").text()).toContain("Gold");
     });
 
@@ -575,6 +576,39 @@ describe("Confirmation over the real transport", () => {
 
         server.bookings[0].status = "confirmed";
         vi.advanceTimersByTime(3000);
+        await flushPromises();
+        expect(server.count("GET /bookings/HHB-261209-0007")).toBe(2);
+        expect(wrapper.get("h1").text()).toBe("YOU'RE IN");
+    });
+
+    it("keeps a confirmed booking on screen when a poll for its queued email fails", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        server.bookings = [
+            serverBooking(7, {
+                confirmationEmail: {
+                    status: "queued",
+                    sentAt: null,
+                    toEmail: "kenneth@example.com",
+                },
+            }),
+        ];
+        const { wrapper } = await open(
+            pages.confirmation,
+            "/bookings/HHB-261209-0007/confirmation",
+        );
+        expect(wrapper.get("h1").text()).toBe("YOU'RE IN");
+        expect(emailLine(wrapper).text()).toBe("Your confirmation email is on its way.");
+
+        server.force["GET /bookings/HHB-261209-0007"] = [429, { message: "Too many requests." }];
+        vi.advanceTimersByTime(3000);
+        await flushPromises();
+        expect(server.count("GET /bookings/HHB-261209-0007")).toBe(2);
+        expect(wrapper.get("h1").text()).toBe("YOU'RE IN");
+        expect(emailLine(wrapper).text()).toBe("Your confirmation email is on its way.");
+        expect(wrapper.text()).not.toMatch(/something went wrong|try again/i);
+
+        // It stopped asking: no further reads, the booking stays.
+        vi.advanceTimersByTime(30000);
         await flushPromises();
         expect(server.count("GET /bookings/HHB-261209-0007")).toBe(2);
         expect(wrapper.get("h1").text()).toBe("YOU'RE IN");

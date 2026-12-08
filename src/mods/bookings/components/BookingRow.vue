@@ -3,10 +3,10 @@
     // booking details.
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
+    import BookingLines from "./BookingLines.vue";
     import BookingStatus from "./BookingStatus.vue";
     import { formatPrice, formatTime } from "../../../lib/format.js";
     import { bookingTitle, dateBadge } from "../lib/myBookings.js";
-    import { bookingLines } from "../lib/lines.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },
@@ -18,7 +18,6 @@
         const { venue, startsAt, doorsAt, doorsLabel } = props.booking.event;
         return `${venue} · ${doorsLabel || "Doors"} ${formatTime(doorsAt || startsAt)}`;
     });
-    const lines = computed(() => bookingLines(props.booking));
     const price = computed(() => formatPrice(props.booking.total));
 </script>
 
@@ -41,14 +40,7 @@
                 </span>
                 {{ venueLine }}
             </p>
-            <p
-                v-for="line in lines"
-                :key="line.tierId"
-                class="mono booking-row-line booking-row-tickets"
-                data-test="booking-line"
-            >
-                {{ line.qty }} × {{ line.name }}
-            </p>
+            <BookingLines class="mono booking-row-tickets" :booking="booking" compact />
             <!-- The reference is not shown in the list (Figma). Screen readers still get it. -->
             <span class="visually-hidden">Order {{ booking.ref }}</span>
         </div>
@@ -111,7 +103,7 @@
         color: var(--ah-ash);
     }
     .booking-row-tickets {
-        margin-top: 4px;
+        margin-top: 8px;
         color: var(--ah-bone);
     }
     .booking-row-end,

@@ -10,7 +10,6 @@ import {
     bookingLines,
     hasVip,
     lineInclusions,
-    lineShortName,
     linesText,
     vipLines,
 } from "../src/mods/bookings/lib/lines.js";
@@ -78,8 +77,6 @@ describe("lines helpers", () => {
     it("writes the lines as one sentence part and a short name for the stat block", () => {
         expect(linesText(one)).toBe("2 × General admission");
         expect(linesText(three)).toBe("2 × General admission, 1 × Gold, 3 × Skybox");
-        expect(lineShortName(GA)).toBe("GA");
-        expect(lineShortName(GOLD)).toBe("Gold");
     });
 });
 
@@ -97,12 +94,12 @@ describe("BookingLines", () => {
         expect(wrapper.text()).not.toContain("₱26,000");
     });
 
-    it("leaves the prices out when compact", async () => {
+    it("shows the same facts when compact (a layout change only)", async () => {
         const wrapper = await mountWith(BookingLines, { booking: three, compact: true });
         expect(wrapper.findAll("[data-test=booking-line]").map((row) => row.text())).toEqual([
-            "2 × GA",
-            "1 × Gold",
-            "3 × Skybox",
+            "GA2 × General admission₱2,500 each₱5,000",
+            "VIP1 × Gold₱9,000 each₱9,000",
+            "VIP3 × Skybox₱4,000 each₱12,000",
         ]);
     });
 });
@@ -128,19 +125,25 @@ describe("the booking pages with three tiers and no `tier` alias", () => {
         expect(wrapper.find("[data-test=vip-inclusions]").exists()).toBe(false);
     });
 
-    it("Facts: every tier in the Tickets block, no prices", async () => {
+    it("Facts: every tier in the Tickets block with type, unit price and line total", async () => {
         const wrapper = await mountWith(BookingFacts, { booking: three });
         const tickets = wrapper.findAll(".stat-block").find((b) => b.text().startsWith("Tickets"));
         expect(tickets.findAll("[data-test=booking-line]")).toHaveLength(3);
-        expect(tickets.text()).not.toContain("₱");
+        expect(tickets.findAll("[data-test=booking-line-unit]")).toHaveLength(3);
+        expect(tickets.findAll("[data-test=booking-line-total]").map((t) => t.text())).toEqual([
+            "₱5,000",
+            "₱9,000",
+            "₱12,000",
+        ]);
+        expect(tickets.text()).toContain("VIP");
     });
 
     it("Row: one line per tier under the venue, the total once", async () => {
         const wrapper = await mountWith(BookingRow, { booking: three });
-        expect(wrapper.findAll(".booking-row-tickets").map((p) => p.text())).toEqual([
-            "2 × General admission",
-            "1 × Gold",
-            "3 × Skybox",
+        expect(wrapper.findAll("[data-test=booking-line]").map((p) => p.text())).toEqual([
+            "GA2 × General admission₱2,500 each₱5,000",
+            "VIP1 × Gold₱9,000 each₱9,000",
+            "VIP3 × Skybox₱4,000 each₱12,000",
         ]);
         expect(wrapper.text().split("₱26,000")).toHaveLength(2);
     });

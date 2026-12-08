@@ -23,7 +23,3 @@ export const linesText = (booking) =>
     bookingLines(booking)
         .map((line) => `${line.qty} × ${line.name}`)
         .join(", ");
-
-// The short name for the big stat block: "GA" for general admission, else the tier's own name.
-export const lineShortName = (line) =>
-    /^general admission$/i.test(line?.name ?? "") ? "GA" : (line?.name ?? "");
