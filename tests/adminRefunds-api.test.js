@@ -15,9 +15,9 @@ const retry = (ref, body) =>
     api.post(`/admin/refunds/${ref}/retry`, body, { validateStatus: () => true });
 const row = async (ref) => (await list()).items.find((item) => item.ref === ref);
 
-const FAILED = "HB-260418-0611"; // buyer_cancel, failed
-const PENDING_SEED = "HB-261120-0868"; // late_payment, pending
-const REFUNDED = "HB-260418-0520";
+const FAILED = "HHB-260418-0611"; // buyer_cancel, failed
+const PENDING_SEED = "HHB-261120-0868"; // late_payment, pending
+const REFUNDED = "HHB-260418-0520";
 
 // Cancelled bookings with a refund, to go past one page.
 function addRefunds(count) {
@@ -130,8 +130,8 @@ describe("POST /admin/refunds/:ref/retry", () => {
 
     it("answers 404 for an unknown booking or one with no refund", async () => {
         await signInAdmin();
-        expect((await retry("HB-000000-0000")).status).toBe(404);
-        expect((await retry("HB-260418-0731")).status).toBe(404); // confirmed, no refund
+        expect((await retry("HHB-000000-0000")).status).toBe(404);
+        expect((await retry("HHB-260418-0731")).status).toBe(404); // confirmed, no refund
     });
 
     it("answers 409 not_failed unless the refund failed", async () => {

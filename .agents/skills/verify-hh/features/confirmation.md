@@ -1,12 +1,14 @@
 # Booking confirmation
 
-Tickets: EBS-11, EBS-41. Status: MVP. Email and downloads are not in the EBS MVP.
+Tickets: EBS-11, EBS-41, EBS-91. Status: MVP. The page reads the booking from the server by its reference; nothing comes from the redirect.
 
 Routes: `/bookings/:ref/confirmation`
 
 ## Sub-features
 
-- "YOU'RE IN" title, ticket button, links, receipt line.
+- "YOU'RE IN" title, one Tickets row per tier bought, ticket button, links, receipt line.
+- An email line from `booking.confirmationEmail`: `sent` "We have emailed your confirmation to <toEmail>", `queued` "Your confirmation email is on its way.", `failed` "We could not send your confirmation email. Your booking is confirmed.". No field, no line.
+- Download PDF is disabled (no PDF contract). Add to calendar is built in the browser.
 - Pending and failed states while the payment is checked.
 
 ## How to get to it (user POV)
@@ -17,12 +19,17 @@ Routes: `/bookings/:ref/confirmation`
 
 ```bash
 npm run verify -- flow book   # step "confirmation"
+npm run verify -- flow real-bookings --width 390,1440   # real API, step "confirmation"
 ```
 
 ## What proves it works
 
 - `.confirmation-body--confirmed` is present; h1 "YOU'RE IN"; amount line "₱… PAID BY GCASH".
+- `flow book` (mocks), step "confirmation": `lines` is 2 (two tiers bought); `email` reads "Your confirmation email is on its way." right after confirming and "We have emailed your confirmation to <email>" after the next poll.
+- `flow real-bookings` (real API v1.3.0, run 2026-12-09): the server sends no `confirmationEmail`, so there is no email line and no "emailed" claim anywhere on the page (known gap, needs a server change); Download PDF is disabled; Tickets block `lines` equals `items.length`.
 
 ## Gotchas
 
 - It shows "PROCESSING" first; the mock confirms it a moment later.
+- In mock mode the page keeps polling while the email is `queued`, so it settles on "sent" without a reload.
+- Never say the email was sent from anything but `confirmationEmail.status === "sent"`.

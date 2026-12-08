@@ -36,7 +36,7 @@ const VIP = { name: "VIP", vip: true };
 // TODO(EBS-46): the enquiry row links to an enquiry the mock inbox does not hold.
 const DEMO_ROWS = [
     {
-        ref: "HB-260418-0731",
+        ref: "HHB-260418-0731",
         status: "message",
         name: "Kenneth Masing",
         email: "kenneth@example.com",
@@ -48,7 +48,7 @@ const DEMO_ROWS = [
         createdAt: "2026-04-01T21:04:00+08:00",
     },
     {
-        ref: "HB-260418-0730",
+        ref: "HHB-260418-0730",
         status: "confirmed",
         name: "Andrea Santos",
         email: "andrea.s@example.com",
@@ -60,7 +60,7 @@ const DEMO_ROWS = [
         createdAt: "2026-04-01T20:58:00+08:00",
     },
     {
-        ref: "ENQ-260418-0093",
+        ref: "HHE-260418-0093",
         status: "enquiry",
         name: "Kenneth Masing",
         email: "kenneth@example.com",
@@ -72,7 +72,7 @@ const DEMO_ROWS = [
         createdAt: "2026-04-01T20:41:00+08:00",
     },
     {
-        ref: "HB-260419-1188",
+        ref: "HHB-260419-1188",
         status: "confirmed",
         name: "Miguel Reyes",
         email: "mreyes@example.com",
@@ -89,7 +89,7 @@ const DEMO_ROWS = [
         createdAt: "2026-04-01T20:12:00+08:00",
     },
     {
-        ref: "HB-260430-0042",
+        ref: "HHB-260430-0042",
         status: "confirmed",
         name: "Bea Cruz",
         email: "bea.cruz@example.com",
@@ -106,7 +106,7 @@ const DEMO_ROWS = [
         createdAt: "2026-04-01T19:55:00+08:00",
     },
     {
-        ref: "HB-260418-0712",
+        ref: "HHB-260418-0712",
         status: "pending",
         name: "Paolo Lim",
         email: "paolo.lim@example.com",
@@ -118,7 +118,7 @@ const DEMO_ROWS = [
         createdAt: "2026-04-01T19:30:00+08:00",
     },
     {
-        ref: "HB-260509-0112",
+        ref: "HHB-260509-0112",
         status: "cancelled",
         name: "Kenneth Masing",
         email: "kenneth@example.com",

@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import BookingRow from "../src/mods/bookings/components/BookingRow.vue";
 import BookingStatus from "../src/mods/bookings/components/BookingStatus.vue";
 import { bookingHeadline, bookingTitle } from "../src/mods/bookings/lib/myBookings.js";
-import { createTestApp } from "./helpers.js";
+import { bookingLine, createTestApp } from "./helpers.js";
 
 const booking = {
-    ref: "HB-260418-0731",
+    ref: "HHB-260418-0731",
     status: "confirmed",
     event: {
         id: "1",
@@ -17,7 +17,7 @@ const booking = {
         doorsAt: "2026-04-18T15:00:00+08:00",
         doorsLabel: "Gates",
     },
-    tier: { id: "ga", name: "General admission" },
+    items: [bookingLine()],
     qty: 1,
     total: 2500,
 };
@@ -43,9 +43,9 @@ describe("BookingRow", () => {
 
     it("does not show the order reference, only to screen readers", async () => {
         const wrapper = await render();
-        expect(wrapper.findAll(".booking-row-line").some((l) => /HB-/.test(l.text()))).toBe(false);
+        expect(wrapper.findAll(".booking-row-line").some((l) => /HHB-/.test(l.text()))).toBe(false);
         const hidden = wrapper.findAll(".visually-hidden").map((e) => e.text());
-        expect(hidden.some((t) => t.includes("HB-260418-0731"))).toBe(true);
+        expect(hidden.some((t) => t.includes("HHB-260418-0731"))).toBe(true);
     });
 
     it("says Doors unless the event says Gates, and falls back to the start time", async () => {
@@ -70,7 +70,7 @@ describe("BookingRow", () => {
 
     it("links to the booking details", async () => {
         const wrapper = await render();
-        expect(wrapper.find("a").attributes("href")).toBe("/bookings/HB-260418-0731");
+        expect(wrapper.find("a").attributes("href")).toBe("/bookings/HHB-260418-0731");
     });
 
     it("does not make the status a live region", async () => {

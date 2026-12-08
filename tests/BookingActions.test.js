@@ -10,7 +10,7 @@ const notifyOpen = vi.hoisted(() => vi.fn());
 vi.mock("../src/lib/notify.js", () => ({ notify: () => ({ open: notifyOpen }) }));
 
 const booking = {
-    ref: "HB-260418-0731",
+    ref: "HHB-260418-0731",
     event: {
         id: "1",
         title: "WAKAS AT SIMULA",
@@ -31,16 +31,15 @@ async function mountActions() {
 afterEach(() => vi.clearAllMocks());
 
 describe("BookingActions", () => {
-    it("has a full-width red Download ticket (PDF) button that says PDFs are coming soon", async () => {
+    it("has a full-width red Download ticket (PDF) button that is disabled: no PDF contract yet", async () => {
         const wrapper = await mountActions();
         const button = wrapper.get("[data-test=download-ticket]");
         expect(button.text()).toBe("Download ticket (PDF)");
         expect(button.classes()).toEqual(expect.arrayContaining(["btn", "btn-primary"]));
+        expect(button.attributes("disabled")).toBeDefined();
+        expect(button.attributes("aria-disabled")).toBe("true");
         await button.trigger("click");
-        expect(notifyOpen).toHaveBeenCalledWith({
-            type: "info",
-            message: "PDF tickets are coming soon",
-        });
+        expect(notifyOpen).not.toHaveBeenCalled();
     });
 
     it("saves a calendar file for ADD TO CALENDAR", async () => {
@@ -49,7 +48,7 @@ describe("BookingActions", () => {
         await add.trigger("click");
         expect(downloadText).toHaveBeenCalledTimes(1);
         const [filename, body, type] = downloadText.mock.calls[0];
-        expect(filename).toBe("HB-260418-0731.ics");
+        expect(filename).toBe("HHB-260418-0731.ics");
         expect(body).toContain("BEGIN:VCALENDAR");
         expect(type).toMatch(/^text\/calendar/);
     });

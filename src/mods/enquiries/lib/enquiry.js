@@ -63,13 +63,14 @@ const dateFormatter = new Intl.DateTimeFormat("en-GB", {
     day: "2-digit",
 });
 
-// "ENQ-260418-0093": the event date in Manila time (YYMMDD) and a 4-digit sequence.
-export function enquiryRef(eventStartsAt, seq) {
-    const date = new Date(eventStartsAt);
+// "HHE-260418-0093": the day the enquiry was made in Manila time (YYMMDD) and a sequence of at
+// least 4 digits. Mock mode only: the server allocates the real one.
+export function enquiryRef(madeAt, seq) {
+    const date = new Date(madeAt);
     const parts = {};
     if (!Number.isNaN(date.getTime())) {
         for (const { type, value } of dateFormatter.formatToParts(date)) parts[type] = value;
     }
     const day = `${parts.year ?? "00"}${parts.month ?? "00"}${parts.day ?? "00"}`;
-    return `ENQ-${day}-${String(seq).padStart(4, "0")}`;
+    return `HHE-${day}-${String(seq).padStart(4, "0")}`;
 }

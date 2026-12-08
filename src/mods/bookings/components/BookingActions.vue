@@ -2,7 +2,6 @@
     // The red download button and the three links under the order rows on the booking details
     // page (Figma 51-1306, 51-2854). Shown for a confirmed booking only.
     import { computed } from "vue";
-    import { notify } from "../../../lib/notify.js";
     import { buildIcs } from "../lib/calendar.js";
     import { downloadText } from "../../../lib/download.js";
     import TextLink from "../../../components/ui/TextLink.vue";
@@ -17,12 +16,8 @@
         hash: "#getting-here",
     }));
 
-    // TODO(EBS-42): the real PDF ticket needs the backend. Until then this only says so.
-    function downloadPdf() {
-        notify().open({ type: "info", message: "PDF tickets are coming soon" });
-    }
-
-    // TODO(EBS-42): replace with the calendar file made by the server when the API has one.
+    // The server has no calendar file: this one is built here from the event it sent.
+    // TODO(EBS-91): Kenneth confirms the calendar stays browser-made.
     function addToCalendar() {
         downloadText(
             `${props.booking.ref}.ics`,
@@ -38,7 +33,8 @@
             type="button"
             class="btn btn-primary booking-actions-download"
             data-test="download-ticket"
-            @click="downloadPdf"
+            disabled
+            aria-disabled="true"
         >
             Download ticket (PDF)
         </button>

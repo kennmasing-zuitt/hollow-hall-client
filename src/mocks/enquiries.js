@@ -119,7 +119,7 @@ function seed() {
         ([name, email, partySize, occasion, mobile, notes, hoursAgo, replied], index) => {
             const createdAt = new Date(now - hoursAgo * HOUR_MS).toISOString();
             return {
-                ref: enquiryRef(event.startsAt, 79 + index),
+                ref: enquiryRef(createdAt, 79 + index),
                 eventId: event.id,
                 tierId: "skybox",
                 tierName: "Skybox",
@@ -170,8 +170,9 @@ export function createEnquiry(body, user) {
         return [422, { message: "Check the highlighted fields.", errors }];
     }
 
+    const madeAt = new Date().toISOString();
     const enquiry = {
-        ref: enquiryRef(event.startsAt, nextSeq++),
+        ref: enquiryRef(madeAt, nextSeq++),
         eventId: event.id,
         tierId: tier.id,
         tierName: tier.name,
@@ -182,7 +183,7 @@ export function createEnquiry(body, user) {
         notes: String(body.notes ?? "").trim(),
         newsOptIn: body.newsOptIn === true,
         status: "new",
-        createdAt: new Date().toISOString(),
+        createdAt: madeAt,
         name: user.name,
         email: user.email,
         replies: [],

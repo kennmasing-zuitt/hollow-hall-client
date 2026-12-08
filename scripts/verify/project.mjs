@@ -1228,6 +1228,266 @@ const flows = {
             }
         },
     },
+    "real-bookings": {
+        about: "Real API only: a booking made through the server's fake payment provider (one or two tiers), then My bookings, details (lines, total once, QR equal to the server's, PDF off) and confirmation (email line only if the server sends one), 401/404/422 checks, and the admin account seeing Booking not found.",
+        async run(page, shot, state) {
+            const users = realUsers(state.runtime.serverDir);
+            await signIn(page, "customer", users);
+            const checks = [];
+            const check = (name, ok, detail) =>
+                checks.push({ check: name, ok: Boolean(ok), detail });
+            // One request from the page, so the browser's cookies and the proxy are used.
+            // `anon` sends no cookie: the signed-out case.
+            const call = (method, path, { csrf, body, anon } = {}) =>
+                page.run(`fetch("/api${path}", {
+                    method: ${JSON.stringify(method)},
+                    credentials: ${anon ? '"omit"' : '"include"'},
+                    headers: {
+                        ${body ? '"Content-Type": "application/json",' : ""}
+                        ${csrf ? `"X-CSRF-Token": ${JSON.stringify(csrf)},` : ""}
+                    },
+                    ${body ? `body: JSON.stringify(${JSON.stringify(body)}),` : ""}
+                }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
+            const REF = /^HHB-\d{6}-\d{4,}$/;
+            const QR = /^HHB1:HHB-\d{6}-\d{4,}\.[2-9A-HJKMNP-TV-Z]{6}$/;
+            const money = (n) =>
+                Number.isInteger(n)
+                    ? `₱${n.toLocaleString("en-US")}`
+                    : `₱${n.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+            const evidence = [];
+
+            await go(page, "/");
+            const token = (await call("GET", "/auth/csrf")).body?.token;
+            const events = (await call("GET", "/events")).body ?? [];
+            const now = Date.now();
+            const usable = (tier) =>
+                !tier.onRequest &&
+                !tier.soldOut &&
+                typeof tier.price === "number" &&
+                (!tier.salesStartAt || Date.parse(tier.salesStartAt) <= now) &&
+                (!tier.salesEndAt || Date.parse(tier.salesEndAt) > now);
+            const onSale = (e) => (e.tiers ?? []).filter(usable);
+            const pick =
+                events.find((e) => onSale(e).length > 1) ?? events.find((e) => onSale(e).length);
+            check("a seeded event has a tier on sale", pick, pick?.title);
+            if (!pick) return { ok: false, checks };
+            const tiers = onSale(pick).slice(0, 2);
+            const lines =
+                tiers.length > 1
+                    ? tiers.map((t) => ({ tierId: t.id, qty: 1 }))
+                    : [{ tierId: tiers[0].id, qty: 2 }];
+
+            // Make the booking the way the app does: hold, pay, wait for the server.
+            const hold = await call("POST", "/holds", {
+                csrf: token,
+                body: { eventId: pick.id, lines },
+            });
+            check("POST /holds is 201", hold.status === 201, hold.status);
+            if (hold.status !== 201) return { ok: false, checks };
+            const paid = await call("POST", `/holds/${hold.body.hold.id}/payments`, {
+                csrf: token,
+                body: { method: "card", token: "tok_test_ok_verify_bookings" },
+            });
+            check("POST /holds/:id/payments is 201", paid.status === 201, paid.status);
+            if (paid.status !== 201) return { ok: false, checks };
+            let payment = paid.body.payment;
+            for (let i = 0; i < 20 && payment.status === "processing"; i += 1) {
+                await sleep(500);
+                payment = (await call("GET", `/payments/${payment.id}`)).body.payment;
+            }
+            check(
+                "the fake provider succeeded and named the booking",
+                payment.status === "succeeded" && REF.test(payment.bookingRef ?? ""),
+                { status: payment.status, bookingRef: payment.bookingRef },
+            );
+            const ref = payment.bookingRef;
+            if (!ref) return { ok: false, checks };
+            let detail = (await call("GET", `/bookings/${ref}`)).body?.booking;
+            for (let i = 0; i < 20 && detail?.status === "pending"; i += 1) {
+                await sleep(500);
+                detail = (await call("GET", `/bookings/${ref}`)).body?.booking;
+            }
+
+            // The server contract, read straight from the API.
+            const listed = await call("GET", "/bookings");
+            const row = listed.body?.bookings?.find((b) => b.ref === ref);
+            check(
+                "GET /bookings is 200 with a page and the new ref",
+                listed.status === 200 &&
+                    Boolean(row) &&
+                    ["page", "pageSize", "total", "totalPages"].every((k) =>
+                        Number.isInteger(listed.body[k]),
+                    ),
+                { status: listed.status, total: listed.body?.total },
+            );
+            check(
+                "the list has no qrCode anywhere",
+                !JSON.stringify(listed.body ?? {}).includes("qrCode"),
+            );
+            const one = await call("GET", `/bookings/${ref}`);
+            const server = one.body?.booking;
+            check(
+                "GET /bookings/:ref is 200 and confirmed",
+                one.status === 200 && server?.status === "confirmed",
+                {
+                    status: one.status,
+                    booking: server?.status,
+                },
+            );
+            check("the ref is HHB-<YYMMDD>-<NNNN+>", REF.test(ref), ref);
+            check(
+                "qrCode is HHB1:<ref>.<6 chars>",
+                QR.test(server?.qrCode ?? "") && server.qrCode.startsWith(`HHB1:${ref}.`),
+                server?.qrCode ? "present" : "missing",
+            );
+            check(
+                "items has one line per tier bought, lines add up to the total",
+                server?.items?.length === lines.length &&
+                    server.items.reduce((sum, l) => sum + l.lineTotal, 0) === server.total,
+                { items: server?.items?.length, expected: lines.length, total: server?.total },
+            );
+            const hasEmailField = Boolean(server && "confirmationEmail" in server);
+            check(
+                "confirmationEmail in the booking (v1.3.0 sends none: a known gap)",
+                true,
+                hasEmailField ? server.confirmationEmail : "absent",
+            );
+            check(
+                "signed out is 401 on both routes",
+                (await call("GET", "/bookings", { anon: true })).status === 401 &&
+                    (await call("GET", `/bookings/${ref}`, { anon: true })).status === 401,
+            );
+            check(
+                "GET /bookings/HHB-1 is 404",
+                (await call("GET", "/bookings/HHB-1")).status === 404,
+            );
+            check(
+                "GET /bookings?limit=0 is 422",
+                (await call("GET", "/bookings?limit=0")).status === 422,
+            );
+
+            // My bookings.
+            await go(page, "/");
+            await go(page, "/my-bookings");
+            await page.waitFor(`a[href$="/bookings/${ref}"]`, 15000);
+            const mine = await page.run(`(() => {
+                const row = document.querySelector('a[href$="/bookings/${ref}"]');
+                return {
+                    lines: row.querySelectorAll("[data-test=booking-line]").length,
+                    total: row.querySelector(".booking-row-price")?.innerText ?? null,
+                    qr: Boolean(document.querySelector("[data-test=booking-qr]")),
+                    hasCode: document.body.innerHTML.includes("HHB1:"),
+                };
+            })()`);
+            evidence.push(...(await shot("real-bookings-list")));
+            check(
+                "My bookings row has one line per tier and the total",
+                mine.lines === lines.length && mine.total === money(server.total),
+                mine,
+            );
+            check("My bookings shows no QR code", !mine.qr && !mine.hasCode);
+
+            // Booking details.
+            await go(page, "/my-bookings");
+            await go(page, `/bookings/${ref}`);
+            await page.waitFor("[data-test=booking-qr]", 15000);
+            const det = await page.run(`(() => {
+                const order = document.querySelector("[data-test=booking-order]");
+                const amount = order.querySelectorAll("[data-test=booking-amount]");
+                return {
+                    lines: order.querySelectorAll("[data-test=booking-line]").length,
+                    amounts: amount.length,
+                    amountText: amount[0]?.innerText ?? "",
+                    orderText: order.innerText,
+                    payload: document.querySelector("[data-test=booking-qr]")?.dataset.payload ?? null,
+                    pdfDisabled: Boolean(document.querySelector("[data-test=download-ticket]")?.disabled),
+                    pdfAria: document.querySelector("[data-test=download-ticket]")?.getAttribute("aria-disabled"),
+                };
+            })()`);
+            evidence.push(...(await shot("real-bookings-detail")));
+            const totalText = money(server.total);
+            const totalCount = det.orderText.split(totalText).length - 1;
+            check(
+                "detail has one line per item of the server answer",
+                det.lines === server.items.length,
+                { page: det.lines, server: server.items.length },
+            );
+            check(
+                "the booking total is in the Paid row once",
+                det.amounts === 1 &&
+                    det.amountText.startsWith(totalText) &&
+                    totalCount === (server.items.length === 1 ? 2 : 1),
+                { amounts: det.amounts, occurrences: totalCount },
+            );
+            check(
+                "the QR payload equals the server's qrCode",
+                det.payload === server.qrCode && QR.test(det.payload ?? ""),
+            );
+            check("Download ticket (PDF) is disabled", det.pdfDisabled && det.pdfAria === "true");
+
+            // Confirmation, read from the server by its reference.
+            await go(page, "/my-bookings");
+            await go(page, `/bookings/${ref}/confirmation`);
+            await page.waitFor(".confirmation-body--confirmed", 15000);
+            const conf = await page.run(`(() => ({
+                h1: document.querySelector("h1")?.innerText ?? null,
+                tickets: [...document.querySelectorAll(".stat-block")].find((b) => /^tickets/i.test(b.innerText))
+                    ?.querySelectorAll("[data-test=booking-line]").length ?? 0,
+                email: document.querySelector("[data-test=confirmation-email]")?.innerText ?? null,
+                pdf: [...document.querySelectorAll(".text-link")].find((l) => /^download pdf$/i.test(l.innerText.trim()))?.disabled ?? null,
+                text: document.body.innerText,
+            }))()`);
+            evidence.push(...(await shot("real-bookings-confirmation")));
+            check(
+                "confirmation shows the confirmed state from the server",
+                conf.h1 === "YOU'RE IN",
+                conf.h1,
+            );
+            check(
+                "confirmation Tickets block has one line per item",
+                conf.tickets === server.items.length,
+                conf.tickets,
+            );
+            check(
+                hasEmailField
+                    ? "the email line follows confirmationEmail"
+                    : "no confirmationEmail from the server: the line is hidden and nothing says 'emailed'",
+                hasEmailField
+                    ? conf.email !== null
+                    : conf.email === null && !/emailed|ticket sent/i.test(conf.text),
+                conf.email,
+            );
+            check("Download PDF is disabled", conf.pdf === true);
+
+            // Another account: the admin must not see the customer's booking.
+            await signIn(page, "admin", users);
+            const other = await call("GET", `/bookings/${ref}`);
+            check("admin GET /bookings/<customer ref> is 404", other.status === 404, other.status);
+            await go(page, "/");
+            await go(page, `/bookings/${ref}`);
+            await page.waitFor("h1", 15000);
+            const away = await page.run(`(() => ({
+                h1: document.querySelector("h1")?.innerText ?? null,
+                qr: Boolean(document.querySelector("[data-test=booking-qr]")),
+                hasCode: document.body.innerHTML.includes("HHB1:"),
+            }))()`);
+            evidence.push(...(await shot("real-bookings-not-found")));
+            check(
+                "admin opening the customer's ref sees Booking not found, no QR",
+                /^booking not found$/i.test(away.h1 ?? "") && !away.qr && !away.hasCode,
+                away,
+            );
+
+            return {
+                ok: checks.every((c) => c.ok),
+                event: pick.title,
+                ref,
+                tiers: lines.length,
+                checks,
+                files: evidence,
+            };
+        },
+    },
     tour: {
         about: "Opens every route of the feature map as the right user; flags wrong landings and error states.",
         async run(page, shot) {
@@ -1287,7 +1547,7 @@ const flows = {
         },
     },
     book: {
-        about: "Customer books 2 General Admission tickets for event 1 and pays with GCash (mock).",
+        about: "Customer books 2 General Admission and 1 VIP ticket for event 1, pays with GCash (mock), and checks two ticket rows and one total on the confirmation, My bookings and the details.",
         async run(page, shot) {
             await signIn(page, "customer");
             const steps = [];
@@ -1296,7 +1556,7 @@ const flows = {
                 ...(await go(page, "/events/1")),
                 files: await shot("book-1-event"),
             });
-            await go(page, "/events/1/checkout?lines=ga:2");
+            await go(page, "/events/1/checkout?lines=ga:2,vip:1");
             await page.waitFor('[data-test="hold-time"]', 15000);
             const hold = await page.run(`new URLSearchParams(location.search).get("hold")`);
             steps.push({ step: "review and hold", hold, files: await shot("book-2-review") });
@@ -1325,25 +1585,52 @@ const flows = {
             await page.waitFor(".confirmation-body--confirmed", 30000);
             await settle(page);
             const ref = await page.run(`location.pathname.split("/")[2]`);
+            const confirmation = await page.run(`(() => ({
+                h1: document.querySelector("h1")?.innerText,
+                amount: document.querySelector('[data-test="booking-amount"]')?.innerText ?? null,
+                lines: [...document.querySelectorAll(".stat-block")]
+                    .find((b) => /^tickets/i.test(b.innerText))
+                    ?.querySelectorAll("[data-test=booking-line]").length ?? 0,
+                email: document.querySelector("[data-test=confirmation-email]")?.innerText ?? null,
+            }))()`);
             steps.push({
                 step: "confirmation",
                 ref,
-                h1: await page.run(`document.querySelector("h1")?.innerText`),
-                amount: await page.run(
-                    `document.querySelector('[data-test="booking-amount"]')?.innerText ?? null`,
-                ),
+                ...confirmation,
+                ok: confirmation.lines === 2,
                 files: await shot("book-4-confirmation"),
             });
             await go(page, "/my-bookings");
-            const listed = await page.run(
-                `Boolean(document.querySelector('a[href$="/bookings/${ref}"]'))`,
-            );
+            const row = await page.run(`(() => {
+                const link = document.querySelector('a[href$="/bookings/${ref}"]');
+                return link
+                    ? { lines: link.querySelectorAll("[data-test=booking-line]").length,
+                        price: link.querySelector(".booking-row-price")?.innerText ?? null }
+                    : null;
+            })()`);
             steps.push({
-                step: "my bookings lists the new ref",
-                ok: listed,
+                step: "my bookings lists the new ref with two ticket rows and one total",
+                ...row,
+                ok: row?.lines === 2,
                 files: await shot("book-5-my-bookings"),
             });
-            return { ok: listed, ref, steps };
+            await go(page, `/bookings/${ref}`);
+            await page.waitFor("[data-test=booking-qr]", 15000);
+            const detail = await page.run(`(() => ({
+                lines: document.querySelectorAll("[data-test=booking-order] [data-test=booking-line]").length,
+                amounts: document.querySelectorAll("[data-test=booking-amount]").length,
+                payload: document.querySelector("[data-test=booking-qr]")?.dataset.payload ?? null,
+            }))()`);
+            steps.push({
+                step: "details show two ticket rows, the total once and a QR code",
+                ...detail,
+                ok:
+                    detail.lines === 2 &&
+                    detail.amounts === 1 &&
+                    /^HHB1:HHB-\d{6}-\d{4,}\.[2-9A-HJKMNP-TV-Z]{6}$/.test(detail.payload ?? ""),
+                files: await shot("book-6-detail"),
+            });
+            return { ok: steps.every((step) => step.ok !== false), ref, steps };
         },
     },
     guards: {

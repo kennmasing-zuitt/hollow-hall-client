@@ -8,7 +8,7 @@ const mounted = [];
 afterEach(() => mounted.splice(0).forEach((wrapper) => wrapper.unmount()));
 
 const booking = (extra = {}) => ({
-    ref: "HB-260418-0730",
+    ref: "HHB-260418-0730",
     status: "confirmed",
     name: "Andrea Santos",
     email: "andrea.s@example.com",
@@ -43,7 +43,7 @@ const text = (wrapper, name) => wrapper.get(`[data-test=row-${name}]`).text();
 describe("AdminBookingRow", () => {
     it("shows the full event name, the booked time as APR 1 · 20:58, tickets and total", async () => {
         const wrapper = await show(booking());
-        expect(text(wrapper, "ref")).toBe("HB-260418-0730");
+        expect(text(wrapper, "ref")).toBe("HHB-260418-0730");
         expect(text(wrapper, "name")).toBe("Andrea Santos");
         expect(text(wrapper, "email")).toBe("andrea.s@example.com");
         expect(text(wrapper, "event")).toBe("SB19 · Wakas at Simula");
@@ -56,14 +56,14 @@ describe("AdminBookingRow", () => {
     it("links to the booking and keeps the list address", async () => {
         const wrapper = await show(booking(), { query: { status: "confirmed" } });
         const link = wrapper.get("a");
-        expect(link.attributes("href")).toBe("/admin/bookings/HB-260418-0730?status=confirmed");
-        expect(link.attributes("data-ref")).toBe("HB-260418-0730");
+        expect(link.attributes("href")).toBe("/admin/bookings/HHB-260418-0730?status=confirmed");
+        expect(link.attributes("data-ref")).toBe("HHB-260418-0730");
     });
 
     it("shows guests and On request for an enquiry, and links to the enquiry", async () => {
         const wrapper = await show(
             booking({
-                ref: "ENQ-260418-0093",
+                ref: "HHE-260418-0093",
                 status: "enquiry",
                 tier: { name: "Skybox", vip: true },
                 qty: 6,
@@ -73,7 +73,7 @@ describe("AdminBookingRow", () => {
         );
         expect(text(wrapper, "tickets")).toBe("6 guests");
         expect(text(wrapper, "total")).toBe("On request");
-        expect(wrapper.get("a").attributes("href")).toBe("/admin/enquiries/ENQ-260418-0093");
+        expect(wrapper.get("a").attributes("href")).toBe("/admin/enquiries/HHE-260418-0093");
     });
 
     it("says one guest for a party of one", async () => {

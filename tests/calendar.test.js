@@ -10,7 +10,7 @@ const event = {
 };
 
 describe("buildIcs", () => {
-    const ics = buildIcs(event, "HB-260418-0731");
+    const ics = buildIcs(event, "HHB-260418-0731");
 
     it("is a calendar with one event", () => {
         expect(ics.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
@@ -26,7 +26,7 @@ describe("buildIcs", () => {
     it("escapes commas and names the booking", () => {
         expect(ics).toContain("LOCATION:SMDC Festival Grounds\\, Parañaque\r\n");
         expect(ics).toContain("SUMMARY:SB19 · WAKAS AT SIMULA\r\n");
-        expect(ics).toContain("UID:HB-260418-0731@hollowhall\r\n");
+        expect(ics).toContain("UID:HHB-260418-0731@hollowhall\r\n");
     });
 
     it("ends with a CRLF and uses no bare line feeds", () => {

@@ -293,7 +293,7 @@ describe("Admin enquiry details on a wide screen", () => {
     });
 
     it("says the enquiry was not found for an unknown reference", async () => {
-        const { wrapper } = await open("/admin/enquiries/ENQ-000000-0000");
+        const { wrapper } = await open("/admin/enquiries/HHE-000000-0000");
         expect(wrapper.find("[role=dialog]").text()).toContain("Enquiry not found");
         expect(rows(wrapper).length).toBeGreaterThan(0);
     });
@@ -333,7 +333,7 @@ describe("Admin enquiry details on a narrow screen", () => {
     });
 
     it("says the enquiry was not found for an unknown reference", async () => {
-        const { wrapper } = await open("/admin/enquiries/ENQ-000000-0000", { narrow: true });
+        const { wrapper } = await open("/admin/enquiries/HHE-000000-0000", { narrow: true });
         expect(wrapper.find("[data-test=enquiry-screen]").text()).toContain("Enquiry not found");
     });
 });

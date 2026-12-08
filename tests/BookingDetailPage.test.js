@@ -15,13 +15,13 @@ const START = new Date("2026-12-01T10:00:00.000Z");
 const mounted = [];
 const realGet = api.get.bind(api);
 
-const GA = "HB-260418-0731";
-const VIP = "HB-260418-0802";
-const PENDING = "HB-260418-0915";
-const FAILED = "HB-260418-0644";
-const CANCELLED = "HB-260418-0520";
-const PAST = "HB-251120-0210";
-const ADMINS = "HB-260418-0999";
+const GA = "HHB-260418-0731";
+const VIP = "HHB-260418-0802";
+const PENDING = "HHB-260418-0915";
+const FAILED = "HHB-260418-0644";
+const CANCELLED = "HHB-260418-0520";
+const PAST = "HHB-251120-0210";
+const ADMINS = "HHB-260418-0999";
 
 const signIn = () =>
     api.post("/auth/sign-in", { email: mockUsers[0].email, password: MOCK_PASSWORD });
@@ -78,7 +78,7 @@ describe("BookingDetailPage: confirmed booking", () => {
         const rows = wrapper.findAll(".booking-order-row").map((row) => row.text());
         expect(rows).toEqual([
             `Order${GA}`,
-            "Tickets1 × General admission",
+            "TicketsGA1 × General admission₱2,500 each₱2,500",
             "Paid₱2,500 · GCash · Apr 1",
             "NameKenneth Masing",
         ]);
@@ -93,16 +93,14 @@ describe("BookingDetailPage: confirmed booking", () => {
         expect(back.classes()).toContain("text-link--back");
     });
 
-    it("has the red Download ticket (PDF) button, which says PDFs are coming", async () => {
+    it("has the red Download ticket (PDF) button, disabled: there is no PDF ticket yet", async () => {
         const wrapper = await open(GA);
         const button = wrapper.get("[data-test=download-ticket]");
         expect(button.text()).toBe("Download ticket (PDF)");
         expect(button.classes()).toContain("btn-primary");
+        expect(button.attributes("disabled")).toBeDefined();
         await button.trigger("click");
-        expect(notifyOpen).toHaveBeenCalledWith({
-            type: "info",
-            message: "PDF tickets are coming soon",
-        });
+        expect(notifyOpen).not.toHaveBeenCalled();
     });
 
     it("has the three links under the button", async () => {
@@ -142,11 +140,13 @@ describe("BookingDetailPage: confirmed booking", () => {
         expect(svg.attributes("aria-label")).toContain(GA);
     });
 
-    it("puts only the reference in the QR code: no personal or payment data", async () => {
+    it("draws the qrCode the server sent, and nothing else: no personal or payment data", async () => {
         const wrapper = await open(GA);
         const payload = qr(wrapper).attributes("data-payload");
-        expect(payload).toMatch(/^HHB1:HB-\d{6}-\d{4}$/);
-        expect(payload).toBe(`HHB1:${GA}`);
+        expect(payload).toMatch(/^HHB1:HHB-\d{6}-\d{4,}\.[2-9A-HJKMNP-TV-Z]{6}$/);
+        expect(payload.startsWith(`HHB1:${GA}.`)).toBe(true);
+        const { data } = await api.get(`/bookings/${GA}`);
+        expect(payload).toBe(data.booking.qrCode);
         const user = mockUsers[0];
         for (const secret of [user.email, user.name, user.id, "7731 0418"]) {
             expect(payload).not.toContain(secret);
@@ -270,7 +270,7 @@ describe("BookingDetailPage: only the owner", () => {
     });
 
     it("shows Booking not found for an unknown reference", async () => {
-        const wrapper = await open("HB-000000-0000");
+        const wrapper = await open("HHB-000000-0000");
         expect(wrapper.get("h1").text()).toBe("Booking not found");
         expect(qr(wrapper).exists()).toBe(false);
     });

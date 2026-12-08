@@ -19,14 +19,14 @@ const FREE_TIER = FREE_EVENT.tiers.find((t) => t.id === "ga").name;
 const TODAY_START = Date.parse(mockEvents.find((e) => e.id === "1").startsAt);
 const PAID_START = Date.parse(mockEvents.find((e) => e.id === "2").startsAt);
 
-const PAID = "HB-260418-0610"; // confirmed, event 2, 2 × General admission, paid
+const PAID = "HHB-260418-0610"; // confirmed, event 2, 2 × General admission, paid
 let FREE; // confirmed, free test event, 2 free tickets, can be cancelled
-const TODAY = "HB-260418-0731"; // confirmed, event 1, starts today
-const PENDING = "HB-260418-0915";
-const FAILED_PAYMENT = "HB-260418-0644";
-const REFUNDED = "HB-260418-0520";
-const REFUND_FAILED = "HB-260418-0611";
-const REFUND_PENDING = "HB-260418-0612";
+const TODAY = "HHB-260418-0731"; // confirmed, event 1, starts today
+const PENDING = "HHB-260418-0915";
+const FAILED_PAYMENT = "HHB-260418-0644";
+const REFUNDED = "HHB-260418-0520";
+const REFUND_FAILED = "HHB-260418-0611";
+const REFUND_PENDING = "HHB-260418-0612";
 
 const mounted = [];
 const realGet = api.get.bind(api);
@@ -266,14 +266,15 @@ describe("BookingCancel: after cancelling", () => {
         expect(wrapper.get("[data-test=booking-cancelled-band]").text()).toBe("Booking cancelled");
         expect(wrapper.find("[data-test=booking-refund]").exists()).toBe(false);
         expect(wrapper.find("[data-test=refund-status]").exists()).toBe(false);
-        // The only ₱0 left is the existing "Paid" row of the order.
-        expect(wrapper.text().replace("Paid₱0", "")).not.toContain("₱0");
+        // The only ₱0 left are the ticket line and the "Paid" row of the order.
+        const withoutOrder = () => wrapper.text().replace("₱0 each₱0", "").replace("Paid₱0", "");
+        expect(withoutOrder()).not.toContain("₱0");
         expect(wrapper.text()).not.toContain("Refund");
 
         // Still no refund once the page has polled for a while.
         await advance(2 * POLL_MS);
         expect(wrapper.find("[data-test=refund-status]").exists()).toBe(false);
-        expect(wrapper.text().replace("Paid₱0", "")).not.toContain("₱0");
+        expect(withoutOrder()).not.toContain("₱0");
     });
 
     it("offers Book again only while the event is still to come, and See other events", async () => {

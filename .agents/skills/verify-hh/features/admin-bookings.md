@@ -18,7 +18,7 @@ Routes: `/admin/bookings`, `/admin/bookings/:ref`
 ```bash
 npm run verify -- signin --as admin
 npm run verify -- shot /admin/bookings --width 390,1440
-npm run verify -- go /admin/bookings/HB-260418-0731
+npm run verify -- go /admin/bookings/HHB-260418-0731
 ```
 
 ## What proves it works

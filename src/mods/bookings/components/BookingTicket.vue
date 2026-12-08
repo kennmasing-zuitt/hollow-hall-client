@@ -7,11 +7,13 @@
     import BookingQr from "./BookingQr.vue";
     import { formatTime } from "../../../lib/format.js";
     import { bookingHeadline } from "../lib/myBookings.js";
+    import { hasVip } from "../lib/lines.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },
     });
 
+    const vip = computed(() => hasVip(props.booking));
     const title = computed(() => bookingHeadline(props.booking.event));
     const gatesLabel = computed(() => props.booking.event.doorsLabel || "Doors");
     const gates = computed(() =>
@@ -28,14 +30,10 @@
 </script>
 
 <template>
-    <article
-        class="booking-ticket"
-        :class="{ 'vip-line': booking.tier.vip }"
-        data-test="booking-ticket"
-    >
+    <article class="booking-ticket" :class="{ 'vip-line': vip }" data-test="booking-ticket">
         <div class="booking-ticket-top">
             <div class="booking-ticket-head">
-                <span class="label" :class="{ 'vip-label': booking.tier.vip }">Admit one</span>
+                <span class="label" :class="{ 'vip-label': vip }">Admit one</span>
                 <BookingStatus :status="booking.status" short />
             </div>
             <h1 class="booking-ticket-title">{{ title }}</h1>

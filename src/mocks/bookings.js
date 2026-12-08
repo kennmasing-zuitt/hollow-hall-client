@@ -6,19 +6,61 @@
 // ("hh-mock-bookings"), so a page reload in dev finds the same booking. This is mock server
 // memory only: app code stores nothing. resetBookings() clears both.
 //
-// TODO(EBS-11): paths, field names and the booking shape are guesses until the backend exists.
+// Shape and rules follow hollow-hall-server v1.3.0 (src/mods/bookings/rest/v1): `items` has one line
+// per tier bought, references are HHB-<Manila YYMMDD>-<NNNN>, `qrCode` (HHB1:<ref>.<secret>) is on
+// the detail of a confirmed booking for its owner only, and the list is paged.
+import { tierType } from "../mods/bookings/lib/booking.js";
 import { daysFromNow, mockEvents } from "./events.js";
 import { inclusionsOf } from "./holds.js";
+import { nextRef } from "./refs.js";
 import { mockUsers } from "./users.js";
 
 const STORAGE_KEY = "hh-mock-bookings";
 const PENDING_CONFIRM_MS = 6000;
 const REFUND_MS = 5000; // a pending refund settles on a read after this long
 const CANCEL_CUTOFF_MS = 24 * 3600000; // whole-booking cancel closes 24 h before the start
+const EMAIL_MS = 2000; // a queued confirmation email reads as sent after this long
+const REF_PATTERN = /^HHB-\d{6}-\d{4,}$/;
+// The server's private code characters: six of these (no 0, 1, I, L, O, U).
+const SECRET_CHARS = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
+const LIST_DEFAULT_LIMIT = 50;
+const LIST_MAX_LIMIT = 100;
 
 let bookings = null; // loaded on first use
 
 const guest = (name, email) => ({ name, email });
+
+// Mock server only: the private part of a booking's QR code, made when it becomes confirmed.
+function makeSecret() {
+    const bytes = new Uint8Array(6);
+    if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+    else bytes.forEach((_, i) => (bytes[i] = Math.floor(Math.random() * 256)));
+    return Array.from(bytes, (byte) => SECRET_CHARS[byte % SECRET_CHARS.length]).join("");
+}
+
+// A seeded booking's code, made from its reference so a page reload shows the same one.
+function seedSecret(ref) {
+    let hash = 2166136261;
+    let out = "";
+    for (let i = 0; i < 6; i += 1) {
+        for (const char of `${ref}:${i}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+        out += SECRET_CHARS[(hash >>> 0) % SECRET_CHARS.length];
+    }
+    return out;
+}
+
+// One tier line of a booking, as the server sends it (prices in pesos).
+function lineOf(tier, qty) {
+    return {
+        tierId: tier.id,
+        name: tier.name,
+        type: tierType(tier),
+        qty,
+        unitPrice: tier.price,
+        lineTotal: tier.price * qty,
+        inclusions: inclusionsOf(tier),
+    };
+}
 
 // Past shows for the My bookings seed (EBS-12). They are not in mockEvents, so the Events
 // list and Home do not change.
@@ -51,9 +93,9 @@ export const bookingOnlyEvents = [...PAST_EVENTS];
 // user id "guest-<n>", which never matches a real account, so My bookings does not change.
 // `days ago` (optional) sets when the booking was made, for the organiser list and its filters.
 const SEEDS = [
-    ["HB-260418-0731", "1", "ga", 1, "confirmed", "7731 0418", 0],
+    ["HHB-260418-0731", "1", "ga", 1, "confirmed", "7731 0418", 0],
     [
-        "HB-260418-0802",
+        "HHB-260418-0802",
         "1",
         "vip",
         2,
@@ -61,13 +103,13 @@ const SEEDS = [
         "7802 0418",
         guest("Rico Mendoza", "rico.mendoza@example.com"),
     ],
-    ["HB-260418-0915", "2", "ga", 1, "pending", "7915 0418", 0],
-    ["HB-260418-0644", "3", "ga", 1, "failed", "7644 0418", 0],
+    ["HHB-260418-0915", "2", "ga", 1, "pending", "7915 0418", 0],
+    ["HHB-260418-0644", "3", "ga", 1, "failed", "7644 0418", 0],
     // Past, cancelled, and one that belongs to the admin (must never show for the first user).
-    ["HB-251120-0210", "past-1", "ga", 2, "confirmed", "7210 1120", 0],
+    ["HHB-251120-0210", "past-1", "ga", 2, "confirmed", "7210 1120", 0],
     // Glass Choir belongs to a guest buyer, so the first user has one past show (Figma 51-1211).
     [
-        "HB-251023-0377",
+        "HHB-251023-0377",
         "past-2",
         "vip",
         1,
@@ -77,7 +119,7 @@ const SEEDS = [
         0,
     ],
     [
-        "HB-260418-0520",
+        "HHB-260418-0520",
         "4",
         "ga",
         1,
@@ -85,13 +127,13 @@ const SEEDS = [
         "7520 0418",
         guest("Tina Aquino", "tina.aquino@example.com"),
     ],
-    ["HB-260418-0999", "6", "ga", 1, "confirmed", "7999 0418", 1],
+    ["HHB-260418-0999", "6", "ga", 1, "confirmed", "7999 0418", 1],
     // Cancel and refund seeds (EBS-22), now for guest buyers so the first user keeps the Figma sample;
     // tests hand them over with bookFor() in tests/helpers.js. Event 2 starts in 3 days, so the
     // first one can still be cancelled; event 1 (the first seeds above) starts today, so it cannot.
     // The second and third are cancelled with a refund that failed and one still pending.
     [
-        "HB-260418-0610",
+        "HHB-260418-0610",
         "2",
         "ga",
         2,
@@ -101,7 +143,7 @@ const SEEDS = [
         0.01,
     ],
     [
-        "HB-260418-0611",
+        "HHB-260418-0611",
         "4",
         "ga",
         1,
@@ -111,7 +153,7 @@ const SEEDS = [
         0.02,
     ],
     [
-        "HB-260418-0612",
+        "HHB-260418-0612",
         "5",
         "ga",
         1,
@@ -122,7 +164,7 @@ const SEEDS = [
     ],
     // Guest buyers for the organiser Bookings page (EBS-15). Booked from today to 45 days ago.
     [
-        "HB-261202-1204",
+        "HHB-261202-1204",
         "1",
         "vip",
         2,
@@ -132,7 +174,7 @@ const SEEDS = [
         0.04,
     ],
     [
-        "HB-261202-1189",
+        "HHB-261202-1189",
         "2",
         "ga",
         4,
@@ -142,7 +184,7 @@ const SEEDS = [
         0.1,
     ],
     [
-        "HB-261202-1177",
+        "HHB-261202-1177",
         "1",
         "ga",
         1,
@@ -152,7 +194,7 @@ const SEEDS = [
         0.15,
     ],
     [
-        "HB-261201-1102",
+        "HHB-261201-1102",
         "4",
         "ga",
         2,
@@ -162,7 +204,7 @@ const SEEDS = [
         1.2,
     ],
     [
-        "HB-261201-1096",
+        "HHB-261201-1096",
         "3",
         "vip",
         1,
@@ -172,7 +214,7 @@ const SEEDS = [
         1.5,
     ],
     [
-        "HB-261130-1051",
+        "HHB-261130-1051",
         "5",
         "ga",
         3,
@@ -182,7 +224,7 @@ const SEEDS = [
         2.3,
     ],
     [
-        "HB-261129-1020",
+        "HHB-261129-1020",
         "2",
         "vip",
         2,
@@ -192,7 +234,7 @@ const SEEDS = [
         3.4,
     ],
     [
-        "HB-261128-0987",
+        "HHB-261128-0987",
         "6",
         "vip",
         1,
@@ -202,7 +244,7 @@ const SEEDS = [
         4.5,
     ],
     [
-        "HB-261126-0944",
+        "HHB-261126-0944",
         "1",
         "ga",
         2,
@@ -212,7 +254,7 @@ const SEEDS = [
         6.1,
     ],
     [
-        "HB-261124-0902",
+        "HHB-261124-0902",
         "3",
         "ga",
         2,
@@ -222,7 +264,7 @@ const SEEDS = [
         8.2,
     ],
     [
-        "HB-261121-0855",
+        "HHB-261121-0855",
         "4",
         "ga",
         1,
@@ -232,7 +274,7 @@ const SEEDS = [
         11.4,
     ],
     [
-        "HB-261117-0801",
+        "HHB-261117-0801",
         "2",
         "ga",
         2,
@@ -242,7 +284,7 @@ const SEEDS = [
         15.3,
     ],
     [
-        "HB-261112-0766",
+        "HHB-261112-0766",
         "past-1",
         "ga",
         1,
@@ -252,7 +294,7 @@ const SEEDS = [
         20.5,
     ],
     [
-        "HB-261106-0712",
+        "HHB-261106-0712",
         "5",
         "ga",
         2,
@@ -262,7 +304,7 @@ const SEEDS = [
         26.2,
     ],
     [
-        "HB-261029-0650",
+        "HHB-261029-0650",
         "1",
         "vip",
         1,
@@ -272,7 +314,7 @@ const SEEDS = [
         33.6,
     ],
     [
-        "HB-261018-0603",
+        "HHB-261018-0603",
         "past-2",
         "vip",
         2,
@@ -284,7 +326,7 @@ const SEEDS = [
     // Cancelled bookings for the organiser Refunds page (EBS-23): the other refund reasons.
     // See SEED_REFUNDS for how each refund reads.
     [
-        "HB-261127-1033",
+        "HHB-261127-1033",
         "4",
         "ga",
         2,
@@ -294,7 +336,7 @@ const SEEDS = [
         5,
     ],
     [
-        "HB-261123-0921",
+        "HHB-261123-0921",
         "5",
         "ga",
         1,
@@ -304,7 +346,7 @@ const SEEDS = [
         9,
     ],
     [
-        "HB-261120-0868",
+        "HHB-261120-0868",
         "3",
         "ga",
         2,
@@ -314,7 +356,7 @@ const SEEDS = [
         12,
     ],
     [
-        "HB-261114-0779",
+        "HHB-261114-0779",
         "6",
         "ga",
         1,
@@ -330,17 +372,21 @@ const SEEDS = [
 // like a pending booking does. The event_cancelled and late_payment ones (EBS-23) stand in for
 // flows that are not built yet.
 const SEED_REFUNDS = {
-    "HB-260418-0611": { status: "failed" },
-    "HB-260418-0612": { status: "pending" },
-    "HB-261127-1033": { status: "refunded", reason: "event_cancelled" },
-    "HB-261123-0921": { status: "failed", reason: "event_cancelled" },
-    "HB-261120-0868": { status: "pending", reason: "late_payment" },
-    "HB-261114-0779": { status: "failed", reason: "late_payment" },
+    "HHB-260418-0611": { status: "failed" },
+    "HHB-260418-0612": { status: "pending" },
+    "HHB-261127-1033": { status: "refunded", reason: "event_cancelled" },
+    "HHB-261123-0921": { status: "failed", reason: "event_cancelled" },
+    "HHB-261120-0868": { status: "pending", reason: "late_payment" },
+    "HHB-261114-0779": { status: "failed", reason: "late_payment" },
 };
 
 // A seeded booking that was paid on a set day (month-day), in the year of its event: the Figma
 // sample reads "Apr 1" on the details page. Only the payment date; `createdAt` is not touched.
-const SEED_PAID_ON = { "HB-260418-0731": "04-01" };
+const SEED_PAID_ON = { "HHB-260418-0731": "04-01" };
+
+// The confirmation email of a seed that is not "sent" (every other confirmed or cancelled seed
+// has one that was sent). The first user's Glass Choir show stands for a mail that failed.
+const SEED_EMAIL = { "HHB-251120-0210": "failed" };
 
 function paymentRef() {
     const digits = String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
@@ -362,7 +408,7 @@ function build({
     tier,
     qty,
     total = tier.price * qty, // a booking made from a hold takes the hold's total
-    items = null, // a booking made from a hold keeps the tiers it was paid for
+    items = null, // a booking made from a hold keeps the tiers it was paid for (full lines)
     status,
     confirmAt,
     createdAt,
@@ -371,10 +417,14 @@ function build({
     refundStatus = null, // seeds only: how a cancelled booking's refund reads
     refundReason = "buyer_cancel", // buyer_cancel | event_cancelled | late_payment (EBS-23)
     failRefund = false,
+    emailStatus = null, // sent | queued | failed; null: the default for the status
+    qrSecret = null, // seeds only: a fixed code, so it survives a reload
 }) {
     const user = mockUsers.find((u) => u.id === userId);
     const confirmed = status === "confirmed";
     const cancelled = status === "cancelled";
+    const toEmail = email ?? user?.email ?? "";
+    const mailStatus = emailStatus ?? (confirmed || cancelled ? "sent" : null);
     return {
         ref,
         userId,
@@ -391,15 +441,17 @@ function build({
             // The organiser named in the paid-ticket help. TODO(EBS-42): guess until the API has it.
             organiserName: event.organiserName ?? null,
         },
+        // The first line, like the server's `tier` alias. The client pages read `items`.
         tier: {
             id: tier.id,
             name: tier.name,
-            vip: Boolean(tier.vip),
+            vip: tierType(tier) === "vip",
             inclusions: inclusionsOf(tier),
         },
+        items: items ?? [lineOf(tier, qty)],
         qty,
         total,
-        ...(items ? { items } : {}),
+        currency: "PHP",
         payment: {
             method: "GCash",
             ref: payRef,
@@ -408,9 +460,22 @@ function build({
             verifiedAt: confirmed ? (paidAt ?? createdAt) : null,
         },
         name: name ?? user?.name ?? "",
-        email: email ?? user?.email ?? "",
+        email: toEmail,
         createdAt,
         confirmAt,
+        // Server only: the private part of the QR code, and the clock of a queued email.
+        qrSecret: confirmed || cancelled ? (qrSecret ?? makeSecret()) : null,
+        emailAt: mailStatus === "queued" ? Date.now() + EMAIL_MS : null,
+        // The server reports this with the booking from FEATURE-BE-011/014/023; v1.3.0 does not yet.
+        ...(mailStatus
+            ? {
+                  confirmationEmail: {
+                      status: mailStatus,
+                      sentAt: mailStatus === "sent" ? (paidAt ?? createdAt) : null,
+                      toEmail,
+                  },
+              }
+            : {}),
         // Cancel and refund (EBS-22). `refundAt` and `failRefund` are server-only.
         cancelledAt: cancelled ? createdAt : null,
         // A booking with nothing paid has nothing to refund, so it has no refund record.
@@ -448,6 +513,8 @@ function seed() {
                 : null,
             refundStatus: SEED_REFUNDS[ref]?.status,
             refundReason: SEED_REFUNDS[ref]?.reason,
+            emailStatus: SEED_EMAIL[ref],
+            qrSecret: seedSecret(ref),
             // A pending seed starts its clock on the first read (see present()).
             confirmAt: null,
             createdAt: new Date(
@@ -527,8 +594,25 @@ function present(booking, startClock = true) {
         } else if (Date.now() >= booking.confirmAt) {
             booking.status = "confirmed";
             booking.payment = { ...booking.payment, verifiedAt: new Date().toISOString() };
+            // The private code is made once, when the booking becomes confirmed; the email is
+            // queued and then accepted by the provider a little later.
+            booking.qrSecret = makeSecret();
+            booking.confirmationEmail = { status: "queued", sentAt: null, toEmail: booking.email };
+            booking.emailAt = Date.now() + EMAIL_MS;
             save();
         }
+    }
+    if (
+        booking.confirmationEmail?.status === "queued" &&
+        booking.emailAt !== null &&
+        Date.now() >= booking.emailAt
+    ) {
+        booking.confirmationEmail = {
+            ...booking.confirmationEmail,
+            status: "sent",
+            sentAt: new Date().toISOString(),
+        };
+        save();
     }
     settleRefund(booking, startClock);
     const rest = { ...booking };
@@ -536,15 +620,13 @@ function present(booking, startClock = true) {
     delete rest.confirmAt;
     delete rest.refundAt;
     delete rest.failRefund;
+    delete rest.qrSecret; // never leaves the server, and `qrCode` is added by getBooking only
+    delete rest.emailAt;
     // Worked out here, on every read, so the browser never has to guess (EBS-22).
     const cancelUntilMs = Date.parse(booking.event.startsAt) - CANCEL_CUTOFF_MS;
     rest.cancelUntil = new Date(cancelUntilMs).toISOString();
     rest.cancellable = booking.status === "confirmed" && Date.now() < cancelUntilMs;
     rest.serverNow = new Date().toISOString();
-    // The QR payload is made from the reference only: no token, name, email or payment data.
-    // Computed on every read, so bookings kept in sessionStorage get it too.
-    // TODO(EBS-13): the field name and the format are guesses until the backend issues the code.
-    rest.qrCode = `HHB1:${booking.ref}`;
     return rest;
 }
 
@@ -553,22 +635,57 @@ export function allBookings() {
     return load().map((booking) => present(booking, false));
 }
 
-// GET /bookings: only the bookings of the signed-in user, confirmed and cancelled ones. A booking
-// that is still processing or whose payment failed is not a ticket yet, so it is not listed
-// (Figma 51-1211); it can still be opened by its reference. TODO(EBS-42): the API decides this.
-export function listBookings(user) {
-    const own = load().filter(
-        (b) => b.userId === user.id && ["confirmed", "cancelled"].includes(b.status),
-    );
-    return [200, { bookings: own.map(present) }];
+// A whole number between `min` and `max` from a query value, or null when it is not one.
+function wholeNumber(value, min, max) {
+    const number = Number(value);
+    return Number.isInteger(number) && number >= min && number <= max ? number : null;
 }
 
-// GET /bookings/:ref
+// GET /bookings?page&limit: only the bookings of the signed-in user, confirmed and cancelled ones,
+// newest first, in pages (default 50, at most 100). A booking that is still processing or whose
+// payment failed is not a ticket yet, so it is not listed; it can still be opened by its
+// reference. A row never has `qrCode`. A bad `page` or `limit` is a 422 like the server's.
+export function listBookings(user, query = {}) {
+    const empty = (value) => value === undefined || value === "";
+    const errors = {};
+    const page = empty(query.page) ? 1 : wholeNumber(query.page, 1, 100000);
+    const limit = empty(query.limit)
+        ? LIST_DEFAULT_LIMIT
+        : wholeNumber(query.limit, 1, LIST_MAX_LIMIT);
+    if (page === null) errors.page = "Page must be 1 or more.";
+    if (limit === null) errors.limit = `Limit must be 1 to ${LIST_MAX_LIMIT}.`;
+    if (Object.keys(errors).length) {
+        return [422, { message: "Check the highlighted fields.", errors }];
+    }
+    const own = load()
+        .filter((b) => b.userId === user.id && ["confirmed", "cancelled"].includes(b.status))
+        .sort(
+            (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || (a.ref < b.ref ? 1 : -1),
+        );
+    return [
+        200,
+        {
+            bookings: own.slice((page - 1) * limit, page * limit).map((b) => present(b)),
+            page,
+            pageSize: limit,
+            total: own.length,
+            totalPages: Math.max(1, Math.ceil(own.length / limit)),
+        },
+    ];
+}
+
+// GET /bookings/:ref: the owner's booking in any status. Someone else's booking and a malformed
+// reference are both 404. `qrCode` (HHB1:<ref>.<secret>) only for a confirmed booking.
 export function getBooking(ref, user) {
-    const booking = load().find((b) => b.ref === ref && b.userId === user.id);
-    return booking
-        ? [200, { booking: present(booking) }]
-        : [404, { message: "Booking not found." }];
+    const booking = REF_PATTERN.test(ref)
+        ? load().find((b) => b.ref === ref && b.userId === user.id)
+        : null;
+    if (!booking) return [404, { message: "Booking not found." }];
+    const view = present(booking);
+    if (view.status === "confirmed" && booking.qrSecret) {
+        view.qrCode = `HHB1:${booking.ref}.${booking.qrSecret}`;
+    }
+    return [200, { booking: view }];
 }
 
 // POST /bookings/:ref/cancel: cancels the whole booking (any body is ignored) and starts the
@@ -671,26 +788,36 @@ export function createBooking({
     status = "pending",
     confirmInMs = PENDING_CONFIRM_MS,
     failRefund = false,
+    paymentRef: payRef, // the payment's own reference, when a payment made this booking
 }) {
     const event = mockEvents.find((e) => e.id === hold.event.id);
     const tier = event.tiers.find((t) => t.id === hold.tier.id);
     const now = Date.now();
-    const day = new Date(now).toISOString().slice(2, 10).replaceAll("-", "");
     const booking = build({
-        ref: `HB-${day}-${String(load().length + 1).padStart(4, "0")}`,
+        ref: nextRef(
+            "HHB",
+            load().map((b) => b.ref),
+            new Date(now),
+        ),
         userId,
         event,
         tier,
         qty: hold.qty,
         // The amount paid, the booking total and any refund are the same number, also when the
-        // hold has several tiers. TODO(EBS-39): the booking pages still show the first tier only
-        // (`tier`); `items` has every tier for when they show them all.
+        // hold has several tiers: `items` keeps every tier with the price it was bought at.
         total: hold.total,
-        items: hold.items ?? null,
+        items: hold.items?.length
+            ? hold.items.map((item) =>
+                  lineOf(event.tiers.find((t) => t.id === item.tierId) ?? tier, item.qty),
+              )
+            : null,
         status,
         confirmAt: status === "pending" ? now + confirmInMs : null,
         createdAt: new Date(now).toISOString(),
         failRefund,
+        ...(payRef ? { payRef } : {}),
+        // A booking made already confirmed (tests) has its email queued, like one that confirms later.
+        ...(status === "confirmed" ? { emailStatus: "queued" } : {}),
     });
     load().push(booking);
     save();

@@ -1,5 +1,5 @@
 <script setup>
-    import { computed, onMounted, ref } from "vue";
+    import { computed, onBeforeUnmount, onMounted, ref } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
     import BookingRow from "../../mods/bookings/components/BookingRow.vue";
     import BookingTabs from "../../mods/bookings/components/BookingTabs.vue";
@@ -18,18 +18,30 @@
     const loading = ref(true);
     const failed = ref(false);
 
+    // Only the latest read may change the page: a late answer to an older read, or an answer
+    // after the page was left, is dropped.
+    let requestId = 0;
+    let alive = true;
+
     async function load() {
+        const id = ++requestId;
         loading.value = true;
         failed.value = false;
         try {
-            bookings.value = await fetchMyBookings();
+            const found = await fetchMyBookings();
+            if (!alive || id !== requestId) return;
+            bookings.value = found;
         } catch {
+            if (!alive || id !== requestId) return;
+            bookings.value = [];
             failed.value = true;
-        } finally {
-            loading.value = false;
         }
+        loading.value = false;
     }
     onMounted(load);
+    onBeforeUnmount(() => {
+        alive = false;
+    });
 
     const groups = computed(() => groupBookings(bookings.value));
     const tab = computed({

@@ -388,7 +388,6 @@ const routes = [
         },
     },
     // One booking, for the Confirmation page (EBS-11). Its status comes from mocks/bookings.js.
-    // TODO(EBS-11): path and shape are guesses until the backend exists.
     {
         method: "get",
         path: /^\/bookings\/([^/]+)$/,
@@ -404,12 +403,11 @@ const routes = [
         handle: ({ params }) => cancelBooking(decodeURIComponent(params[0]), currentUser()),
     },
     // The signed-in user's bookings, for My bookings (EBS-12). Only their own are returned.
-    // TODO(EBS-12): path and shape are guesses until the backend exists.
     {
         method: "get",
         path: /^\/bookings$/,
         auth: true,
-        handle: () => listBookings(currentUser()),
+        handle: ({ query }) => listBookings(currentUser(), query),
     },
     // The organiser's events (EBS-14). Admin only. The work is done in mocks/adminEvents.js.
     // TODO(EBS-14): paths and shapes are guesses until the backend exists.

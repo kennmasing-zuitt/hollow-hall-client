@@ -57,6 +57,20 @@ export function bookFor(refs, user = mockUsers[0]) {
     for (const ref of [].concat(refs)) giveBooking(ref, user.id);
 }
 
+// One tier line of a booking, as the server sends it in `items`.
+export function bookingLine(over = {}) {
+    const line = {
+        tierId: "ga",
+        name: "General admission",
+        type: "ga",
+        qty: 1,
+        unitPrice: 2500,
+        inclusions: [],
+        ...over,
+    };
+    return { lineTotal: line.unitPrice * line.qty, ...line };
+}
+
 // A zero-price event that exists for a test only. The mock data has no free event (the server has
 // no zero-price tier), but the in-app cancel (offered only when nothing was paid) is still tested.
 // TODO(EBS-90): Kenneth confirms whether in-app cancel goes: no real booking can have a total of 0.

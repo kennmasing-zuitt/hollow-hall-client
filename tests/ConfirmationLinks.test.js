@@ -7,7 +7,7 @@ import { createTestApp } from "./helpers.js";
 vi.mock("../src/lib/download.js", () => ({ downloadText: vi.fn() }));
 
 const booking = {
-    ref: "HB-260418-0731",
+    ref: "HHB-260418-0731",
     event: {
         id: "1",
         title: "WAKAS AT SIMULA",
@@ -34,7 +34,7 @@ describe("ConfirmationLinks", () => {
         await add.trigger("click");
         expect(downloadText).toHaveBeenCalledTimes(1);
         const [filename, body, type] = downloadText.mock.calls[0];
-        expect(filename).toBe("HB-260418-0731.ics");
+        expect(filename).toBe("HHB-260418-0731.ics");
         expect(body).toContain("BEGIN:VCALENDAR");
         expect(type).toMatch(/^text\/calendar/);
     });

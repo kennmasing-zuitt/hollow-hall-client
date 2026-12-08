@@ -30,11 +30,11 @@ describe("POST /enquiries", () => {
         expect(await status(api.post("/enquiries", body))).toBe(401);
     });
 
-    it("answers 201 with a reference like ENQ-260418-0093", async () => {
+    it("answers 201 with a reference like HHE-260418-0093", async () => {
         await signIn();
         const { status: code, data } = await api.post("/enquiries", body);
         expect(code).toBe(201);
-        expect(data.enquiry.ref).toMatch(/^ENQ-\d{6}-\d{4}$/);
+        expect(data.enquiry.ref).toMatch(/^HHE-\d{6}-\d{4}$/);
         expect(data.enquiry.ref.endsWith("-0093")).toBe(true);
         expect(data.enquiry).toMatchObject({
             partySize: 6,

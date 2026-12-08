@@ -429,6 +429,16 @@ input:focus-visible,
     transform: translateX(8px);
 }
 
+.text-link:disabled,
+.text-link:disabled:hover {
+    color: var(--ah-ash);
+    cursor: not-allowed;
+}
+
+.text-link:disabled:hover .text-link__arrow {
+    transform: none;
+}
+
 .text-link--back .text-link__arrow {
     transform: scaleX(-1);
 }

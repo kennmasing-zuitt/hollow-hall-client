@@ -1,4 +1,5 @@
-// Reads one booking from the server and, while it is "pending" (or its refund is), asks again
+// Reads one booking from the server and, while it is "pending" (or its refund, or its queued
+// confirmation email, is), asks again
 // every 3 seconds (up to 20 more times). The status is never worked out here: it is what the
 // server says.
 import { onBeforeUnmount, ref, watch } from "vue";
@@ -28,7 +29,11 @@ export function useBookingPoll(getRef) {
     function show(data) {
         booking.value = data;
         state.value = "ready";
-        if (data.status !== "pending" && data.refund?.status !== "pending") return;
+        const settling =
+            data.status === "pending" ||
+            data.refund?.status === "pending" ||
+            data.confirmationEmail?.status === "queued";
+        if (!settling) return;
         if (polls >= MAX_POLLS) {
             gaveUp.value = true;
             return;
