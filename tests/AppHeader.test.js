@@ -4,7 +4,7 @@ import { nextTick } from "vue";
 import { flushPromises } from "@vue/test-utils";
 import AppHeader from "../src/components/layout/AppHeader.vue";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import { useAuthStore } from "../src/stores/auth.js";
+import { useAuthStore } from "../src/mods/auth/auth.store.js";
 import { mountAt, resetEnvironment, storedKeys } from "./helpers.js";
 
 const customer = { email: mockUsers[0].email, password: MOCK_PASSWORD };

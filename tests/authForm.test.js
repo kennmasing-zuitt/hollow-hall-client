@@ -5,7 +5,7 @@ import {
     validateEmail,
     validateName,
     validatePassword,
-} from "../src/utils/authForm.js";
+} from "../src/mods/auth/lib/authForm.js";
 
 describe("authForm validators", () => {
     it("validateEmail: empty and malformed give a message, good emails give none", () => {

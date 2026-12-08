@@ -19,10 +19,10 @@ import NoAccessPage from "../pages/public/NoAccessPage.vue";
 import PaymentPage from "../pages/PaymentPage.vue";
 import PlaceholderPage from "../pages/public/PlaceholderPage.vue";
 import ProfilePage from "../pages/ProfilePage.vue";
-import SignInPage from "../pages/SignInPage.vue";
 import VipIndexPage from "../pages/VipIndexPage.vue";
 import VipPage from "../pages/VipPage.vue";
 import VipTicketsPage from "../pages/VipTicketsPage.vue";
+import { authRoutes } from "../mods/auth/auth.routes.js";
 import { installAuthGuard } from "./guards.js";
 
 // Route `meta` marks who may open a page: requiresAuth (signed in) or requiresAdmin (admin
@@ -200,7 +200,7 @@ export const routes = [
         component: PlaceholderPage,
         meta: { title: "Cart" },
     },
-    { path: "/sign-in", name: "SignIn", component: SignInPage, meta: { title: "Sign in" } },
+    ...authRoutes,
     { path: "/no-access", name: "NoAccess", component: NoAccessPage, meta: { title: "No access" } },
     {
         // Book goes here with ?lines=<tier>:<n>,... (older links: ?tier=<id>&qty=<n>).

@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AdminLayout from "../src/layouts/AdminLayout.vue";
-import { useAuthStore } from "../src/stores/auth.js";
+import { useAuthStore } from "../src/mods/auth/auth.store.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
 const mounted = [];

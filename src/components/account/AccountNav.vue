@@ -1,6 +1,6 @@
 <script setup>
     import { isNavigationFailure, NavigationFailureType, RouterLink, useRouter } from "vue-router";
-    import { useAuthStore } from "../../stores/auth.js";
+    import { useAuthStore } from "../../mods/auth/auth.store.js";
     import { ACCOUNT_LINKS } from "../../utils/profile.js";
     import TextLink from "../ui/TextLink.vue";
 

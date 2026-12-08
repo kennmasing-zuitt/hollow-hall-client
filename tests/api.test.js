@@ -81,7 +81,7 @@ describe("api client", () => {
 
     it("uses a new CSRF token after sign-in", async () => {
         const { pinia } = await createTestApp();
-        const { useAuthStore } = await import("../src/stores/auth.js");
+        const { useAuthStore } = await import("../src/mods/auth/auth.store.js");
         const auth = useAuthStore(pinia);
         await auth.signIn(credentials);
         await api.post("/auth/sign-out");

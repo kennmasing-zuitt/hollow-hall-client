@@ -20,7 +20,7 @@
         saveEvent,
     } from "../services/adminEvents.js";
     import { notify } from "../lib/notify.js";
-    import { mapServerErrors } from "../utils/authForm.js";
+    import { mapServerErrors } from "../mods/auth/lib/authForm.js";
     import {
         hasErrors,
         isReady,

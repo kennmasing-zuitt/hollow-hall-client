@@ -11,7 +11,7 @@
     import { sendEnquiry } from "../services/enquiries.js";
     import { fetchEvent } from "../services/events.js";
     import { getProfile } from "../services/profile.js";
-    import { useAuthStore } from "../stores/auth.js";
+    import { useAuthStore } from "../mods/auth/auth.store.js";
     import { formatSubBarDate } from "../lib/format.js";
 
     const route = useRoute();

@@ -1,7 +1,7 @@
 <script setup>
     import AuthSubmit from "./AuthSubmit.vue";
-    import FormField from "../ui/FormField.vue";
-    import { notify } from "../../lib/notify.js";
+    import FormField from "../../../components/ui/FormField.vue";
+    import { notify } from "../../../lib/notify.js";
 
     // Step 1: only the email address.
     const email = defineModel({ type: String, required: true });

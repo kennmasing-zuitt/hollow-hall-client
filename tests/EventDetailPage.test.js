@@ -6,7 +6,7 @@ import { api } from "../src/api.js";
 import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import EventDetailPage from "../src/pages/EventDetailPage.vue";
-import { useAuthStore } from "../src/stores/auth.js";
+import { useAuthStore } from "../src/mods/auth/auth.store.js";
 import EventPoster from "../src/components/event/EventPoster.vue";
 import { formatMonthDay, formatPrice, formatSubBarDate, formatTime } from "../src/lib/format.js";
 import { createTestApp, mountAt, resetEnvironment } from "./helpers.js";
