@@ -39,7 +39,7 @@ describe("POST /holds", () => {
         expect(hold.purchaser).toEqual({
             name: "Kenneth Masing",
             email: "kenneth@example.com",
-            mobile: "+63 917 555 0142",
+            mobile: "+639175550142",
         });
         expect(hold).not.toHaveProperty("userId");
     });

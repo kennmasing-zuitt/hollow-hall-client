@@ -20,7 +20,7 @@ Status notes compare with the group Event Booking System TSD, where some of thes
 | `/events/:id/vip/tickets`                            | [VIP experiences](vip.md)                                       | EBS-7, EBS-34, EBS-35, EBS-36                  |
 | `/sign-in`                                           | [Sign in and registration](sign-in.md)                          | EBS-3, EBS-8, EBS-37                           |
 | `/account`                                           | [Account and profile](account.md)                               | EBS-9, EBS-38                                  |
-| `/account/profile`                                   | [Account and profile](account.md)                               | EBS-9, EBS-38                                  |
+| `/account/profile`                                   | [Account and profile](account.md)                               | EBS-9, EBS-38, EBS-89                          |
 | `/account/security`                                  | [Account and profile](account.md)                               | EBS-9, EBS-38                                  |
 | `/account/payment-methods`                           | [Account and profile](account.md)                               | EBS-9, EBS-38                                  |
 | `/account/notifications`                             | [Account and profile](account.md)                               | EBS-9, EBS-38                                  |

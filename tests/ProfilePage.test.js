@@ -1,7 +1,9 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h } from "vue";
 import { RouterView } from "vue-router";
 import { api } from "../src/api.js";
+import { useProfileData } from "../src/mods/account/composables/useProfileData.js";
 import AppHeader from "../src/components/layout/AppHeader.vue";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import ProfilePage from "../src/pages/account/ProfilePage.vue";
@@ -56,7 +58,7 @@ describe("ProfilePage", () => {
         await flushPromises();
         expect(field(wrapper, "firstName").element.value).toBe("Kenneth");
         expect(field(wrapper, "lastName").element.value).toBe("Masing");
-        expect(field(wrapper, "mobile").element.value).toBe("+63 917 555 0142");
+        expect(field(wrapper, "mobile").element.value).toBe("+639175550142");
         expect(field(wrapper, "city").element.value).toBe("Makati City");
         expect(wrapper.text()).toContain("Member since NOV 2026");
     });
@@ -257,5 +259,107 @@ describe("ProfilePage", () => {
         const after = new Event("beforeunload", { cancelable: true });
         window.dispatchEvent(after);
         expect(after.defaultPrevented).toBe(false);
+    });
+
+    const choosePng = async (wrapper) => {
+        const input = wrapper.get("input[type=file]");
+        Object.defineProperty(input.element, "files", {
+            value: [new File(["x"], "me.png", { type: "image/png" })],
+            configurable: true,
+        });
+        await input.trigger("change");
+    };
+
+    it("shows the upload progress while the photo goes up, then the preview", async () => {
+        URL.createObjectURL = vi.fn(() => "blob:preview");
+        URL.revokeObjectURL = vi.fn();
+        let finish;
+        api.defaults.adapter = async (config) => {
+            if (config.url !== "/account/profile/photo") return original(config);
+            config.onUploadProgress?.({ loaded: 1, total: 4 });
+            await new Promise((resolve) => (finish = resolve));
+            return original(config);
+        };
+        const { wrapper } = await openProfile();
+        await choosePng(wrapper);
+        await flushPromises();
+        expect(wrapper.get(".photo-drop [role=status]").text()).toBe("Uploading photo 25%");
+        expect(wrapper.get(".photo-drop-browse").attributes("disabled")).toBeDefined();
+        expect(wrapper.find(".account-avatar img").exists()).toBe(false);
+        finish();
+        await flushPromises();
+        expect(wrapper.find(".photo-drop [role=status]").exists()).toBe(false);
+        expect(wrapper.get(".account-avatar img").attributes("src")).toBe("blob:preview");
+    });
+
+    it("shows the server's words when the photo is refused, the generic line otherwise", async () => {
+        const { wrapper } = await openProfile();
+        const refuse = (status, data) => {
+            api.defaults.adapter = async (config) => {
+                if (config.url !== "/account/profile/photo") return original(config);
+                return Promise.reject(
+                    Object.assign(new Error("failed"), { config, response: { status, data } }),
+                );
+            };
+        };
+        refuse(422, { message: "x", errors: { photo: "That photo is over 5 MB." } });
+        await choosePng(wrapper);
+        await flushPromises();
+        expect(wrapper.get(".account-photo-row + [role=alert]").text()).toBe(
+            "That photo is over 5 MB.",
+        );
+        refuse(500, { message: "Something went wrong." });
+        await choosePng(wrapper);
+        await flushPromises();
+        expect(wrapper.get(".account-photo-row + [role=alert]").text()).toBe(
+            "We could not upload that photo. Try again.",
+        );
+        expect(wrapper.find(".account-avatar img").exists()).toBe(false);
+    });
+
+    it("saves a 09 number and then shows it in the stored +639 form (mock mode)", async () => {
+        const { wrapper } = await openProfile();
+        await type(wrapper, "mobile", "0918 555 0199");
+        await wrapper.get("form:not([role=search])").trigger("submit");
+        await flushPromises();
+        expect(field(wrapper, "mobile").element.value).toBe("+639185550199");
+        expect(status(wrapper).text()).toBe("Saved");
+    });
+});
+
+describe("useProfileData", () => {
+    it("ignores the answer of an older load when a newer one started", async () => {
+        const answers = [];
+        api.defaults.adapter = (config) => {
+            if (config.url !== "/account/profile") return original(config);
+            return new Promise((resolve) => answers.push((name) => resolve(reply(config, name))));
+        };
+        const reply = (config, firstName) => ({
+            data: { profile: { firstName, lastName: "X", email: "x@example.com" } },
+            status: 200,
+            statusText: "",
+            headers: {},
+            config,
+            request: {},
+        });
+        let loaded;
+        const Probe = defineComponent({
+            setup() {
+                loaded = useProfileData();
+                return () => h("p", loaded.profile.value?.firstName ?? "none");
+            },
+        });
+        const wrapper = mount(Probe);
+        mounted.push(wrapper);
+        loaded.load(); // a second load, while the first is still on its way
+        await flushPromises();
+        expect(answers).toHaveLength(2);
+        answers[1]("New");
+        await flushPromises();
+        expect(wrapper.text()).toBe("New");
+        answers[0]("Old");
+        await flushPromises();
+        expect(wrapper.text()).toBe("New");
+        expect(loaded.loading.value).toBe(false);
     });
 });

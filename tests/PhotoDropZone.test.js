@@ -51,4 +51,40 @@ describe("PhotoDropZone", () => {
         expect(wrapper.emitted("select")).toBeUndefined();
         expect(wrapper.get("[role=alert]").text()).toContain("5 MB");
     });
+
+    it("uses the server's words for both refusals", async () => {
+        const wrapper = mount(PhotoDropZone);
+        await choose(wrapper, file("a.gif", "image/gif"));
+        expect(wrapper.get("[role=alert]").text()).toBe("Use a JPG or PNG photo.");
+        await choose(wrapper, file("big.jpg", "image/jpeg", 5 * 1024 * 1024 + 1));
+        expect(wrapper.get("[role=alert]").text()).toBe("That photo is over 5 MB.");
+        await choose(wrapper, file("edge.jpg", "image/jpeg", 5 * 1024 * 1024));
+        expect(wrapper.emitted("select")).toHaveLength(1);
+    });
+
+    it("shows the progress line and turns BROWSE off while uploading", () => {
+        const idle = mount(PhotoDropZone);
+        expect(idle.find("[role=status]").exists()).toBe(false);
+        expect(idle.get("button").attributes("disabled")).toBeUndefined();
+
+        const busy = mount(PhotoDropZone, { props: { uploading: true, progress: 0.4 } });
+        expect(busy.get("[role=status]").text()).toBe("Uploading photo 40%");
+        expect(busy.get("[role=status]").classes()).toContain("account-status");
+        expect(busy.get("button").attributes("disabled")).toBeDefined();
+    });
+
+    it("keeps the percentage between 0 and 100", () => {
+        expect(
+            mount(PhotoDropZone, { props: { uploading: true, progress: 1.7 } }).text(),
+        ).toContain("Uploading photo 100%");
+        expect(mount(PhotoDropZone, { props: { uploading: true, progress: -1 } }).text()).toContain(
+            "Uploading photo 0%",
+        );
+    });
+
+    it("takes no new file while uploading", async () => {
+        const wrapper = mount(PhotoDropZone, { props: { uploading: true } });
+        await choose(wrapper, file("me.png", "image/png"));
+        expect(wrapper.emitted("select")).toBeUndefined();
+    });
 });
