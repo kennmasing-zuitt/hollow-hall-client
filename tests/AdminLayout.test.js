@@ -118,7 +118,9 @@ describe("Admin layout top bar", () => {
             },
         ]) {
             const { wrapper, router, pinia } = await open();
-            const signOut = vi.spyOn(useAuthStore(pinia), "signOut").mockResolvedValue();
+            const signOut = vi
+                .spyOn(useAuthStore(pinia), "signOut")
+                .mockResolvedValue({ serverSignedOut: true });
             await (await pick(wrapper)).trigger("click");
             await flushPromises();
             expect(signOut).toHaveBeenCalledTimes(1);

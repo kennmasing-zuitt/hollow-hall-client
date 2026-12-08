@@ -3,12 +3,15 @@
 //
 // Auth is a server cookie (httpOnly, set by the API): the client keeps no token.
 // The only secret held here is the CSRF token, in memory, never in web storage.
-// TODO(EBS-3): the CSRF endpoint (GET /auth/csrf) and header name (X-CSRF-Token)
-// are assumptions until the backend exists.
+//
+// "Which session is current" has one owner: `sessionEpoch`. It moves whenever the session
+// changes (sign-in, register, sign-out, a 401). Every request is stamped with the epoch it
+// started in, so a late answer from an older session cannot change the newer one.
 import axios from "axios";
 import { mockAdapter } from "./mocks/adapter.js";
 
 const CSRF_HEADER = "X-CSRF-Token";
+const CSRF_MESSAGE = "Invalid CSRF token.";
 const MUTATING = new Set(["post", "put", "patch", "delete"]);
 // A 401 from these is expected (not signed in, wrong password): not "session ended".
 const NO_SESSION_REDIRECT = new Set([
@@ -31,26 +34,39 @@ export const api = axios.create({
 
 let csrfToken = null;
 let csrfRequest = null;
+let sessionEpoch = 0;
 
+export function currentEpoch() {
+    return sessionEpoch;
+}
+
+// The session changed: forget the token and start a new epoch.
 export function clearCsrf() {
     csrfToken = null;
     csrfRequest = null;
+    sessionEpoch += 1;
 }
 
 export function fetchCsrf() {
-    csrfRequest ??= api
-        .get("/auth/csrf")
-        .then(({ data }) => {
-            csrfToken = data.token;
-            return csrfToken;
-        })
-        .finally(() => {
-            csrfRequest = null;
-        });
+    if (!csrfRequest) {
+        const epoch = sessionEpoch;
+        const request = api
+            .get("/auth/csrf")
+            .then(({ data }) => {
+                // A token fetched for an older session would make the next write fail.
+                if (epoch === sessionEpoch) csrfToken = data.token;
+                return data.token;
+            })
+            .finally(() => {
+                if (csrfRequest === request) csrfRequest = null;
+            });
+        csrfRequest = request;
+    }
     return csrfRequest;
 }
 
 api.interceptors.request.use(async (config) => {
+    config.epoch ??= sessionEpoch;
     if (MUTATING.has((config.method ?? "get").toLowerCase())) {
         const token = csrfToken ?? (await fetchCsrf());
         config.headers.set(CSRF_HEADER, token);
@@ -73,8 +89,26 @@ api.interceptors.response.use(
         return response;
     },
     (error) => {
-        const path = String(error.config?.url ?? "").split("?")[0];
-        if (error.response?.status === 401 && !NO_SESSION_REDIRECT.has(path)) {
+        const config = error.config;
+        const path = String(config?.url ?? "").split("?")[0];
+        const current = (config?.epoch ?? sessionEpoch) === sessionEpoch;
+        const status = error.response?.status;
+        // The server session can end under an open tab: its token is gone too. Ask for a fresh
+        // one and send the write once more (only if the session did not change meanwhile).
+        if (
+            status === 403 &&
+            current &&
+            !config._csrfRetried &&
+            MUTATING.has((config.method ?? "get").toLowerCase()) &&
+            error.response.data?.message === CSRF_MESSAGE
+        ) {
+            config._csrfRetried = true;
+            csrfToken = null;
+            csrfRequest = null;
+            return api.request(config);
+        }
+        // A 401 from a request sent before the session changed is old news.
+        if (status === 401 && current && !NO_SESSION_REDIRECT.has(path)) {
             clearCsrf();
             onUnauthorized?.();
         }

@@ -2,6 +2,8 @@
     // Under the table (Figma 80-2463): what is waiting for a reply, and a demo link.
     // `text` is the note ("" shows no note). The link asks the page to search for something
     // nothing matches, so the no-results screen can be seen.
+    import { useMocks } from "../../../api.js";
+
     defineProps({
         text: { type: String, default: "" },
     });
@@ -13,6 +15,7 @@
         <p v-if="text" class="label note-reply" data-test="needs-reply">{{ text }}</p>
         <!-- TODO(EBS-46): demo-only link, to show the no-results screen. Remove with the real API. -->
         <button
+            v-if="useMocks"
             type="button"
             class="label note-demo"
             data-test="demo-no-results"

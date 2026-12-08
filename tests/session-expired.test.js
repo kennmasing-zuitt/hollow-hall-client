@@ -1,5 +1,5 @@
 import { flushPromises } from "@vue/test-utils";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, setUnauthorizedHandler } from "../src/api.js";
 import { expireMockSession } from "../src/mocks/adapter.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
@@ -63,5 +63,37 @@ describe("session expired", () => {
         ).rejects.toMatchObject({ response: { status: 401 } });
         await flushPromises();
         expect(router.currentRoute.value.name).toBe("Events");
+    });
+
+    it("a 401 that arrives after a new sign-in does not sign the new session out", async () => {
+        const { router, auth } = await signedInAt("/my-bookings");
+        const adapter = api.defaults.adapter;
+        let release;
+        const late = new Promise((resolve) => (release = resolve));
+        let started = false;
+        // The /bookings answer is worked out now (401: the session ended) and delivered later.
+        api.defaults.adapter = async (config) => {
+            if (config.url !== "/bookings") return adapter(config);
+            const outcome = await adapter(config).catch((error) => error);
+            started = true;
+            await late;
+            if (outcome instanceof Error) throw outcome;
+            return outcome;
+        };
+        try {
+            expireMockSession();
+            const stale = api.get("/bookings").catch((error) => error);
+            await vi.waitFor(() => expect(started).toBe(true));
+
+            await auth.signIn(customer); // a new session begins
+            release();
+            expect((await stale).response.status).toBe(401);
+            await flushPromises();
+
+            expect(auth.isSignedIn).toBe(true);
+            expect(router.currentRoute.value.name).toBe("MyBookings");
+        } finally {
+            api.defaults.adapter = adapter;
+        }
     });
 });

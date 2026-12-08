@@ -108,7 +108,8 @@ describe("My bookings page", () => {
 
     it("shows the empty state with a link to events for a user with no bookings", async () => {
         await api.post("/auth/register", {
-            name: "New Person",
+            firstName: "New",
+            lastName: "Person",
             email: "new.person@example.com",
             password: "longenough1",
         });

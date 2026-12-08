@@ -33,3 +33,8 @@ export const mockUsers = [
 export function toPublicUser({ id, name, email, role }) {
     return { id, name, email, role };
 }
+
+// GET /auth/me also sends createdAt (hollow-hall-server me.dto.ts).
+export function toMeUser({ id, name, email, role, createdAt }) {
+    return { id, name, email, role, createdAt };
+}

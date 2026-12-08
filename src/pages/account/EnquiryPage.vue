@@ -12,6 +12,7 @@
     import { fetchEvent } from "../../mods/events/events.api.js";
     import { getProfile } from "../../mods/account/account.api.js";
     import { useAuthStore } from "../../mods/auth/auth.store.js";
+    import { signOutAndLeave } from "../../mods/auth/lib/signOut.js";
     import { formatSubBarDate } from "../../lib/format.js";
 
     const route = useRoute();
@@ -97,8 +98,10 @@
 
     // Sign out, then sign in as someone else and come back to this form.
     async function notYou() {
-        await auth.signOut();
-        router.push({ name: "SignIn", query: { redirect: route.fullPath } });
+        await signOutAndLeave(auth, router, {
+            name: "SignIn",
+            query: { redirect: route.fullPath },
+        });
     }
 </script>
 
