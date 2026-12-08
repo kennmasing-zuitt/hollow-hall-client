@@ -9,9 +9,9 @@
     import DateTime from "../../../components/ui/DateTime.vue";
     import TextLink from "../../../components/ui/TextLink.vue";
     import CancelBookingDialog from "./CancelBookingDialog.vue";
-    import RefundStatus from "../../../components/bookings/RefundStatus.vue";
+    import RefundStatus from "../../refunds/components/RefundStatus.vue";
     import { cancelBooking } from "../bookings.api.js";
-    import { cancelState } from "../../../utils/cancel.js";
+    import { cancelState } from "../../refunds/lib/cancel.js";
     import { formatPrice } from "../../../lib/format.js";
     import { clockOffset } from "../../checkout/lib/hold.js";
 

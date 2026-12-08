@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { cancelState, canCancel, cancelCutoffMs, refundLabel } from "../src/utils/cancel.js";
+import {
+    cancelState,
+    canCancel,
+    cancelCutoffMs,
+    refundLabel,
+} from "../src/mods/refunds/lib/cancel.js";
 
 const HOUR = 3600000;
 const START = Date.parse("2026-12-10T12:00:00.000Z");
