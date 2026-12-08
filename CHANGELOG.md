@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/kennmasing-zuitt/hollow-hall-client/compare/v1.0.0...v1.0.1) (2026-12-08)
+
+
+### Miscellaneous Chores
+
+* **router:** settle where shell routes live (EBS-74) ([#74](https://github.com/kennmasing-zuitt/hollow-hall-client/issues/74)) ([009f78d](https://github.com/kennmasing-zuitt/hollow-hall-client/commit/009f78d2134e109d9d6fc85a447881cd5660be36))
+
 ## 1.0.0 (2026-12-08)
 
 
