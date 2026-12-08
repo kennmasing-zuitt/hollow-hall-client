@@ -2,9 +2,9 @@
     // What the organiser sees of one enquiry: the request, the buyer's notes, the replies so
     // far and the reply box. Used in the drawer on wide screens and full screen on narrow ones.
     import { computed } from "vue";
-    import DateTime from "../ui/DateTime.vue";
-    import { occasionLabel } from "../../mods/enquiries/lib/enquiry.js";
-    import { formatDateTime } from "../../lib/format.js";
+    import DateTime from "../../../components/ui/DateTime.vue";
+    import { occasionLabel } from "../../enquiries/lib/enquiry.js";
+    import { formatDateTime } from "../../../lib/format.js";
     import EnquiryReplyForm from "./EnquiryReplyForm.vue";
     import EnquiryStatusLabel from "./EnquiryStatusLabel.vue";
 

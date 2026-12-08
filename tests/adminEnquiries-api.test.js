@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { api } from "../src/api.js";
-import { REPLY_MAX } from "../src/utils/adminEnquiries.js";
+import { REPLY_MAX } from "../src/mods/admin-enquiries/lib/adminEnquiries.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { resetEnvironment } from "./helpers.js";
 

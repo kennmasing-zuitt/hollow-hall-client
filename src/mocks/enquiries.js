@@ -8,7 +8,7 @@
 // TODO(EBS-18): the inbox paths and shapes are guesses too, and a reply is not really sent
 // to the buyer.
 import { enquiryRef, validateEnquiry } from "../mods/enquiries/lib/enquiry.js";
-import { validateReply } from "../utils/adminEnquiries.js";
+import { validateReply } from "../mods/admin-enquiries/lib/adminEnquiries.js";
 import { paginate } from "../mods/events/lib/eventSearch.js";
 import { mockEvents } from "./events.js";
 

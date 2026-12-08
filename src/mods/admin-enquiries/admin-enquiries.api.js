@@ -1,7 +1,7 @@
 // Organiser requests for the Enquiries inbox (EBS-18). Everything goes through the single API
 // client. Only administrators may call these: the server answers 403 to anyone else.
 // TODO(EBS-18): paths and shapes are guesses until the backend exists.
-import { api } from "../api.js";
+import { api } from "../../api.js";
 
 // One page: { items, page, pageSize, total, totalPages, counts: { all, new, replied } }.
 export async function listAdminEnquiries(params = {}) {

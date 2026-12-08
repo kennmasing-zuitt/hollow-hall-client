@@ -3,8 +3,8 @@
     // shows the error under the box. The text stays when sending fails. The Send button is
     // the only red button in view.
     import { computed, ref } from "vue";
-    import { REPLY_MAX, validateReply } from "../../utils/adminEnquiries.js";
-    import FormField from "../ui/FormField.vue";
+    import { REPLY_MAX, validateReply } from "../lib/adminEnquiries.js";
+    import FormField from "../../../components/ui/FormField.vue";
 
     const props = defineProps({
         // The server's message for the box (for example, a 422 or a failed send).

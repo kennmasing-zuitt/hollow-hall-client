@@ -2,7 +2,7 @@
     // The enquiry status as a dot and a small label. New is bone with a signal dot; Replied is
     // ash. No green (DESIGN.md keeps success for confirmed bookings) and no brass (not VIP).
     import { computed } from "vue";
-    import { enquiryStatusLabel } from "../../utils/adminEnquiries.js";
+    import { enquiryStatusLabel } from "../lib/adminEnquiries.js";
 
     const props = defineProps({
         status: { type: String, required: true },
