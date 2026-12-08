@@ -1,7 +1,7 @@
 // Pure helpers for the organiser pages (EBS-14): forms, checks and labels.
 // The mock "server" uses them today; the real API will do the same checks later.
 // All times are Manila time (PHT, UTC+8, no daylight saving) and stored as +08:00 ISO strings.
-import { formatPrice } from "../lib/format.js";
+import { formatPrice } from "../../../lib/format.js";
 
 // `short` is the word on the small-screen tick strip.
 export const STEPS = [

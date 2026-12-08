@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
-import CancelEventDialog from "../src/components/admin/CancelEventDialog.vue";
+import CancelEventDialog from "../src/mods/admin-events/components/CancelEventDialog.vue";
 
 // The editor no longer opens this dialog (Figma has no Cancel event button; TODO(EBS-45) to
 // re-home it), but the dialog itself stays and keeps its behaviour.

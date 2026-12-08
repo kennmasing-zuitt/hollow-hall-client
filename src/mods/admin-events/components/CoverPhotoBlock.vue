@@ -2,9 +2,9 @@
     // The cover photo on the Details step: the upload, the three looks the site makes from it, and
     // the photo credit. The parent owns the draft (v-model with photoId and photoCredit).
     import { computed, onBeforeUnmount, ref } from "vue";
-    import EventPhoto from "../ui/EventPhoto.vue";
-    import { getPhoto, mockPhotos } from "../../mocks/photos.js";
-    import { COVER_LOOKS, EDITOR_COPY } from "../../utils/adminEvents.js";
+    import EventPhoto from "../../../components/ui/EventPhoto.vue";
+    import { getPhoto, mockPhotos } from "../../../mocks/photos.js";
+    import { COVER_LOOKS, EDITOR_COPY } from "../lib/adminEvents.js";
 
     const props = defineProps({
         modelValue: { type: Object, required: true },

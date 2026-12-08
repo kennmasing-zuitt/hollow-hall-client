@@ -2,7 +2,7 @@
     // Step 3: what must be true before the event can go on sale. The Publish button is in the
     // footer bar and is off while a line is not ok. A neutral line (the optional seat map) is
     // shown quietly and never blocks Publish.
-    import FormSection from "../ui/FormSection.vue";
+    import FormSection from "../../../components/ui/FormSection.vue";
 
     defineProps({
         // [{ key, label, short?, ok, neutral? }] from readyCheck(). `short` is the line under 768px.

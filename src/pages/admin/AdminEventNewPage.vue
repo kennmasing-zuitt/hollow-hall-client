@@ -2,9 +2,9 @@
     // /admin/events/new: makes an empty draft, then opens step 1 of its editor.
     import { onMounted, ref } from "vue";
     import { RouterLink, useRouter } from "vue-router";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { createEvent } from "../services/adminEvents.js";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { createEvent } from "../../mods/admin-events/admin-events.api.js";
 
     const router = useRouter();
     const failed = ref(false);

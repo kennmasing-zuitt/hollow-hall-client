@@ -2,7 +2,7 @@
     // Step 2: the ticket tiers. The parent owns the tier list (v-model) and the errors.
     import { ref, watch } from "vue";
     import TierEditor from "./TierEditor.vue";
-    import { EDITOR_COPY, newTier } from "../../utils/adminEvents.js";
+    import { EDITOR_COPY, newTier } from "../lib/adminEvents.js";
 
     const props = defineProps({
         modelValue: { type: Array, required: true },

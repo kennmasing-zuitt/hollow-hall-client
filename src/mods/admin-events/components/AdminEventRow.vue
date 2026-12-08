@@ -2,15 +2,15 @@
     // One event in the organiser list: a table row on desktop, a stacked row on mobile.
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import EventPhoto from "../ui/EventPhoto.vue";
-    import { formatDate, formatTime } from "../../lib/format.js";
+    import EventPhoto from "../../../components/ui/EventPhoto.vue";
+    import { formatDate, formatTime } from "../../../lib/format.js";
     import {
         formatGross,
         PICK_COPY,
         soldLabel,
         statusLabel,
         VISIBILITY_COPY,
-    } from "../../utils/adminEvents.js";
+    } from "../lib/adminEvents.js";
 
     const props = defineProps({
         event: { type: Object, required: true },

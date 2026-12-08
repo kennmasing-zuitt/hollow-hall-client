@@ -3,13 +3,13 @@
     // The parent owns the tier. A Skybox tier ("enquire") has no price or quantity: buyers send an
     // enquiry instead, so the card says "On request" and counts bookings and enquiries.
     import { computed, useId } from "vue";
-    import ChipListInput from "../ui/ChipListInput.vue";
-    import DateTimeText from "../ui/DateTimeText.vue";
-    import NumberText from "../ui/NumberText.vue";
-    import ToggleRow from "../ui/ToggleRow.vue";
-    import FormField from "../ui/FormField.vue";
-    import { formatPrice } from "../../lib/format.js";
-    import { formatDateTimeText, isSoldOut, TIER_TYPES } from "../../utils/adminEvents.js";
+    import ChipListInput from "../../../components/ui/ChipListInput.vue";
+    import DateTimeText from "../../../components/ui/DateTimeText.vue";
+    import NumberText from "../../../components/ui/NumberText.vue";
+    import ToggleRow from "../../../components/ui/ToggleRow.vue";
+    import FormField from "../../../components/ui/FormField.vue";
+    import { formatPrice } from "../../../lib/format.js";
+    import { formatDateTimeText, isSoldOut, TIER_TYPES } from "../lib/adminEvents.js";
 
     const props = defineProps({
         modelValue: { type: Object, required: true },

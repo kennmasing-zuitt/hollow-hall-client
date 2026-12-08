@@ -2,10 +2,10 @@
     // Step 3: the team's "Pick of the week" highlight (EBS-19). One event at a time. It is a team
     // choice and is never shown as a paid placement. Saving is done by the page, with the draft.
     import { computed, useId } from "vue";
-    import FormSection from "../ui/FormSection.vue";
-    import ToggleRow from "../ui/ToggleRow.vue";
-    import EventPhoto from "../ui/EventPhoto.vue";
-    import { canBePicked, PICK_COPY, VISIBILITY_COPY } from "../../utils/adminEvents.js";
+    import FormSection from "../../../components/ui/FormSection.vue";
+    import ToggleRow from "../../../components/ui/ToggleRow.vue";
+    import EventPhoto from "../../../components/ui/EventPhoto.vue";
+    import { canBePicked, PICK_COPY, VISIBILITY_COPY } from "../lib/adminEvents.js";
 
     const props = defineProps({
         modelValue: { type: Boolean, default: false },

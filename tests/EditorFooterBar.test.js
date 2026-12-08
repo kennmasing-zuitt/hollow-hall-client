@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
-import EditorFooterBar from "../src/components/admin/EditorFooterBar.vue";
+import EditorFooterBar from "../src/mods/admin-events/components/EditorFooterBar.vue";
 
 const mounted = [];
 afterEach(() => mounted.splice(0).forEach((wrapper) => wrapper.unmount()));
