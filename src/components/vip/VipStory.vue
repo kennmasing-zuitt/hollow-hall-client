@@ -1,6 +1,6 @@
 <script setup>
     import { storyTime } from "../../utils/vip.js";
-    import EventPhoto from "../media/EventPhoto.vue";
+    import EventPhoto from "../ui/EventPhoto.vue";
 
     // "The VIP night": one row per step. Sides alternate on desktop, stacked on phones.
     defineProps({

@@ -5,8 +5,8 @@ import { clearCsrf } from "../src/api.js";
 import { resetMockServer } from "../src/mocks/adapter.js";
 import { giveBooking } from "../src/mocks/bookings.js";
 import { mockUsers } from "../src/mocks/users.js";
-import { routes } from "../src/router.js";
-import { installAuthGuard } from "../src/routerGuard.js";
+import { routes } from "../src/router/index.js";
+import { installAuthGuard } from "../src/router/guards.js";
 
 // Fresh mock server (no session) and empty web storage for each test.
 export function resetEnvironment() {

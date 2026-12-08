@@ -2,8 +2,8 @@
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
     import { cardChip } from "../../utils/events.js";
-    import DateTime from "../DateTime.vue";
-    import EventPhoto from "../media/EventPhoto.vue";
+    import DateTime from "../ui/DateTime.vue";
+    import EventPhoto from "../ui/EventPhoto.vue";
 
     const props = defineProps({
         event: { type: Object, required: true },

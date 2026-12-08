@@ -3,7 +3,7 @@
     import { computed } from "vue";
     import VipInclusions from "../confirmation/VipInclusions.vue";
     import RefundStatus from "./RefundStatus.vue";
-    import { formatDateTime, formatPaidDate, formatPrice } from "../../utils/format.js";
+    import { formatDateTime, formatPaidDate, formatPrice } from "../../lib/format.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },

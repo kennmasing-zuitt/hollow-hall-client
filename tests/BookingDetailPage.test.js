@@ -7,9 +7,9 @@ import BookingDetailPage from "../src/pages/BookingDetailPage.vue";
 import { POLL_MS } from "../src/utils/useBookingPoll.js";
 import { bookFor, createTestApp, resetEnvironment } from "./helpers.js";
 
-vi.mock("../src/utils/download.js", () => ({ downloadText: vi.fn() }));
+vi.mock("../src/lib/download.js", () => ({ downloadText: vi.fn() }));
 const notifyOpen = vi.hoisted(() => vi.fn());
-vi.mock("../src/notify.js", () => ({ notify: () => ({ open: notifyOpen }) }));
+vi.mock("../src/lib/notify.js", () => ({ notify: () => ({ open: notifyOpen }) }));
 
 const START = new Date("2026-12-01T10:00:00.000Z");
 const mounted = [];

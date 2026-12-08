@@ -4,7 +4,7 @@
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
     import BookingStatus from "../confirmation/BookingStatus.vue";
-    import { formatPrice, formatTime } from "../../utils/format.js";
+    import { formatPrice, formatTime } from "../../lib/format.js";
     import { bookingTitle, dateBadge } from "../../utils/myBookings.js";
 
     const props = defineProps({

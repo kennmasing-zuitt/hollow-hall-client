@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import EventPhoto from "../src/components/media/EventPhoto.vue";
+import EventPhoto from "../src/components/ui/EventPhoto.vue";
 import {
     formatCredit,
     isPlace,
     LOOK_BY_PLACE,
     lookForPlace,
-} from "../src/components/media/photoLooks.js";
+} from "../src/components/ui/photoLooks.js";
 
 describe("photoLooks", () => {
     it("maps places to looks", () => {

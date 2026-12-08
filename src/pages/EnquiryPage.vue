@@ -4,15 +4,15 @@
     import EnquiryForm from "../components/enquiry/EnquiryForm.vue";
     import EnquirySent from "../components/enquiry/EnquirySent.vue";
     import EnquirySummary from "../components/enquiry/EnquirySummary.vue";
-    import EmptyState from "../components/state/EmptyState.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
-    import { notify } from "../notify.js";
+    import EmptyState from "../components/ui/EmptyState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
+    import { notify } from "../lib/notify.js";
     import { sendEnquiry } from "../services/enquiries.js";
     import { fetchEvent } from "../services/events.js";
     import { getProfile } from "../services/profile.js";
     import { useAuthStore } from "../stores/auth.js";
-    import { formatSubBarDate } from "../utils/format.js";
+    import { formatSubBarDate } from "../lib/format.js";
 
     const route = useRoute();
     const router = useRouter();

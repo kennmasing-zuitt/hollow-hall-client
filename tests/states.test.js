@@ -1,8 +1,8 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import EmptyState from "../src/components/state/EmptyState.vue";
-import ErrorState from "../src/components/state/ErrorState.vue";
-import LoadingState from "../src/components/state/LoadingState.vue";
+import EmptyState from "../src/components/ui/EmptyState.vue";
+import ErrorState from "../src/components/ui/ErrorState.vue";
+import LoadingState from "../src/components/ui/LoadingState.vue";
 
 describe("LoadingState", () => {
     it("is a polite status region with a default label", () => {

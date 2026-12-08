@@ -1,5 +1,5 @@
 // Pure helpers for the payment step (EBS-20).
-import { formatPrice } from "./format.js";
+import { formatPrice } from "../lib/format.js";
 
 // How often the page asks the server if the payment is finished.
 export const PAYMENT_POLL_MS = 2000;

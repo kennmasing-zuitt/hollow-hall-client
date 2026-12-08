@@ -1,9 +1,9 @@
 <script setup>
     // Event, date, gates and tickets of a booking, as big stat blocks.
     import { computed } from "vue";
-    import StatBlock from "../StatBlock.vue";
+    import StatBlock from "../ui/StatBlock.vue";
     import { tierShortLabel } from "../../utils/booking.js";
-    import { formatSubBarDate, formatTime } from "../../utils/format.js";
+    import { formatSubBarDate, formatTime } from "../../lib/format.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },

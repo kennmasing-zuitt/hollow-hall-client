@@ -7,9 +7,9 @@ import * as service from "../src/services/adminBookings.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("../src/notify.js", () => ({ notify: () => toasts }));
+vi.mock("../src/lib/notify.js", () => ({ notify: () => toasts }));
 const download = vi.hoisted(() => ({ downloadText: vi.fn() }));
-vi.mock("../src/utils/download.js", () => download);
+vi.mock("../src/lib/download.js", () => download);
 
 const signInAdmin = () =>
     api.post("/auth/sign-in", { email: mockUsers[1].email, password: MOCK_PASSWORD });

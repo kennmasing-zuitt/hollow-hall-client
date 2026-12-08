@@ -3,7 +3,7 @@
     // This page holds the whole draft, so moving between steps loses nothing.
     import { computed, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import AdminLayout from "../components/admin/AdminLayout.vue";
+    import AdminLayout from "../layouts/AdminLayout.vue";
     import EditorFooterBar from "../components/admin/EditorFooterBar.vue";
     import EventDetailsForm from "../components/admin/EventDetailsForm.vue";
     import EventStepNav from "../components/admin/EventStepNav.vue";
@@ -11,16 +11,16 @@
     import PickOfWeekToggle from "../components/admin/PickOfWeekToggle.vue";
     import PublishChecklist from "../components/admin/PublishChecklist.vue";
     import VisibilityChoice from "../components/admin/VisibilityChoice.vue";
-    import EmptyState from "../components/state/EmptyState.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
+    import EmptyState from "../components/ui/EmptyState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
     import {
         fetchAdminEvent,
         fetchAdminPick,
         publishEvent,
         saveEvent,
     } from "../services/adminEvents.js";
-    import { notify } from "../notify.js";
+    import { notify } from "../lib/notify.js";
     import { mapServerErrors } from "../utils/authForm.js";
     import {
         hasErrors,
@@ -32,7 +32,7 @@
         validateDetails,
         validateTier,
     } from "../utils/adminEvents.js";
-    import { useUnsavedGuard } from "../utils/useUnsavedGuard.js";
+    import { useUnsavedGuard } from "../lib/useUnsavedGuard.js";
 
     const route = useRoute();
     const router = useRouter();

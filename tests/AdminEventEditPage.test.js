@@ -6,7 +6,7 @@ import AdminEventEditPage from "../src/pages/AdminEventEditPage.vue";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("../src/notify.js", () => ({ notify: () => toasts }));
+vi.mock("../src/lib/notify.js", () => ({ notify: () => toasts }));
 
 const signInAdmin = () =>
     api.post("/auth/sign-in", { email: mockUsers[1].email, password: MOCK_PASSWORD });

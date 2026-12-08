@@ -5,9 +5,9 @@
     import EventRow from "../components/events/EventRow.vue";
     import HomeHero from "../components/home/HomeHero.vue";
     import PickOfWeek from "../components/home/PickOfWeek.vue";
-    import EmptyState from "../components/state/EmptyState.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
+    import EmptyState from "../components/ui/EmptyState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
     import { fetchPickOfWeek, fetchUpcomingEvents } from "../services/events.js";
     import { groupByWhen, pickHero } from "../utils/events.js";
 

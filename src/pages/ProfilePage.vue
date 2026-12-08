@@ -5,8 +5,8 @@
     import AccountNav from "../components/account/AccountNav.vue";
     import PhotoDropZone from "../components/account/PhotoDropZone.vue";
     import ProfileForm from "../components/account/ProfileForm.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
     import { updateProfile, uploadPhoto } from "../services/profile.js";
     import { useAuthStore } from "../stores/auth.js";
     import { mapServerErrors } from "../utils/authForm.js";
@@ -18,7 +18,7 @@
         validateProfile,
     } from "../utils/profile.js";
     import { useProfileData } from "../utils/useProfileData.js";
-    import { useUnsavedGuard } from "../utils/useUnsavedGuard.js";
+    import { useUnsavedGuard } from "../lib/useUnsavedGuard.js";
 
     const auth = useAuthStore();
     const { profile: saved, loading, failed, load } = useProfileData();

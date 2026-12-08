@@ -1,29 +1,29 @@
 import { createRouter, createWebHistory } from "vue-router";
-import AccountPage from "./pages/AccountPage.vue";
-import AdminEventEditPage from "./pages/AdminEventEditPage.vue";
-import AdminEventNewPage from "./pages/AdminEventNewPage.vue";
-import AdminBookingsPage from "./pages/AdminBookingsPage.vue";
-import AdminEnquiriesPage from "./pages/AdminEnquiriesPage.vue";
-import AdminEventsPage from "./pages/AdminEventsPage.vue";
-import AdminRefundsPage from "./pages/AdminRefundsPage.vue";
-import BookingDetailPage from "./pages/BookingDetailPage.vue";
-import CheckoutPage from "./pages/CheckoutPage.vue";
-import ConfirmationPage from "./pages/ConfirmationPage.vue";
-import EnquiryPage from "./pages/EnquiryPage.vue";
-import ErrorPage from "./pages/ErrorPage.vue";
-import EventDetailPage from "./pages/EventDetailPage.vue";
-import EventsPage from "./pages/EventsPage.vue";
-import HomePage from "./pages/HomePage.vue";
-import MyBookingsPage from "./pages/MyBookingsPage.vue";
-import NoAccessPage from "./pages/NoAccessPage.vue";
-import PaymentPage from "./pages/PaymentPage.vue";
-import PlaceholderPage from "./pages/PlaceholderPage.vue";
-import ProfilePage from "./pages/ProfilePage.vue";
-import SignInPage from "./pages/SignInPage.vue";
-import VipIndexPage from "./pages/VipIndexPage.vue";
-import VipPage from "./pages/VipPage.vue";
-import VipTicketsPage from "./pages/VipTicketsPage.vue";
-import { installAuthGuard } from "./routerGuard.js";
+import AccountPage from "../pages/AccountPage.vue";
+import AdminEventEditPage from "../pages/AdminEventEditPage.vue";
+import AdminEventNewPage from "../pages/AdminEventNewPage.vue";
+import AdminBookingsPage from "../pages/AdminBookingsPage.vue";
+import AdminEnquiriesPage from "../pages/AdminEnquiriesPage.vue";
+import AdminEventsPage from "../pages/AdminEventsPage.vue";
+import AdminRefundsPage from "../pages/AdminRefundsPage.vue";
+import BookingDetailPage from "../pages/BookingDetailPage.vue";
+import CheckoutPage from "../pages/CheckoutPage.vue";
+import ConfirmationPage from "../pages/ConfirmationPage.vue";
+import EnquiryPage from "../pages/EnquiryPage.vue";
+import ErrorPage from "../pages/public/ErrorPage.vue";
+import EventDetailPage from "../pages/EventDetailPage.vue";
+import EventsPage from "../pages/EventsPage.vue";
+import HomePage from "../pages/HomePage.vue";
+import MyBookingsPage from "../pages/MyBookingsPage.vue";
+import NoAccessPage from "../pages/public/NoAccessPage.vue";
+import PaymentPage from "../pages/PaymentPage.vue";
+import PlaceholderPage from "../pages/public/PlaceholderPage.vue";
+import ProfilePage from "../pages/ProfilePage.vue";
+import SignInPage from "../pages/SignInPage.vue";
+import VipIndexPage from "../pages/VipIndexPage.vue";
+import VipPage from "../pages/VipPage.vue";
+import VipTicketsPage from "../pages/VipTicketsPage.vue";
+import { installAuthGuard } from "./guards.js";
 
 // Route `meta` marks who may open a page: requiresAuth (signed in) or requiresAdmin (admin
 // role). Routes without those flags are public. `layout: "admin"` hides the public header
@@ -36,7 +36,7 @@ const devRoutes = import.meta.env.DEV
           {
               path: "/dev/photo-looks",
               name: "PhotoLooks",
-              component: () => import("./pages/PhotoLooksPage.vue"),
+              component: () => import("../pages/public/PhotoLooksPage.vue"),
           },
       ]
     : [];

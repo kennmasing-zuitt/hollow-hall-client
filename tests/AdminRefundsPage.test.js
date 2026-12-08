@@ -5,11 +5,11 @@ import { failNextRefund } from "../src/mocks/bookings.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import AdminRefundsPage from "../src/pages/AdminRefundsPage.vue";
 import * as service from "../src/services/adminRefunds.js";
-import { formatDateTime } from "../src/utils/format.js";
+import { formatDateTime } from "../src/lib/format.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("../src/notify.js", () => ({ notify: () => toasts }));
+vi.mock("../src/lib/notify.js", () => ({ notify: () => toasts }));
 
 const signInAdmin = () =>
     api.post("/auth/sign-in", { email: mockUsers[1].email, password: MOCK_PASSWORD });

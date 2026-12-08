@@ -4,12 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 import { mockEvents } from "../src/mocks/events.js";
 import { getPhoto } from "../src/mocks/photos.js";
 import VipCompare from "../src/components/vip/VipCompare.vue";
-import { formatPrice } from "../src/utils/format.js";
+import { formatPrice } from "../src/lib/format.js";
 import { vipTiers } from "../src/utils/vip.js";
 import { createTestApp } from "./helpers.js";
 
 const toasts = vi.hoisted(() => ({ open: vi.fn() }));
-vi.mock("../src/notify.js", () => ({ notify: () => toasts }));
+vi.mock("../src/lib/notify.js", () => ({ notify: () => toasts }));
 
 const event1 = {
     ...mockEvents.find((e) => e.id === "1"),

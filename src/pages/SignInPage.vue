@@ -5,8 +5,8 @@
     import EmailStep from "../components/auth/EmailStep.vue";
     import PasswordStep from "../components/auth/PasswordStep.vue";
     import RegisterStep from "../components/auth/RegisterStep.vue";
-    import EventPhoto from "../components/media/EventPhoto.vue";
-    import TicketSummary from "../components/TicketSummary.vue";
+    import EventPhoto from "../components/ui/EventPhoto.vue";
+    import TicketSummary from "../components/ui/TicketSummary.vue";
     import { useMocks } from "../api.js";
     import { getPhoto } from "../mocks/photos.js";
     import { useAuthStore } from "../stores/auth.js";

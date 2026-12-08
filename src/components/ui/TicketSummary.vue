@@ -1,10 +1,10 @@
 <script setup>
     import { computed, ref, watch } from "vue";
-    import { api } from "../api.js";
+    import { api } from "../../api.js";
     import DateTime from "./DateTime.vue";
     import PriceText from "./Price.vue";
-    import ErrorState from "./state/ErrorState.vue";
-    import LoadingState from "./state/LoadingState.vue";
+    import ErrorState from "./ErrorState.vue";
+    import LoadingState from "./LoadingState.vue";
 
     // The ticket choice, as the checkout link carries it: event, tier and quantity.
     const props = defineProps({

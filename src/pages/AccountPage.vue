@@ -1,8 +1,8 @@
 <script setup>
     import AccountAvatar from "../components/account/AccountAvatar.vue";
     import AccountNav from "../components/account/AccountNav.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
     import { useProfileData } from "../utils/useProfileData.js";
     import { formatMemberSince, fullNameOf } from "../utils/profile.js";
 

@@ -2,7 +2,7 @@
     // The organiser frame: top bar, side navigation (a tab strip on small screens) and the page.
     import { onBeforeUnmount, onMounted, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import { useAuthStore } from "../../stores/auth.js";
+    import { useAuthStore } from "../stores/auth.js";
 
     defineProps({
         // The "+ Create event" button in the top bar: red on the Events list ("primary"), outlined

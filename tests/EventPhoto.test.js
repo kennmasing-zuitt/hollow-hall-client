@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import EventPhoto from "../src/components/media/EventPhoto.vue";
+import EventPhoto from "../src/components/ui/EventPhoto.vue";
 
 const credit = { author: "Monkinvideos", license: "CC BY-SA 4.0", edited: true };
 const base = { src: "/x.jpg", alt: "A band on stage" };
@@ -136,7 +136,7 @@ describe("EventPhoto hover", () => {
 
     it("has no :hover rule in the component styles", async () => {
         const { readFileSync } = await import("node:fs");
-        const source = readFileSync("src/components/media/EventPhoto.vue", "utf8");
+        const source = readFileSync("src/components/ui/EventPhoto.vue", "utf8");
         const css = source.slice(source.indexOf("<style")).replace(/\/\*[\s\S]*?\*\//g, "");
         expect(css).not.toMatch(/:hover/);
         expect(css).not.toMatch(/transition/);

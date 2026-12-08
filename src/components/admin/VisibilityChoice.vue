@@ -3,9 +3,9 @@
     // search and Home. Unlisted ones are reached only by their link. Saving is done by the page,
     // with the draft.
     import { computed, onBeforeUnmount, ref, useId, watch } from "vue";
-    import DateTimeText from "./DateTimeText.vue";
-    import FormSection from "./FormSection.vue";
-    import FormField from "../form/FormField.vue";
+    import DateTimeText from "../ui/DateTimeText.vue";
+    import FormSection from "../ui/FormSection.vue";
+    import FormField from "../ui/FormField.vue";
     import { VISIBILITY_COPY, VISIBILITY_OPTIONS } from "../../utils/adminEvents.js";
 
     defineProps({

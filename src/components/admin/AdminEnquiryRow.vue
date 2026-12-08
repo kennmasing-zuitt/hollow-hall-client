@@ -3,7 +3,7 @@
     // with a keyboard and a screen reader. Wide screens show a table row; narrow ones stack it.
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import DateTime from "../DateTime.vue";
+    import DateTime from "../ui/DateTime.vue";
     import EnquiryStatusLabel from "./EnquiryStatusLabel.vue";
 
     const props = defineProps({

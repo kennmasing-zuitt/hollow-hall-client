@@ -1,6 +1,6 @@
 <script setup>
     import { computed } from "vue";
-    import { formatPrice } from "../../utils/format.js";
+    import { formatPrice } from "../../lib/format.js";
 
     // Shown while the provider works. The page asks the server until it has an answer.
     const props = defineProps({

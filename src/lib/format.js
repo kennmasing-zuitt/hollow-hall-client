@@ -1,5 +1,5 @@
 // Shared date, time and price formatting. All times are shown in Manila time (PHT).
-import { manilaDay } from "./events.js";
+import { manilaDay } from "../utils/events.js";
 
 const TIME_ZONE = "Asia/Manila";
 

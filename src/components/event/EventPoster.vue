@@ -1,10 +1,10 @@
 <script setup>
     import { computed } from "vue";
     import { isCancelled } from "../../utils/events.js";
-    import { formatSubBarDate, formatTime } from "../../utils/format.js";
+    import { formatSubBarDate, formatTime } from "../../lib/format.js";
     import { splitTitle } from "../../utils/heroTitle.js";
-    import EventPhoto from "../media/EventPhoto.vue";
-    import TextLink from "../TextLink.vue";
+    import EventPhoto from "../ui/EventPhoto.vue";
+    import TextLink from "../ui/TextLink.vue";
 
     const props = defineProps({
         event: { type: Object, required: true },

@@ -5,14 +5,14 @@
     // so the page keeps asking quietly while any refund is pending.
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { useRoute, useRouter } from "vue-router";
-    import AdminLayout from "../components/admin/AdminLayout.vue";
+    import AdminLayout from "../layouts/AdminLayout.vue";
     import AdminRefundRow from "../components/admin/AdminRefundRow.vue";
-    import AdminStatusFilter from "../components/admin/AdminStatusFilter.vue";
-    import ListPagination from "../components/events/ListPagination.vue";
-    import EmptyState from "../components/state/EmptyState.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
-    import { notify } from "../notify.js";
+    import AdminStatusFilter from "../components/ui/AdminStatusFilter.vue";
+    import ListPagination from "../components/ui/ListPagination.vue";
+    import EmptyState from "../components/ui/EmptyState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
+    import { notify } from "../lib/notify.js";
     import { listAdminRefunds, retryRefund } from "../services/adminRefunds.js";
     import {
         STATUS_FILTERS,

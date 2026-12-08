@@ -1,6 +1,6 @@
 <script setup>
     import { computed } from "vue";
-    import { formatDateYear } from "../../utils/format.js";
+    import { formatDateYear } from "../../lib/format.js";
     import EventFacts from "../event/EventFacts.vue";
 
     // The panel beside the form: what the box includes and the facts of the night.

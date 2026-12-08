@@ -1,6 +1,6 @@
 <script setup>
     import { computed } from "vue";
-    import { formatDateTime, formatRelativeDateTime } from "../utils/format.js";
+    import { formatDateTime, formatRelativeDateTime } from "../../lib/format.js";
 
     const props = defineProps({
         value: { type: [String, Number, Date], required: true },

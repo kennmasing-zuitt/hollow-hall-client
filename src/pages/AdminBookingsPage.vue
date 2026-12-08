@@ -10,15 +10,15 @@
     import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
     import AdminBookingDetails from "../components/admin/AdminBookingDetails.vue";
-    import AdminBookingDrawer from "../components/admin/AdminBookingDrawer.vue";
+    import AdminBookingDrawer from "../components/ui/AdminBookingDrawer.vue";
     import AdminBookingFilters from "../components/admin/AdminBookingFilters.vue";
     import AdminBookingRow from "../components/admin/AdminBookingRow.vue";
     import AdminBookingsNote from "../components/admin/AdminBookingsNote.vue";
-    import AdminLayout from "../components/admin/AdminLayout.vue";
-    import EmptyState from "../components/state/EmptyState.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
-    import { notify } from "../notify.js";
+    import AdminLayout from "../layouts/AdminLayout.vue";
+    import EmptyState from "../components/ui/EmptyState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
+    import { notify } from "../lib/notify.js";
     import {
         exportAdminBookings,
         fetchAdminBooking,
@@ -32,8 +32,8 @@
         toBookingsParams,
         toBookingsQuery,
     } from "../utils/adminBookings.js";
-    import { downloadText } from "../utils/download.js";
-    import { useMediaQuery } from "../utils/useMediaQuery.js";
+    import { downloadText } from "../lib/download.js";
+    import { useMediaQuery } from "../lib/useMediaQuery.js";
 
     const SEARCH_DELAY_MS = 300;
 

@@ -8,9 +8,9 @@ import { createPinia } from "pinia";
 import { createApp } from "vue";
 import App from "./App.vue";
 import { setUnauthorizedHandler } from "./api.js";
-import { router } from "./router.js";
+import { router } from "./router/index.js";
 import { useAuthStore } from "./stores/auth.js";
-import { createUnauthorizedHandler } from "./routerGuard.js";
+import { createUnauthorizedHandler } from "./router/guards.js";
 
 const app = createApp(App);
 

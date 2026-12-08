@@ -9,7 +9,7 @@ import {
     formatPrice,
     formatRelativeDateTime,
     formatTime,
-} from "../src/utils/format.js";
+} from "../src/lib/format.js";
 
 describe("formatPaidDate", () => {
     it("is the month and day in mixed case, with no zero, in Manila time", () => {

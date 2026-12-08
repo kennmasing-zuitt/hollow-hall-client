@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
-import AdminFilterChip from "../src/components/admin/AdminFilterChip.vue";
+import AdminFilterChip from "../src/components/ui/AdminFilterChip.vue";
 
 const OPTIONS = [
     { key: "", label: "All" },

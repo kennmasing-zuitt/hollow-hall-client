@@ -68,7 +68,7 @@ Never kill Chrome or vite by name: other checkouts and agents may run their own.
 
 - `scripts/verify/cli.mjs`, `core.mjs`: shared core (copied from the Hermes `verify-core` skill; change it there first).
 - `scripts/verify/project.mjs`: this app's layer (build/serve, demo users, sign-in, flows, `fit`).
-- `tests/verify-feature-map.test.js`: fails when a route in `src/router.js` is missing from the feature map or from `flow tour`.
+- `tests/verify-feature-map.test.js`: fails when a route in `src/router/index.js` is missing from the feature map or from `flow tour`.
 
 ## Keep it current
 

@@ -1,7 +1,7 @@
 <script setup>
     import { RouterLink, useRoute } from "vue-router";
-    import AdminLayout from "../components/admin/AdminLayout.vue";
-    import EmptyState from "../components/state/EmptyState.vue";
+    import AdminLayout from "../../layouts/AdminLayout.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
 
     const route = useRoute();
 </script>

@@ -3,9 +3,9 @@
     import { RouterLink, useRoute, useRouter } from "vue-router";
     import BookingRow from "../components/bookings/BookingRow.vue";
     import BookingTabs from "../components/bookings/BookingTabs.vue";
-    import EmptyState from "../components/state/EmptyState.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
+    import EmptyState from "../components/ui/EmptyState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
     import { fetchMyBookings } from "../services/bookings.js";
     import { groupBookings, normalizeTab } from "../utils/myBookings.js";
 

@@ -3,7 +3,7 @@
     // On small screens the steps become a strip of three ticks ("✓ DETAILS", "03 PUBLISH").
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { formatDateTime } from "../../utils/format.js";
+    import { formatDateTime } from "../../lib/format.js";
     import { STEPS, statusLabel } from "../../utils/adminEvents.js";
 
     const props = defineProps({

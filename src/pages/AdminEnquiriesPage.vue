@@ -5,16 +5,16 @@
     // ones. Enquiries only: buyer messages come later.
     import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import AdminBookingDrawer from "../components/admin/AdminBookingDrawer.vue";
+    import AdminBookingDrawer from "../components/ui/AdminBookingDrawer.vue";
     import AdminEnquiryDetails from "../components/admin/AdminEnquiryDetails.vue";
     import AdminEnquiryRow from "../components/admin/AdminEnquiryRow.vue";
-    import AdminLayout from "../components/admin/AdminLayout.vue";
-    import AdminStatusFilter from "../components/admin/AdminStatusFilter.vue";
-    import ListPagination from "../components/events/ListPagination.vue";
-    import EmptyState from "../components/state/EmptyState.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
-    import { notify } from "../notify.js";
+    import AdminLayout from "../layouts/AdminLayout.vue";
+    import AdminStatusFilter from "../components/ui/AdminStatusFilter.vue";
+    import ListPagination from "../components/ui/ListPagination.vue";
+    import EmptyState from "../components/ui/EmptyState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
+    import { notify } from "../lib/notify.js";
     import {
         fetchAdminEnquiry,
         listAdminEnquiries,
@@ -26,7 +26,7 @@
         parseEnquiriesQuery,
         toEnquiriesQuery,
     } from "../utils/adminEnquiries.js";
-    import { useMediaQuery } from "../utils/useMediaQuery.js";
+    import { useMediaQuery } from "../lib/useMediaQuery.js";
 
     const route = useRoute();
     const router = useRouter();

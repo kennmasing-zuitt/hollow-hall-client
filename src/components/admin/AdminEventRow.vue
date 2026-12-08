@@ -2,8 +2,8 @@
     // One event in the organiser list: a table row on desktop, a stacked row on mobile.
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import EventPhoto from "../media/EventPhoto.vue";
-    import { formatDate, formatTime } from "../../utils/format.js";
+    import EventPhoto from "../ui/EventPhoto.vue";
+    import { formatDate, formatTime } from "../../lib/format.js";
     import {
         formatGross,
         PICK_COPY,

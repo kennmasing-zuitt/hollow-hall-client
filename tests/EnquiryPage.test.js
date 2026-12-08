@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import { formatDateYear, formatSubBarDate } from "../src/utils/format.js";
+import { formatDateYear, formatSubBarDate } from "../src/lib/format.js";
 import EnquiryPage from "../src/pages/EnquiryPage.vue";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 

@@ -1,8 +1,8 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import DateTime from "../src/components/DateTime.vue";
-import Price from "../src/components/Price.vue";
-import { formatSubBarDate } from "../src/utils/format.js";
+import DateTime from "../src/components/ui/DateTime.vue";
+import Price from "../src/components/ui/Price.vue";
+import { formatSubBarDate } from "../src/lib/format.js";
 
 describe("DateTime", () => {
     it("renders a mono <time> with the ISO value and PHT text", () => {

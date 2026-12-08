@@ -1,9 +1,9 @@
 <script setup>
     import { computed } from "vue";
     import { compareRows, skyboxTier } from "../../utils/vip.js";
-    import { notify } from "../../notify.js";
-    import PriceText from "../Price.vue";
-    import TextLink from "../TextLink.vue";
+    import { notify } from "../../lib/notify.js";
+    import PriceText from "../ui/Price.vue";
+    import TextLink from "../ui/TextLink.vue";
     import VipLists from "./VipLists.vue";
     import VipSkybox from "./VipSkybox.vue";
 

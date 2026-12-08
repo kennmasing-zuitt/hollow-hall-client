@@ -5,7 +5,7 @@ import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import VipTicketsPage from "../src/pages/VipTicketsPage.vue";
 import { useAuthStore } from "../src/stores/auth.js";
-import { formatDateMixed, formatPrice } from "../src/utils/format.js";
+import { formatDateMixed, formatPrice } from "../src/lib/format.js";
 import { useVipPageTest, withLounge } from "./vipHelpers.js";
 
 const mountVip = useVipPageTest(VipTicketsPage, (id) => `/events/${id}/vip/tickets?tier=vip&qty=2`);

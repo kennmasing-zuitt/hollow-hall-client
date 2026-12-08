@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { TOUR } from "../scripts/verify/project.mjs";
 
-const router = readFileSync(resolve("src/router.js"), "utf8");
+const router = readFileSync(resolve("src/router/index.js"), "utf8");
 const map = readFileSync(resolve(".agents/skills/verify-hh/features/README.md"), "utf8");
 const routes = [...router.matchAll(/path: "([^"]+)"/g)].map((m) => m[1]);
 
