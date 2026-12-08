@@ -1,12 +1,12 @@
 <script setup>
     import { computed, onBeforeUnmount, ref } from "vue";
-    import EventRow from "../mods/events/components/EventRow.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { fetchUpcomingEvents } from "../mods/events/events.api.js";
-    import { isCancelled } from "../mods/events/lib/events.js";
-    import { hasVip, vipTiers } from "../utils/vip.js";
+    import EventRow from "../../mods/events/components/EventRow.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { fetchUpcomingEvents } from "../../mods/events/events.api.js";
+    import { isCancelled } from "../../mods/events/lib/events.js";
+    import { hasVip, vipTiers } from "../../mods/vip/lib/vip.js";
 
     // Upcoming events that sell VIP, each linking to its VIP page.
     const status = ref("loading"); // loading | ready | error

@@ -20,7 +20,7 @@
         ticketCount,
     } from "../../mods/bookings/lib/booking.js";
     import { isCancelled, lowestPrice } from "../../mods/events/lib/events.js";
-    import { hasVip } from "../../utils/vip.js";
+    import { hasVip } from "../../mods/vip/lib/vip.js";
     import { formatClock, formatTime } from "../../lib/format.js";
 
     const route = useRoute();

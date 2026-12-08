@@ -1,7 +1,7 @@
 // Loads one event for a VIP page. Only the latest request may change the page.
 import { onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { fetchEvent } from "../mods/events/events.api.js";
+import { fetchEvent } from "../../events/events.api.js";
 
 // `routeName` is the page's own route: the route may already be elsewhere while the page leaves.
 export function useVipEvent(routeName, onLoaded = () => {}) {

@@ -116,7 +116,7 @@ describe("wide-screen page container", () => {
         for (const [file, selector] of [
             ["pages/public/EventDetailPage.vue", ".event-body"],
             ["pages/account/CheckoutPage.vue", ".checkout-grid"],
-            ["pages/VipTicketsPage.vue", ".vip-tickets-body"],
+            ["pages/public/VipTicketsPage.vue", ".vip-tickets-body"],
             ["pages/account/EnquiryPage.vue", ".enquiry-grid"],
             ["pages/account/BookingDetailPage.vue", ".booking-detail-body"],
         ]) {

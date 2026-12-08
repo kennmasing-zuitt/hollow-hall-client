@@ -1,15 +1,15 @@
 <script setup>
     import { computed, ref } from "vue";
     import { useRouter } from "vue-router";
-    import PriceText from "../components/ui/Price.vue";
-    import VipCompare from "../components/vip/VipCompare.vue";
-    import VipGate from "../components/vip/VipGate.vue";
-    import VipHero from "../components/vip/VipHero.vue";
-    import VipStory from "../components/vip/VipStory.vue";
-    import { formatDate } from "../lib/format.js";
-    import { isSelectable } from "../mods/bookings/lib/booking.js";
-    import { defaultVipTierId, tierLine, tierNumber, vipTiers } from "../utils/vip.js";
-    import { useVipEvent } from "../utils/useVipEvent.js";
+    import PriceText from "../../components/ui/Price.vue";
+    import VipCompare from "../../mods/vip/components/VipCompare.vue";
+    import VipGate from "../../mods/vip/components/VipGate.vue";
+    import VipHero from "../../mods/vip/components/VipHero.vue";
+    import VipStory from "../../mods/vip/components/VipStory.vue";
+    import { formatDate } from "../../lib/format.js";
+    import { isSelectable } from "../../mods/bookings/lib/booking.js";
+    import { defaultVipTierId, tierLine, tierNumber, vipTiers } from "../../mods/vip/lib/vip.js";
+    import { useVipEvent } from "../../mods/vip/composables/useVipEvent.js";
 
     const router = useRouter();
 

@@ -1,7 +1,7 @@
 <script setup>
     import { computed } from "vue";
-    import { perkCaption, perkSteps } from "../../utils/vip.js";
-    import EventPhoto from "../ui/EventPhoto.vue";
+    import { perkCaption, perkSteps } from "../lib/vip.js";
+    import EventPhoto from "../../../components/ui/EventPhoto.vue";
 
     // "What your wristband opens /": four thumbnails, each with a one-line caption (Figma 97-2846).
     const props = defineProps({

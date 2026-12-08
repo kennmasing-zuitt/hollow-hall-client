@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import VipTicketsPage from "../src/pages/VipTicketsPage.vue";
+import VipTicketsPage from "../src/pages/public/VipTicketsPage.vue";
 import { useAuthStore } from "../src/mods/auth/auth.store.js";
 import { formatDateMixed, formatPrice } from "../src/lib/format.js";
 import { useVipPageTest, withLounge } from "./vipHelpers.js";
