@@ -1,6 +1,6 @@
 // Payment requests for a hold. Everything goes through the single API client.
-// Card data never comes here: only a provider token (see src/payments/provider.js).
-import { api } from "../api.js";
+// Card data never comes here: only a provider token (see src/mods/payments/lib/provider.js).
+import { api } from "../../api.js";
 
 // Which provider and which ways to pay this hold can use.
 // { provider: "ph" | "stripe", providerLabel, testMode, methods: ["gcash", "maya", "card"] }

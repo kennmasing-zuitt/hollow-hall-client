@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { setMockPaymentProvider } from "../src/mocks/payments.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import PaymentPage from "../src/pages/PaymentPage.vue";
+import PaymentPage from "../src/pages/account/PaymentPage.vue";
 import { createHold } from "../src/mods/checkout/checkout.api.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
@@ -254,7 +254,7 @@ describe("PaymentPage Figma layout", () => {
     it("leaves the demo link out when mocks are off", async () => {
         vi.stubEnv("VITE_USE_MOCKS", "false");
         vi.resetModules();
-        const { default: Fresh } = await import("../src/pages/PaymentPage.vue");
+        const { default: Fresh } = await import("../src/pages/account/PaymentPage.vue");
         const { pinia, router } = await createTestApp({ guard: true });
         const hold = await makeHold();
         router.push(`/events/1/checkout/payment?hold=${hold.id}`);
@@ -291,10 +291,10 @@ describe("PaymentPage Figma layout", () => {
             expect(el.attributes("style") ?? "").not.toContain("fixed");
         }
         for (const file of [
-            "src/pages/PaymentPage.vue",
-            "src/components/payment/PaymentSummary.vue",
-            "src/components/payment/PaymentMethods.vue",
-            "src/components/payment/ProviderCardFields.vue",
+            "src/pages/account/PaymentPage.vue",
+            "src/mods/payments/components/PaymentSummary.vue",
+            "src/mods/payments/components/PaymentMethods.vue",
+            "src/mods/payments/components/ProviderCardFields.vue",
         ]) {
             expect(readFileSync(resolve(file), "utf8"), file).not.toContain("position: fixed");
         }
@@ -435,9 +435,9 @@ describe("PaymentPage paying", () => {
 
     it("keeps the card source files free of logging and web storage", () => {
         for (const file of [
-            "src/pages/PaymentPage.vue",
-            "src/components/payment/ProviderCardFields.vue",
-            "src/payments/provider.js",
+            "src/pages/account/PaymentPage.vue",
+            "src/mods/payments/components/ProviderCardFields.vue",
+            "src/mods/payments/lib/provider.js",
         ]) {
             const source = readFileSync(resolve(file), "utf8");
             expect(source, file).not.toContain("console.");

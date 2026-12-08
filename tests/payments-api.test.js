@@ -2,9 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { setMockPaymentProvider } from "../src/mocks/payments.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import { createCardToken } from "../src/payments/provider.js";
+import { createCardToken } from "../src/mods/payments/lib/provider.js";
 import { createHold, fetchHold, updateHold } from "../src/mods/checkout/checkout.api.js";
-import { fetchPayment, fetchPaymentOptions, startPayment } from "../src/services/payments.js";
+import {
+    fetchPayment,
+    fetchPaymentOptions,
+    startPayment,
+} from "../src/mods/payments/payments.api.js";
 import { resetEnvironment } from "./helpers.js";
 
 const START = new Date("2026-12-01T10:00:00.000Z");

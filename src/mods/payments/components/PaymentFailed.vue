@@ -1,7 +1,7 @@
 <script setup>
     import { computed } from "vue";
-    import { formatCountdown } from "../../mods/checkout/lib/hold.js";
-    import { methodLabel, methodShortLabel } from "../../utils/payment.js";
+    import { formatCountdown } from "../../checkout/lib/hold.js";
+    import { methodLabel, methodShortLabel } from "../lib/payment.js";
 
     // Shown above the form when a payment did not go through. The hold keeps running.
     const props = defineProps({

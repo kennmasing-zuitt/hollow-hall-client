@@ -1,7 +1,7 @@
 <script setup>
     import { computed } from "vue";
-    import { useMediaQuery } from "../../lib/useMediaQuery.js";
-    import { METHOD_HINTS, METHOD_LABELS, METHOD_SHORT_NAMES } from "../../utils/payment.js";
+    import { useMediaQuery } from "../../../lib/useMediaQuery.js";
+    import { METHOD_HINTS, METHOD_LABELS, METHOD_SHORT_NAMES } from "../lib/payment.js";
 
     // The ways to pay, as one radio group. The server says which are available.
     const props = defineProps({
