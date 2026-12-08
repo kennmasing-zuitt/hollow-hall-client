@@ -124,13 +124,10 @@ export function publish(args, { root }) {
         mkdirSync(join(tree, folder), { recursive: true });
         for (const file of files) copyFileSync(join(source, file), join(tree, folder, file));
         git(tree, "add", folder);
-        let sha;
-        try {
+        // Same files already published: nothing to commit, reuse the current commit.
+        if (git(tree, "status", "--porcelain", "--", folder))
             git(tree, "commit", "-q", "-m", `evidence: PR #${pr} ${label}`);
-            sha = git(tree, "rev-parse", "HEAD");
-        } catch {
-            sha = git(tree, "rev-parse", "HEAD"); // same files already published
-        }
+        const sha = git(tree, "rev-parse", "HEAD");
         git(tree, "push", "-q", "origin", `HEAD:refs/heads/${BRANCH}`);
         return {
             ok: true,
