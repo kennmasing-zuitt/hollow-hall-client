@@ -1,24 +1,24 @@
 <script setup>
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink } from "vue-router";
-    import AccountAvatar from "../components/account/AccountAvatar.vue";
-    import AccountNav from "../components/account/AccountNav.vue";
-    import PhotoDropZone from "../components/account/PhotoDropZone.vue";
-    import ProfileForm from "../components/account/ProfileForm.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { updateProfile, uploadPhoto } from "../services/profile.js";
-    import { useAuthStore } from "../mods/auth/auth.store.js";
-    import { mapServerErrors } from "../mods/auth/lib/authForm.js";
+    import AccountAvatar from "../../mods/account/components/AccountAvatar.vue";
+    import AccountNav from "../../mods/account/components/AccountNav.vue";
+    import PhotoDropZone from "../../mods/account/components/PhotoDropZone.vue";
+    import ProfileForm from "../../mods/account/components/ProfileForm.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { updateProfile, uploadPhoto } from "../../mods/account/account.api.js";
+    import { useAuthStore } from "../../mods/auth/auth.store.js";
+    import { mapServerErrors } from "../../mods/auth/lib/authForm.js";
     import {
         formatMemberSince,
         fullNameOf,
         isProfileDirty,
         normalizeProfile,
         validateProfile,
-    } from "../utils/profile.js";
-    import { useProfileData } from "../utils/useProfileData.js";
-    import { useUnsavedGuard } from "../lib/useUnsavedGuard.js";
+    } from "../../mods/account/lib/profile.js";
+    import { useProfileData } from "../../mods/account/composables/useProfileData.js";
+    import { useUnsavedGuard } from "../../lib/useUnsavedGuard.js";
 
     const auth = useAuthStore();
     const { profile: saved, loading, failed, load } = useProfileData();

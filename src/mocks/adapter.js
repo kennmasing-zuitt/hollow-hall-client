@@ -38,7 +38,7 @@ import { createPayment, getPayment, getPaymentOptions, resetPayments } from "./p
 import { listAdminRefunds, retryAdminRefund } from "./refunds.js";
 import { validateEmail, validateName, validatePassword } from "../mods/auth/lib/authForm.js";
 import { paginate, searchEvents } from "../mods/events/lib/eventSearch.js";
-import { fullNameOf, normalizeProfile, validateProfile } from "../utils/profile.js";
+import { fullNameOf, normalizeProfile, validateProfile } from "../mods/account/lib/profile.js";
 import { getPhoto } from "./photos.js";
 import { mockUsers, toPublicUser } from "./users.js";
 

@@ -1,10 +1,10 @@
 <script setup>
-    import AccountAvatar from "../components/account/AccountAvatar.vue";
-    import AccountNav from "../components/account/AccountNav.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { useProfileData } from "../utils/useProfileData.js";
-    import { formatMemberSince, fullNameOf } from "../utils/profile.js";
+    import AccountAvatar from "../../mods/account/components/AccountAvatar.vue";
+    import AccountNav from "../../mods/account/components/AccountNav.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { useProfileData } from "../../mods/account/composables/useProfileData.js";
+    import { formatMemberSince, fullNameOf } from "../../mods/account/lib/profile.js";
 
     // The account hub: who you are, and where to go. Also the mobile menu and, with no
     // desktop frame, the desktop /account page (EBS-38).

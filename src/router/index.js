@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory } from "vue-router";
-import AccountPage from "../pages/AccountPage.vue";
 import AdminEventEditPage from "../pages/AdminEventEditPage.vue";
 import AdminEventNewPage from "../pages/AdminEventNewPage.vue";
 import AdminBookingsPage from "../pages/AdminBookingsPage.vue";
@@ -11,10 +10,10 @@ import ErrorPage from "../pages/public/ErrorPage.vue";
 import NoAccessPage from "../pages/public/NoAccessPage.vue";
 import PaymentPage from "../pages/PaymentPage.vue";
 import PlaceholderPage from "../pages/public/PlaceholderPage.vue";
-import ProfilePage from "../pages/ProfilePage.vue";
 import VipIndexPage from "../pages/VipIndexPage.vue";
 import VipPage from "../pages/VipPage.vue";
 import VipTicketsPage from "../pages/VipTicketsPage.vue";
+import { accountRoutes } from "../mods/account/account.routes.js";
 import { authRoutes } from "../mods/auth/auth.routes.js";
 import { bookingsRoutes } from "../mods/bookings/bookings.routes.js";
 import { checkoutRoutes } from "../mods/checkout/checkout.routes.js";
@@ -49,18 +48,7 @@ export const routes = [
         component: VipTicketsPage,
         meta: { title: "VIP tickets", noFooter: true },
     },
-    {
-        path: "/account",
-        name: "Account",
-        component: AccountPage,
-        meta: { title: "Account", requiresAuth: true },
-    },
-    {
-        path: "/account/profile",
-        name: "Profile",
-        component: ProfilePage,
-        meta: { title: "Profile", requiresAuth: true },
-    },
+    ...accountRoutes,
     // Account pages with no content yet (EBS-38). They show the "coming soon" page.
     // TODO(EBS-38): replace each placeholder when its page and backend exist.
     {
