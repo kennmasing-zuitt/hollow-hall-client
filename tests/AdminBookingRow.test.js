@@ -1,8 +1,8 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
-import AdminBookingRow from "../src/components/admin/AdminBookingRow.vue";
-import BookingStatusLabel from "../src/components/admin/BookingStatusLabel.vue";
+import AdminBookingRow from "../src/mods/admin-bookings/components/AdminBookingRow.vue";
+import BookingStatusLabel from "../src/mods/admin-bookings/components/BookingStatusLabel.vue";
 
 const mounted = [];
 afterEach(() => mounted.splice(0).forEach((wrapper) => wrapper.unmount()));

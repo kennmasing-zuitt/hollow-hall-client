@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import { CSV_COLUMNS } from "../src/utils/adminBookings.js";
+import { CSV_COLUMNS } from "../src/mods/admin-bookings/lib/adminBookings.js";
 import { resetEnvironment } from "./helpers.js";
 
 const signIn = (user) => api.post("/auth/sign-in", { email: user.email, password: MOCK_PASSWORD });

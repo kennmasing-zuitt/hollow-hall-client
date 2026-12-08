@@ -3,7 +3,7 @@
     // booking (booking history is allowed to use it in DESIGN.md). A message waiting for a reply
     // has a red dot; an enquiry and a pending booking a white one; a cancelled one is all ash.
     import { computed } from "vue";
-    import { statusLabel } from "../../utils/adminBookings.js";
+    import { statusLabel } from "../lib/adminBookings.js";
 
     const props = defineProps({
         status: { type: String, required: true },

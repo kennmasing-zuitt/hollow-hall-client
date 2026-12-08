@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import AdminBookingsNote from "../src/components/admin/AdminBookingsNote.vue";
+import AdminBookingsNote from "../src/mods/admin-bookings/components/AdminBookingsNote.vue";
 
 describe("AdminBookingsNote", () => {
     it("shows the reply note and the demo link", () => {
