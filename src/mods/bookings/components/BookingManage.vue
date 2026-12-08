@@ -13,7 +13,7 @@
     import { cancelBooking } from "../bookings.api.js";
     import { cancelState } from "../../../utils/cancel.js";
     import { formatPrice } from "../../../lib/format.js";
-    import { clockOffset } from "../../../utils/hold.js";
+    import { clockOffset } from "../../checkout/lib/hold.js";
 
     const TICK_MS = 60000;
 

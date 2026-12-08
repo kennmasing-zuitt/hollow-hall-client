@@ -2,7 +2,7 @@ import { mount } from "@vue/test-utils";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import CheckoutPicker from "../src/components/checkout/CheckoutPicker.vue";
+import CheckoutPicker from "../src/mods/checkout/components/CheckoutPicker.vue";
 import { mockEvents } from "../src/mocks/events.js";
 import { formatMonthDay, formatPrice } from "../src/lib/format.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
@@ -117,7 +117,10 @@ describe("CheckoutPicker", () => {
     });
 
     it("sets the footnote in Instrument Sans ash 14px", () => {
-        const css = readFileSync(resolve("src/components/checkout/CheckoutPicker.vue"), "utf8");
+        const css = readFileSync(
+            resolve("src/mods/checkout/components/CheckoutPicker.vue"),
+            "utf8",
+        );
         const rule = css.match(/\.picker-note\s*\{[^}]*\}/)[0];
         expect(rule).toContain("var(--ah-ash)");
         expect(rule).toContain("0.875rem");

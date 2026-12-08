@@ -1,5 +1,5 @@
 // Checkout hold requests. Everything goes through the single API client.
-import { api } from "../api.js";
+import { api } from "../../api.js";
 
 // Holds the tickets for a while. Send `lines: [{ tierId, qty }]` (or one `tierId` and `qty`).
 // The server checks the tiers and the quantities (4 tickets per order), sets `expiresAt` and

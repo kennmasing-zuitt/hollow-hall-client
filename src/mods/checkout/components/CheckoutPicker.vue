@@ -1,9 +1,9 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { ORDER_MAX } from "../../mods/bookings/lib/booking.js";
-    import { formatClock, formatDateYear, formatTime } from "../../lib/format.js";
-    import TierPicker from "../../mods/events/components/TierPicker.vue";
+    import { ORDER_MAX } from "../../bookings/lib/booking.js";
+    import { formatClock, formatDateYear, formatTime } from "../../../lib/format.js";
+    import TierPicker from "../../events/components/TierPicker.vue";
 
     // The left column of checkout step 01 (Figma 42-827, 43-908): the DATE and TIME rows, then
     // "TICKETS /" and a stepper for every tier. v-model is `{ tierId: n }`, like the event page.

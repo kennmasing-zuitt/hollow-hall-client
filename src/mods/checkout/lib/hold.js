@@ -1,7 +1,7 @@
 // Pure helpers for the checkout hold (the time-limited reservation).
 // The server decides the deadline (`expiresAt`); the browser only counts down to it.
 
-import { tierType } from "../mods/bookings/lib/booking.js";
+import { tierType } from "../../bookings/lib/booking.js";
 
 // Minutes a hold lasts. General admission 20, VIP 30.
 export const HOLD_MINUTES = { ga: 20, vip: 30 };

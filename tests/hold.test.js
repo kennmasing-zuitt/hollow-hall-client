@@ -6,7 +6,7 @@ import {
     holdMinutesFor,
     isExpired,
     remainingMs,
-} from "../src/utils/hold.js";
+} from "../src/mods/checkout/lib/hold.js";
 
 describe("holdMinutesFor", () => {
     it("is 20 minutes for general admission and 30 for VIP", () => {

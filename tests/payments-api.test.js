@@ -3,7 +3,7 @@ import { api } from "../src/api.js";
 import { setMockPaymentProvider } from "../src/mocks/payments.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { createCardToken } from "../src/payments/provider.js";
-import { createHold, fetchHold, updateHold } from "../src/services/checkout.js";
+import { createHold, fetchHold, updateHold } from "../src/mods/checkout/checkout.api.js";
 import { fetchPayment, fetchPaymentOptions, startPayment } from "../src/services/payments.js";
 import { resetEnvironment } from "./helpers.js";
 

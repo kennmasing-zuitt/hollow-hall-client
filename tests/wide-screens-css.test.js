@@ -115,7 +115,7 @@ describe("wide-screen page container", () => {
     it("the two-part blocks are centred above 1440 and left as they are at 1440", () => {
         for (const [file, selector] of [
             ["pages/public/EventDetailPage.vue", ".event-body"],
-            ["pages/CheckoutPage.vue", ".checkout-grid"],
+            ["pages/account/CheckoutPage.vue", ".checkout-grid"],
             ["pages/VipTicketsPage.vue", ".vip-tickets-body"],
             ["pages/EnquiryPage.vue", ".enquiry-grid"],
             ["pages/account/BookingDetailPage.vue", ".booking-detail-body"],

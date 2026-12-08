@@ -2,8 +2,8 @@ import { mount } from "@vue/test-utils";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import CheckoutSteps from "../src/components/checkout/CheckoutSteps.vue";
-import CheckoutStrip from "../src/components/checkout/CheckoutStrip.vue";
+import CheckoutSteps from "../src/mods/checkout/components/CheckoutSteps.vue";
+import CheckoutStrip from "../src/mods/checkout/components/CheckoutStrip.vue";
 
 const event = {
     title: "WAKAS AT SIMULA",
@@ -12,7 +12,7 @@ const event = {
     venue: "SMDC Festival Grounds, Parañaque",
 };
 const expiresAt = new Date(Date.now() + 20 * 60000).toISOString();
-const source = (file) => readFileSync(resolve("src/components/checkout", file), "utf8");
+const source = (file) => readFileSync(resolve("src/mods/checkout/components", file), "utf8");
 
 describe("CheckoutStrip", () => {
     const wrapper = mount(CheckoutStrip, { props: { event, expiresAt } });

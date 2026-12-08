@@ -1,8 +1,8 @@
 <script setup>
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import CheckoutStrip from "../components/checkout/CheckoutStrip.vue";
-    import TimesUpDialog from "../components/checkout/TimesUpDialog.vue";
+    import CheckoutStrip from "../mods/checkout/components/CheckoutStrip.vue";
+    import TimesUpDialog from "../mods/checkout/components/TimesUpDialog.vue";
     import CheckField from "../components/ui/CheckField.vue";
     import PaymentFailed from "../components/payment/PaymentFailed.vue";
     import PaymentMethods from "../components/payment/PaymentMethods.vue";
@@ -13,10 +13,10 @@
     import ErrorState from "../components/ui/ErrorState.vue";
     import LoadingState from "../components/ui/LoadingState.vue";
     import { DEMO_TOKEN } from "../payments/provider.js";
-    import { fetchHold } from "../services/checkout.js";
+    import { fetchHold } from "../mods/checkout/checkout.api.js";
     import { fetchPayment, fetchPaymentOptions, startPayment } from "../services/payments.js";
     import { useAuthStore } from "../mods/auth/auth.store.js";
-    import { clockOffset, remainingMs } from "../utils/hold.js";
+    import { clockOffset, remainingMs } from "../mods/checkout/lib/hold.js";
     import { failureReasonText, PAYMENT_POLL_MS, payButtonText } from "../utils/payment.js";
 
     const route = useRoute();

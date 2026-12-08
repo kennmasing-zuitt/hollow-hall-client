@@ -1,5 +1,5 @@
 <script setup>
-    import PriceText from "../ui/Price.vue";
+    import PriceText from "../../../components/ui/Price.vue";
 
     // The ticket-summary stub. The lines and the total come from the server, as sent:
     // nothing is added up or multiplied in the browser.
