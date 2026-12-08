@@ -13,7 +13,12 @@
 // exists. Admin events link to public mock events through `publicId`; new drafts have none, so
 // they cannot reach the public listing until the two stores merge (the EBS-14 gap above).
 import { matchesQuery, paginate } from "../mods/events/lib/eventSearch.js";
-import { GOOD_TO_KNOW, isReady, readyCheck, VISIBILITY_OPTIONS } from "../utils/adminEvents.js";
+import {
+    GOOD_TO_KNOW,
+    isReady,
+    readyCheck,
+    VISIBILITY_OPTIONS,
+} from "../mods/admin-events/lib/adminEvents.js";
 import { daysFromNow } from "./events.js";
 import { getPhoto } from "./photos.js";
 

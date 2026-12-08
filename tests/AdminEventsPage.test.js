@@ -2,8 +2,8 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import AdminEventsPage from "../src/pages/AdminEventsPage.vue";
-import * as service from "../src/services/adminEvents.js";
+import AdminEventsPage from "../src/pages/admin/AdminEventsPage.vue";
+import * as service from "../src/mods/admin-events/admin-events.api.js";
 import { createTestApp, mountInAdminLayout, resetEnvironment } from "./helpers.js";
 
 const signInAdmin = () =>

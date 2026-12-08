@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
-import CoverPhotoBlock from "../src/components/admin/CoverPhotoBlock.vue";
+import CoverPhotoBlock from "../src/mods/admin-events/components/CoverPhotoBlock.vue";
 
 const mounted = [];
 afterEach(() => mounted.splice(0).forEach((wrapper) => wrapper.unmount()));

@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
-import PublishChecklist from "../src/components/admin/PublishChecklist.vue";
-import { isReady, readyCheck } from "../src/utils/adminEvents.js";
+import PublishChecklist from "../src/mods/admin-events/components/PublishChecklist.vue";
+import { isReady, readyCheck } from "../src/mods/admin-events/lib/adminEvents.js";
 
 const mounted = [];
 afterEach(() => mounted.splice(0).forEach((wrapper) => wrapper.unmount()));

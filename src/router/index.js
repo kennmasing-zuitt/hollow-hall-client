@@ -1,13 +1,11 @@
 import { createRouter, createWebHistory } from "vue-router";
-import AdminEventEditPage from "../pages/AdminEventEditPage.vue";
-import AdminEventNewPage from "../pages/AdminEventNewPage.vue";
 import AdminBookingsPage from "../pages/AdminBookingsPage.vue";
 import AdminEnquiriesPage from "../pages/AdminEnquiriesPage.vue";
-import AdminEventsPage from "../pages/AdminEventsPage.vue";
 import AdminRefundsPage from "../pages/AdminRefundsPage.vue";
 import ErrorPage from "../pages/public/ErrorPage.vue";
 import NoAccessPage from "../pages/public/NoAccessPage.vue";
 import PlaceholderPage from "../pages/public/PlaceholderPage.vue";
+import { adminEventsRoutes } from "../mods/admin-events/admin-events.routes.js";
 import { accountRoutes } from "../mods/account/account.routes.js";
 import { authRoutes } from "../mods/auth/auth.routes.js";
 import { bookingsRoutes } from "../mods/bookings/bookings.routes.js";
@@ -63,26 +61,7 @@ export const routes = [
     ...bookingsRoutes,
     // Organiser pages (EBS-14). Only administrators may open them.
     { path: "/admin", name: "Admin", redirect: { name: "AdminEvents" } },
-    {
-        path: "/admin/events",
-        name: "AdminEvents",
-        component: AdminEventsPage,
-        meta: adminMeta("Events"),
-    },
-    {
-        // Makes an empty draft, then goes to step 1 of its editor.
-        path: "/admin/events/new",
-        name: "AdminEventNew",
-        component: AdminEventNewPage,
-        meta: adminMeta("New event"),
-    },
-    {
-        // step: details | tickets | publish
-        path: "/admin/events/:id/:step(details|tickets|publish)",
-        name: "AdminEventEdit",
-        component: AdminEventEditPage,
-        meta: adminMeta("Edit event"),
-    },
+    ...adminEventsRoutes,
     // Bookings of every buyer (EBS-15). Both routes use one page: the list, and with a ref the
     // details (a drawer on wide screens, full screen on narrow ones). The query is kept.
     {

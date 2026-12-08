@@ -24,7 +24,7 @@ import {
     toTimeInput,
     validateDetails,
     validateTier,
-} from "../src/utils/adminEvents.js";
+} from "../src/mods/admin-events/lib/adminEvents.js";
 
 const details = {
     title: "SB19 · Wakas at Simula",

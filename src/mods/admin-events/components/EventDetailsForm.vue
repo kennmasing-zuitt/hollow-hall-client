@@ -1,16 +1,11 @@
 <script setup>
     // Step 1: the event details. The parent owns the draft (v-model) and the errors.
-    import ChipListInput from "../ui/ChipListInput.vue";
+    import ChipListInput from "../../../components/ui/ChipListInput.vue";
     import CoverPhotoBlock from "./CoverPhotoBlock.vue";
-    import FormSection from "../ui/FormSection.vue";
-    import ToggleRow from "../ui/ToggleRow.vue";
-    import FormField from "../ui/FormField.vue";
-    import {
-        AGE_LIMITS,
-        EDITOR_COPY,
-        GOOD_TO_KNOW,
-        WEATHER_OPTIONS,
-    } from "../../utils/adminEvents.js";
+    import FormSection from "../../../components/ui/FormSection.vue";
+    import ToggleRow from "../../../components/ui/ToggleRow.vue";
+    import FormField from "../../../components/ui/FormField.vue";
+    import { AGE_LIMITS, EDITOR_COPY, GOOD_TO_KNOW, WEATHER_OPTIONS } from "../lib/adminEvents.js";
 
     const props = defineProps({
         modelValue: { type: Object, required: true },

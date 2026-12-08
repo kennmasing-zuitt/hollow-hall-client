@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
-import EventStepNav from "../src/components/admin/EventStepNav.vue";
+import EventStepNav from "../src/mods/admin-events/components/EventStepNav.vue";
 
 const mounted = [];
 afterEach(() => mounted.splice(0).forEach((wrapper) => wrapper.unmount()));

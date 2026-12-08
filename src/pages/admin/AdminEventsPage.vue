@@ -2,16 +2,16 @@
     // Organiser: the list of events with status, date, sold / capacity and gross.
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import AdminEventRow from "../components/admin/AdminEventRow.vue";
-    import AdminListToggle from "../components/admin/AdminListToggle.vue";
-    import AdminStatusFilter from "../components/ui/AdminStatusFilter.vue";
-    import ListPagination from "../components/ui/ListPagination.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { useAdminCreate } from "../layouts/adminChrome.js";
-    import { listAdminEvents } from "../services/adminEvents.js";
-    import { parseAdminQuery, toAdminQuery } from "../utils/adminEvents.js";
+    import AdminEventRow from "../../mods/admin-events/components/AdminEventRow.vue";
+    import AdminListToggle from "../../mods/admin-events/components/AdminListToggle.vue";
+    import AdminStatusFilter from "../../components/ui/AdminStatusFilter.vue";
+    import ListPagination from "../../components/ui/ListPagination.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { useAdminCreate } from "../../layouts/adminChrome.js";
+    import { listAdminEvents } from "../../mods/admin-events/admin-events.api.js";
+    import { parseAdminQuery, toAdminQuery } from "../../mods/admin-events/lib/adminEvents.js";
 
     const SEARCH_DELAY_MS = 300;
 

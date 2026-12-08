@@ -35,7 +35,7 @@ describe("admin pages at 390 px", () => {
     });
 
     it("the sticky editor bar is the full phone width and keeps its buttons inside", () => {
-        const bar = admin("EditorFooterBar");
+        const bar = admin("EditorFooterBar", "mods/admin-events/components");
         expect(baseRule(bar, ".editor-bar")).toMatch(/position: fixed/);
         expect(baseRule(bar, ".editor-bar")).toMatch(/left: 0/);
         expect(baseRule(bar, ".editor-bar")).toMatch(/right: 0/);
@@ -59,7 +59,11 @@ describe("admin pages at 390 px", () => {
     });
 
     it("the step tabs and the event row figures can shrink or wrap", () => {
-        expect(mobileRule(admin("EventStepNav"), ".step-link")).toMatch(/min-width: 0/);
-        expect(mobileRule(admin("AdminEventRow"), ".row-figures")).toMatch(/flex-wrap: wrap/);
+        expect(
+            mobileRule(admin("EventStepNav", "mods/admin-events/components"), ".step-link"),
+        ).toMatch(/min-width: 0/);
+        expect(
+            mobileRule(admin("AdminEventRow", "mods/admin-events/components"), ".row-figures"),
+        ).toMatch(/flex-wrap: wrap/);
     });
 });

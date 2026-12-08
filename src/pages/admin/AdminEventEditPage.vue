@@ -3,24 +3,24 @@
     // This page holds the whole draft, so moving between steps loses nothing.
     import { computed, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import EditorFooterBar from "../components/admin/EditorFooterBar.vue";
-    import EventDetailsForm from "../components/admin/EventDetailsForm.vue";
-    import EventStepNav from "../components/admin/EventStepNav.vue";
-    import EventTiersStep from "../components/admin/EventTiersStep.vue";
-    import PickOfWeekToggle from "../components/admin/PickOfWeekToggle.vue";
-    import PublishChecklist from "../components/admin/PublishChecklist.vue";
-    import VisibilityChoice from "../components/admin/VisibilityChoice.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
+    import EditorFooterBar from "../../mods/admin-events/components/EditorFooterBar.vue";
+    import EventDetailsForm from "../../mods/admin-events/components/EventDetailsForm.vue";
+    import EventStepNav from "../../mods/admin-events/components/EventStepNav.vue";
+    import EventTiersStep from "../../mods/admin-events/components/EventTiersStep.vue";
+    import PickOfWeekToggle from "../../mods/admin-events/components/PickOfWeekToggle.vue";
+    import PublishChecklist from "../../mods/admin-events/components/PublishChecklist.vue";
+    import VisibilityChoice from "../../mods/admin-events/components/VisibilityChoice.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
     import {
         fetchAdminEvent,
         fetchAdminPick,
         publishEvent,
         saveEvent,
-    } from "../services/adminEvents.js";
-    import { notify } from "../lib/notify.js";
-    import { mapServerErrors } from "../mods/auth/lib/authForm.js";
+    } from "../../mods/admin-events/admin-events.api.js";
+    import { notify } from "../../lib/notify.js";
+    import { mapServerErrors } from "../../mods/auth/lib/authForm.js";
     import {
         hasErrors,
         isReady,
@@ -30,8 +30,8 @@
         toPayload,
         validateDetails,
         validateTier,
-    } from "../utils/adminEvents.js";
-    import { useUnsavedGuard } from "../lib/useUnsavedGuard.js";
+    } from "../../mods/admin-events/lib/adminEvents.js";
+    import { useUnsavedGuard } from "../../lib/useUnsavedGuard.js";
 
     const route = useRoute();
     const router = useRouter();

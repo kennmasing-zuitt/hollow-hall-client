@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
-import TierEditor from "../src/components/admin/TierEditor.vue";
+import TierEditor from "../src/mods/admin-events/components/TierEditor.vue";
 
 const mounted = [];
 afterEach(() => mounted.splice(0).forEach((wrapper) => wrapper.unmount()));

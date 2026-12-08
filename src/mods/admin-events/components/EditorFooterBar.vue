@@ -2,7 +2,7 @@
     // The sticky bar at the bottom of the editor: when it was saved, Save draft, and the one
     // red action for the step (Save and continue, or Publish).
     import { computed } from "vue";
-    import { formatTime } from "../../lib/format.js";
+    import { formatTime } from "../../../lib/format.js";
 
     const props = defineProps({
         // ISO time of the last save.

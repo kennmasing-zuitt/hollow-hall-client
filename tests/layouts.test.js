@@ -6,7 +6,7 @@ import App from "../src/App.vue";
 import AdminLayout from "../src/layouts/AdminLayout.vue";
 import { useAdminCreate } from "../src/layouts/adminChrome.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import * as service from "../src/services/adminEvents.js";
+import * as service from "../src/mods/admin-events/admin-events.api.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
 const mounted = [];

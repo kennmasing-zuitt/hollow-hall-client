@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
-import PickOfWeekToggle from "../src/components/admin/PickOfWeekToggle.vue";
-import { canBePicked, PICK_COPY } from "../src/utils/adminEvents.js";
+import PickOfWeekToggle from "../src/mods/admin-events/components/PickOfWeekToggle.vue";
+import { canBePicked, PICK_COPY } from "../src/mods/admin-events/lib/adminEvents.js";
 
 const mounted = [];
 afterEach(() => {

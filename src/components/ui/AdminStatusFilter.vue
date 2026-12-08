@@ -1,7 +1,7 @@
 <script setup>
     // All · 5 / On sale · 3 / Draft · 1 / Past · 0. The parent owns the selection.
     // Other lists pass their own `options` ([{ key, label }], "" is All), like the enquiries inbox.
-    import { STATUS_FILTERS } from "../../utils/adminEvents.js";
+    import { STATUS_FILTERS } from "../../mods/admin-events/lib/adminEvents.js";
 
     defineProps({
         modelValue: { type: String, default: "" },

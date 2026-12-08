@@ -3,7 +3,10 @@
     // what the person typed and tells the parent the ISO time (+08:00), "now" (when allowed), or
     // null while the text is not a time yet.
     import { computed, ref, watch } from "vue";
-    import { formatDateTimeText, parseDateTimeText } from "../../utils/adminEvents.js";
+    import {
+        formatDateTimeText,
+        parseDateTimeText,
+    } from "../../mods/admin-events/lib/adminEvents.js";
 
     const props = defineProps({
         id: { type: String, required: true },

@@ -1,7 +1,7 @@
 // Organiser requests (EBS-14). Everything goes through the single API client.
 // Only administrators may call these: the server answers 403 to anyone else.
 // TODO(EBS-14): paths and shapes are guesses until the backend exists.
-import { api } from "../api.js";
+import { api } from "../../api.js";
 
 // One page of events: { items, page, pageSize, total, totalPages, counts }.
 export async function listAdminEvents(params = {}) {
