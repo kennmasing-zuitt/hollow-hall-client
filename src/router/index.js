@@ -1,11 +1,11 @@
 import { createRouter, createWebHistory } from "vue-router";
-import AdminRefundsPage from "../pages/AdminRefundsPage.vue";
 import ErrorPage from "../pages/public/ErrorPage.vue";
 import NoAccessPage from "../pages/public/NoAccessPage.vue";
 import PlaceholderPage from "../pages/public/PlaceholderPage.vue";
 import { adminBookingsRoutes } from "../mods/admin-bookings/admin-bookings.routes.js";
 import { adminEnquiriesRoutes } from "../mods/admin-enquiries/admin-enquiries.routes.js";
 import { adminEventsRoutes } from "../mods/admin-events/admin-events.routes.js";
+import { adminRefundsRoutes } from "../mods/admin-refunds/admin-refunds.routes.js";
 import { accountRoutes } from "../mods/account/account.routes.js";
 import { authRoutes } from "../mods/auth/auth.routes.js";
 import { bookingsRoutes } from "../mods/bookings/bookings.routes.js";
@@ -64,13 +64,7 @@ export const routes = [
     ...adminEventsRoutes,
     ...adminBookingsRoutes,
     ...adminEnquiriesRoutes,
-    // Refunds: filter by status and retry a failed one (EBS-23).
-    {
-        path: "/admin/refunds",
-        name: "AdminRefunds",
-        component: AdminRefundsPage,
-        meta: adminMeta("Refunds"),
-    },
+    ...adminRefundsRoutes,
     // Organiser Reports and Settings (EBS-44): the menu shows them, the pages are not built.
     // TODO(EBS-44): replace each placeholder when its page and backend exist.
     {

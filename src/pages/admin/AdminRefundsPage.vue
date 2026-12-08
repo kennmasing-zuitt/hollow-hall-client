@@ -5,20 +5,20 @@
     // so the page keeps asking quietly while any refund is pending.
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { useRoute, useRouter } from "vue-router";
-    import AdminRefundRow from "../components/admin/AdminRefundRow.vue";
-    import AdminStatusFilter from "../components/ui/AdminStatusFilter.vue";
-    import ListPagination from "../components/ui/ListPagination.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { notify } from "../lib/notify.js";
-    import { listAdminRefunds, retryRefund } from "../services/adminRefunds.js";
+    import AdminRefundRow from "../../mods/admin-refunds/components/AdminRefundRow.vue";
+    import AdminStatusFilter from "../../components/ui/AdminStatusFilter.vue";
+    import ListPagination from "../../components/ui/ListPagination.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { notify } from "../../lib/notify.js";
+    import { listAdminRefunds, retryRefund } from "../../mods/admin-refunds/admin-refunds.api.js";
     import {
         STATUS_FILTERS,
         parseRefundsQuery,
         refundFilterLabel,
         toRefundsQuery,
-    } from "../utils/adminRefunds.js";
+    } from "../../mods/admin-refunds/lib/adminRefunds.js";
 
     const POLL_MS = 3000;
     const MAX_POLLS = 20; // then stop asking until the organiser does something
