@@ -128,12 +128,7 @@ describe("GET /bookings", () => {
         const response = await list();
         expect(response.status).toBe(200);
         expect(refs(response)).toEqual(
-            expect.arrayContaining([
-                "HB-260418-0731",
-                "HB-251120-0210",
-                "HB-260418-0520",
-                "HB-260509-0214",
-            ]),
+            expect.arrayContaining(["HB-260418-0731", "HB-251120-0210", "HB-260418-0520"]),
         );
         // Still processing or not paid: not a ticket yet, so not in the list (but open by reference).
         expect(refs(response)).not.toContain("HB-260418-0915");

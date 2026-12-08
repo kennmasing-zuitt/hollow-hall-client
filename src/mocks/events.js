@@ -297,8 +297,8 @@ export const mockEvents = [
         status: "scheduled",
         soldOut: false,
         pick: false,
-        // TODO(EBS-27): Figma shows this one as FREE. Seeded bookings and admin revenue are priced on
-        // this tier, so the free sample is "Hollow Sessions 07" below until those seeds move.
+        // Figma shows this one as FREE. No event is free: the server has no zero-price tier, so it
+        // keeps its paid tier (EBS-90).
         tiers: [ga(450)],
     },
     {
@@ -515,21 +515,6 @@ export const mockEvents = [
         soldOut: false,
         pick: false,
         tiers: [ga(2800), vip(7000)],
-    },
-    {
-        id: "18",
-        title: "Hollow Sessions 07",
-        acts: ["Reality Club", "Munimuni"],
-        venue: "The Basement, Manila",
-        city: "Manila",
-        category: "Free",
-        startsAt: daysFromNow(24, "20:00"),
-        doorsAt: daysFromNow(24, "19:00"),
-        photoId: "band",
-        status: "scheduled",
-        soldOut: false,
-        pick: false,
-        tiers: [ga(0)],
     },
     {
         id: "19",

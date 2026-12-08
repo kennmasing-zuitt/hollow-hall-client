@@ -20,7 +20,7 @@
     const priceLabel = computed(() => {
         const price = lowestPrice(props.event);
         if (price === null) return "";
-        return price === 0 ? "FREE" : `FROM ${formatPrice(price)}`;
+        return `FROM ${formatPrice(price)}`;
     });
 </script>
 

@@ -33,7 +33,7 @@
     );
     const total = computed(() => {
         if (isEnquiry.value) return "On request";
-        return props.booking.total === 0 ? "Free" : formatPrice(props.booking.total);
+        return formatPrice(props.booking.total);
     });
 </script>
 

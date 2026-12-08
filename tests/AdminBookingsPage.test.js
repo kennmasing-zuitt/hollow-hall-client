@@ -194,7 +194,9 @@ describe("Admin bookings list", () => {
         expect(enquiry.get("[data-test=row-total]").text()).toBe("On request");
         expect(enquiry.get("[data-test=row-event]").text()).toBe("SB19 · Skybox");
         expect(enquiry.get("a").attributes("href")).toBe("/admin/enquiries/ENQ-260418-0093");
-        expect(rowFor(wrapper, "HB-260509-0112").get("[data-test=row-total]").text()).toBe("Free");
+        expect(rowFor(wrapper, "HB-260509-0112").get("[data-test=row-total]").text()).toBe(
+            "₱5,000",
+        );
     });
 
     it("moves an old ?page= link to the first page and keeps no page controls", async () => {

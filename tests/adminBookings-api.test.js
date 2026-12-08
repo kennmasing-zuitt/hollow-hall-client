@@ -32,16 +32,16 @@ describe("GET /admin/bookings", () => {
 
     it("returns every buyer's bookings, 12 a page, newest first", async () => {
         await signInAdmin();
-        // 31 seeded bookings, and the Figma sample's 7 rows (one replaces a seed): 38.
+        // 30 seeded bookings, and the Figma sample's 7 rows (one replaces a seed): 37.
         const first = await list({ date: "all" });
-        expect(first).toMatchObject({ page: 1, pageSize: 12, total: 38, totalPages: 4 });
+        expect(first).toMatchObject({ page: 1, pageSize: 12, total: 37, totalPages: 4 });
         expect(first.items).toHaveLength(12);
         const second = await list({ date: "all", page: 2 });
         expect(second.items).toHaveLength(12);
         const third = await list({ date: "all", page: 3 });
         expect(third.items).toHaveLength(12);
         const fourth = await list({ date: "all", page: 4 });
-        expect(fourth.items).toHaveLength(2);
+        expect(fourth.items).toHaveLength(1);
 
         const all = [...first.items, ...second.items, ...third.items, ...fourth.items];
         const times = all.map((item) => Date.parse(item.createdAt));
@@ -135,7 +135,7 @@ describe("GET /admin/bookings", () => {
         expect(today.total).toBe(0);
         expect(week.total).toBe(7);
         expect(month.total).toBe(7);
-        expect(any.total).toBe(38);
+        expect(any.total).toBe(37);
         // Mar 30 is inside the last 7 days (Mar 27 to Apr 2).
         expect(refs(week)).toContain("HB-260509-0112");
     });
@@ -163,7 +163,7 @@ describe("GET /admin/bookings", () => {
         ]);
         expect(data.items[0].event.title).toBe("SB19 · Wakas at Simula");
         expect(data.items[2]).toMatchObject({ qty: 6, tier: { name: "Skybox" } });
-        expect(data.items[6].total).toBe(0);
+        expect(data.items[6].total).toBe(5000);
     });
 
     it("returns the all-time total and what needs a reply, whatever the filters", async () => {

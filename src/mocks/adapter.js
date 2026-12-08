@@ -37,7 +37,7 @@ import { createHold, getHold, releaseHold, resetHolds, updateHold } from "./hold
 import { createPayment, getPayment, getPaymentOptions, resetPayments } from "./payments.js";
 import { listAdminRefunds, retryAdminRefund } from "./refunds.js";
 import { NAME_MAX, EMAIL_MAX, PASSWORD_BYTES, utf8Bytes } from "../mods/auth/lib/authForm.js";
-import { paginate, searchEvents } from "../mods/events/lib/eventSearch.js";
+import { paginate, searchEvents, searchProblems } from "../mods/events/lib/eventSearch.js";
 import { fullNameOf, normalizeProfile, validateProfile } from "../mods/account/lib/profile.js";
 import { getPhoto } from "./photos.js";
 import { mockUsers, toMeUser, toPublicUser } from "./users.js";
@@ -90,6 +90,12 @@ const withPhoto = (event) => ({
 });
 
 // The pick is the team's choice, made in the organiser pages (EBS-19), not a flag on the event.
+// Like the server (publicEvent.dto.ts): a show that has started reads as "past" on its own link.
+const withServerStatus = (event) =>
+    event.status !== "cancelled" && new Date(event.startsAt).getTime() < Date.now()
+        ? { ...event, status: "past" }
+        : event;
+
 const withPick = (event) => ({ ...event, pick: event.id === pickedPublicId() });
 
 // Listings, search and Home leave out events the organiser set to Unlisted (EBS-21). Their own
@@ -467,11 +473,13 @@ const routes = [
     // Upcoming events, earliest first. Paged /events (12 per page) is the Events list ticket.
     { method: "get", path: /^\/events$/, handle: () => [200, upcomingEvents().map(withPhoto)] },
     // Search, filters and paging for the Events list (12 per page). Must stay before /events/:id.
-    // TODO(EBS-5): the path, the query names and the envelope are guesses until the backend exists.
+    // Same envelope and 422 as hollow-hall-server v1.3.0.
     {
         method: "get",
         path: /^\/events\/search$/,
         handle: ({ query }) => {
+            const errors = searchProblems(query);
+            if (Object.keys(errors).length) return [422, { message: VALIDATION_MESSAGE, errors }];
             const result = paginate(
                 searchEvents(listed().map(withPick), query, new Date()),
                 query.page,
@@ -504,7 +512,7 @@ const routes = [
             // Events that only exist for a booking (EBS-42) are found by their link too.
             const event = [...mockEvents, ...bookingOnlyEvents].find((e) => e.id === id);
             return event
-                ? [200, withPhoto(withPick(event))]
+                ? [200, withPhoto(withPick(withServerStatus(event)))]
                 : [404, { message: "Event not found." }];
         },
     },

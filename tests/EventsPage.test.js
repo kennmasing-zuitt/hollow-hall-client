@@ -116,7 +116,9 @@ describe("EventsPage head (EBS-30)", () => {
     });
 
     it("CLEAR goes to ?when=any and drops the other filters and the search text", async () => {
-        const { wrapper, router } = await mountEvents("/events?q=ben&price=free&category=OPM");
+        const { wrapper, router } = await mountEvents(
+            "/events?q=ben&price=under-1000&category=OPM",
+        );
         await wrapper.get(".filter-clear").trigger("click");
         await flushPromises();
         expect(router.currentRoute.value.query).toEqual({ when: "any" });
@@ -225,14 +227,14 @@ describe("EventsPage filters", () => {
 
     it("PRICE and CATEGORY chips set the URL and filter the list", async () => {
         const { wrapper, router } = await mountEvents("/events?when=any");
-        await wrapper.get("#filter-price").setValue("free");
+        await wrapper.get("#filter-price").setValue("under-1000");
         await flushPromises();
-        expect(router.currentRoute.value.query).toEqual({ when: "any", price: "free" });
-        const free = live(find({ when: "any", price: "free" }));
-        expect(free.length).toBeGreaterThan(0);
-        expect(hrefs(wrapper)).toEqual(free.map((event) => `/events/${event.id}`));
+        expect(router.currentRoute.value.query).toEqual({ when: "any", price: "under-1000" });
+        const cheap = live(find({ when: "any", price: "under-1000" }));
+        expect(cheap.length).toBeGreaterThan(0);
+        expect(hrefs(wrapper)).toEqual(cheap.map((event) => `/events/${event.id}`));
         expect(flat(wrapper.get("#filter-price").element.parentElement.textContent)).toContain(
-            "Price: Free ▾",
+            "Price: Under ₱1,000 ▾",
         );
 
         await wrapper.get("#filter-price").setValue("");

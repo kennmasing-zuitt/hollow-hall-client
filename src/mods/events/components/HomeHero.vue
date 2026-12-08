@@ -51,7 +51,7 @@
                     <time :datetime="event.doorsAt">{{ formatTime(event.doorsAt) }}</time>
                 </StatBlock>
                 <StatBlock v-if="price !== null" label="From">
-                    {{ price > 0 ? formatPrice(price) : "Free" }}
+                    {{ formatPrice(price) }}
                 </StatBlock>
                 <StatBlock label="Venue" quiet>{{ venueName }}</StatBlock>
             </div>

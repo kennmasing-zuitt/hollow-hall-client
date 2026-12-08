@@ -15,7 +15,6 @@
         const amount = formatPrice(total);
         if (status === "pending") return `${amount} · payment being checked`;
         if (status === "failed") return "Not paid";
-        if (!(total > 0)) return "Free";
         const parts = [amount, payment.method];
         if (status === "confirmed" && payment.verifiedAt)
             parts.push(formatPaidDate(payment.verifiedAt));

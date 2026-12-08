@@ -68,11 +68,6 @@ describe("BookingRow", () => {
         expect(html.indexOf("booking-status")).toBeLessThan(html.indexOf("booking-row-price"));
     });
 
-    it("shows Free for a booking of nothing", async () => {
-        const wrapper = await render({ ...booking, total: 0 });
-        expect(wrapper.get(".booking-row-price").text()).toBe("Free");
-    });
-
     it("links to the booking details", async () => {
         const wrapper = await render();
         expect(wrapper.find("a").attributes("href")).toBe("/bookings/HB-260418-0731");
@@ -98,8 +93,8 @@ describe("bookingTitle", () => {
         expect(bookingTitle({ title: "SB19 · Wakas at Simula", acts: ["SB19"] })).toBe(
             "SB19 · Wakas at Simula",
         );
-        expect(bookingTitle({ title: "Hollow Sessions: Open Mic", acts: [] })).toBe(
-            "Hollow Sessions: Open Mic",
+        expect(bookingTitle({ title: "Hollow Sessions: Lounge", acts: [] })).toBe(
+            "Hollow Sessions: Lounge",
         );
         expect(bookingTitle({ title: "SB19", acts: [] })).toBe("SB19");
     });

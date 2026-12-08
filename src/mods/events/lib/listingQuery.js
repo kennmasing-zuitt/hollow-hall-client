@@ -17,7 +17,6 @@ export const WHEN_OPTIONS = [
 
 export const PRICE_OPTIONS = [
     { value: "", label: "Any price" },
-    { value: "free", label: "Free" },
     { value: "under-1000", label: "Under ₱1,000" },
     { value: "1000-3000", label: "₱1,000 to ₱3,000" },
     { value: "3000-plus", label: "Over ₱3,000" },

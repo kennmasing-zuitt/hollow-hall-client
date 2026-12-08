@@ -68,9 +68,8 @@
                 </RouterLink>
             </template>
             <template v-else>
-                <span v-if="tier.price === 0" class="tier-price mono">Free</span>
                 <PriceText
-                    v-else-if="Number.isFinite(tier.price)"
+                    v-if="Number.isFinite(tier.price)"
                     class="tier-price"
                     :amount="tier.price"
                 />

@@ -14,8 +14,10 @@
 
     const photo = computed(() => props.event.photo ?? null);
     const cancelled = computed(() => isCancelled(props.event));
+    // A past event can't be booked: no CHOOSE TICKETS link, as for a cancelled one.
+    const past = computed(() => props.event.status === "past");
     const lines = computed(() => splitTitle(props.event.title));
-    // TODO(EBS-31): `organiser` is a guess until the API sends it. No text when it is missing.
+    // The server sends `organiser` (hollow-hall-server v1.3.0). No text when it is missing.
     const organiser = computed(() => props.event.organiser || "");
 
     // Smooth scroll, unless the visitor asked for less motion. Focus lands on the panel.
@@ -70,7 +72,7 @@
                 </template>
             </h1>
             <TextLink
-                v-if="!cancelled"
+                v-if="!cancelled && !past"
                 class="poster-choose"
                 :href="`#${panelId}`"
                 @click="toPanel"

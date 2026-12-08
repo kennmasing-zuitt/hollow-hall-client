@@ -41,26 +41,9 @@ const PAST_EVENTS = [
     },
 ];
 
-// The Figma demo set for My bookings (EBS-42): a free show for the first user, so the list has a
-// "Free" row and a booking that can still be cancelled in the app. Not in mockEvents either.
-// TODO(EBS-42): `organiserName` and `doorsLabel` are guesses until the API has them.
-const EXTRA_EVENTS = [
-    {
-        id: "extra-1",
-        title: "Hollow Sessions: Open Mic",
-        acts: [],
-        venue: "Hollow Hall · Lounge, Makati",
-        startsAt: daysFromNow(23, "20:00"),
-        doorsAt: daysFromNow(23, "19:00"),
-        doorsLabel: "Doors",
-        organiserName: "Hollow Hall",
-        tiers: [{ id: "free", name: "Free admission", price: 0, inclusions: [] }],
-    },
-];
-
 // Events that only exist for a booking (not listed in Events or Home). GET /events/:id still
 // opens them, so Getting there on a booking works for these too.
-export const bookingOnlyEvents = [...PAST_EVENTS, ...EXTRA_EVENTS];
+export const bookingOnlyEvents = [...PAST_EVENTS];
 
 // What a seeded booking is made from:
 // [ref, event id, tier id, qty, status, payment ref, buyer, days ago].
@@ -137,8 +120,6 @@ const SEEDS = [
         guest("Lia Ocampo", "lia.ocampo@example.com"),
         0.03,
     ],
-    // The Figma demo booking of a free show (EBS-42), the second row of My bookings.
-    ["HB-260509-0214", "extra-1", "free", 2, "confirmed", "0214 0509", 0],
     // Guest buyers for the organiser Bookings page (EBS-15). Booked from today to 45 days ago.
     [
         "HB-261202-1204",
@@ -432,7 +413,7 @@ function build({
         confirmAt,
         // Cancel and refund (EBS-22). `refundAt` and `failRefund` are server-only.
         cancelledAt: cancelled ? createdAt : null,
-        // A free booking has nothing to refund, so it has no refund at all.
+        // A booking with nothing paid has nothing to refund, so it has no refund record.
         refund:
             cancelled && total > 0
                 ? {
@@ -613,7 +594,7 @@ export function cancelBooking(ref, user) {
     const at = new Date(now).toISOString();
     booking.status = "cancelled";
     booking.cancelledAt = at;
-    // Nothing was paid for a free booking, so there is nothing to refund.
+    // A booking with nothing paid has nothing to refund.
     booking.refund =
         booking.total > 0
             ? {
