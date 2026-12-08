@@ -189,14 +189,17 @@ describe("PUT /holds/:id", () => {
         expect(again.data.hold.total).toBe(2 * 2500 + 12500);
     });
 
-    it("allows an empty list: no lines and a total of 0", async () => {
+    it("refuses an edit that leaves no tickets, as the server does, and keeps the hold", async () => {
         const hold = await makeHold();
-        const { status, data } = await put(hold.id, []);
-        expect(status).toBe(200);
-        expect(data.hold.items).toEqual([]);
-        expect(data.hold.lines).toEqual([]);
-        expect(data.hold.total).toBe(0);
-        expect(data.hold.qty).toBe(0);
+        for (const lines of [[], [{ tierId: "ga", qty: 0 }]]) {
+            const { status, data } = await put(hold.id, lines);
+            expect(status).toBe(422);
+            expect(data.message).toBe("Choose between 1 and 6 tickets.");
+            expect(data.errors.qty).toBe("Choose between 1 and 6 tickets.");
+        }
+        const again = await api.get(`/holds/${hold.id}`);
+        expect(again.data.hold.qty).toBe(1);
+        expect(again.data.hold.total).toBe(2500);
     });
 
     it("edits 1 to 6 tickets, and answers 422 for a seventh", async () => {

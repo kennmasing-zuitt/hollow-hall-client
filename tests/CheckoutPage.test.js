@@ -208,13 +208,19 @@ describe("CheckoutPage changing the tickets", () => {
         expect(vip.get("[aria-label^='Fewer']").attributes("disabled")).toBeUndefined();
     });
 
-    it("shows a total of 0 and turns CONTINUE off when every ticket is taken out", async () => {
+    it("keeps 1 ticket when the last one is taken out: the server answers 422 and the page rolls back", async () => {
+        vi.spyOn(api, "put");
         const { wrapper } = await open("/events/1/checkout?lines=ga:1");
         await stepperOf(wrapper, "General admission").get("[aria-label^='Fewer']").trigger("click");
         await flushPromises();
-        expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(0));
-        expect(wrapper.find("[data-test=summary-panel] .ts-line").exists()).toBe(false);
-        expect(wrapper.get(".btn-primary").attributes("disabled")).toBeDefined();
+        expect(holdPuts()).toHaveLength(1);
+        expect(holdPuts()[0][1]).toEqual({ lines: [] });
+        await expect(api.put.mock.results[0].value).rejects.toMatchObject({
+            response: { status: 422, data: { message: "Choose between 1 and 6 tickets." } },
+        });
+        expect(valueOf(stepperOf(wrapper, "General admission"))).toBe("1");
+        expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(2500));
+        expect(wrapper.get(".btn-primary").attributes("disabled")).toBeUndefined();
     });
 
     it("puts the steppers back and says so when the server refuses", async () => {

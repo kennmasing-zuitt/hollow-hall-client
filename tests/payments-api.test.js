@@ -3,7 +3,7 @@ import { api } from "../src/api.js";
 import { setMockPaymentProvider } from "../src/mocks/payments.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { createCardToken } from "../src/mods/payments/lib/provider.js";
-import { createHold, fetchHold, updateHold } from "../src/mods/checkout/checkout.api.js";
+import { createHold, fetchHold } from "../src/mods/checkout/checkout.api.js";
 import {
     fetchPayment,
     fetchPaymentOptions,
@@ -94,24 +94,6 @@ describe("starting a payment", () => {
         const hold = await makeHold();
         await api.delete(`/holds/${hold.id}`);
         expect(await status(startPayment(hold.id, { method: "gcash" }))).toBe(410);
-    });
-});
-
-describe("an empty hold", () => {
-    it("cannot be paid for: 422 and no payment or booking", async () => {
-        const hold = await makeHold();
-        await updateHold(hold.id, []);
-        expect(await status(startPayment(hold.id, { method: "gcash" }))).toBe(422);
-        try {
-            await startPayment(hold.id, { method: "gcash" });
-        } catch (error) {
-            expect(error.response.data.message).toBe("Choose at least one ticket.");
-        }
-        expect((await fetchHold(hold.id)).status).toBe("active");
-        const list = await api.get("/bookings");
-        // The only free booking is the seeded Figma demo one (EBS-42).
-        const free = list.data.bookings.filter((b) => b.total === 0).map((b) => b.ref);
-        expect(free).toEqual(["HB-260509-0214"]);
     });
 });
 
