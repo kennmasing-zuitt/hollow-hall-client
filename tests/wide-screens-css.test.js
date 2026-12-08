@@ -118,7 +118,7 @@ describe("wide-screen page container", () => {
             ["pages/CheckoutPage.vue", ".checkout-grid"],
             ["pages/VipTicketsPage.vue", ".vip-tickets-body"],
             ["pages/EnquiryPage.vue", ".enquiry-grid"],
-            ["pages/BookingDetailPage.vue", ".booking-detail-body"],
+            ["pages/account/BookingDetailPage.vue", ".booking-detail-body"],
         ]) {
             expect(read(file), file).toMatch(
                 new RegExp(

@@ -1,9 +1,9 @@
 <script setup>
     // The ORDER rows on the booking details page (Figma 51-1306): label left, value right.
     import { computed } from "vue";
-    import VipInclusions from "../confirmation/VipInclusions.vue";
-    import RefundStatus from "./RefundStatus.vue";
-    import { formatDateTime, formatPaidDate, formatPrice } from "../../lib/format.js";
+    import VipInclusions from "./VipInclusions.vue";
+    import RefundStatus from "../../../components/bookings/RefundStatus.vue";
+    import { formatDateTime, formatPaidDate, formatPrice } from "../../../lib/format.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },

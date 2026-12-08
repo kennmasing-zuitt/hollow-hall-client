@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildIcs } from "../src/utils/calendar.js";
+import { buildIcs } from "../src/mods/bookings/lib/calendar.js";
 
 const event = {
     id: "1",

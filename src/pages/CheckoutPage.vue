@@ -17,7 +17,7 @@
         ORDER_MAX,
         parseLines,
         ticketCount,
-    } from "../utils/booking.js";
+    } from "../mods/bookings/lib/booking.js";
     import { clockOffset } from "../utils/hold.js";
 
     const route = useRoute();

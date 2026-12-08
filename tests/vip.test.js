@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mockEvents } from "../src/mocks/events.js";
-import { orderedTiers } from "../src/utils/booking.js";
+import { orderedTiers } from "../src/mods/bookings/lib/booking.js";
 import {
     backLabel,
     compareRows,

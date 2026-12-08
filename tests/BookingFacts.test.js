@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import BookingFacts from "../src/components/confirmation/BookingFacts.vue";
+import BookingFacts from "../src/mods/bookings/components/BookingFacts.vue";
 import { createBooking } from "../src/mocks/bookings.js";
 import { mockUsers } from "../src/mocks/users.js";
 

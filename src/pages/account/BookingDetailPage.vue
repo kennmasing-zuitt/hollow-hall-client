@@ -1,16 +1,16 @@
 <script setup>
     import { computed, nextTick, ref } from "vue";
     import { RouterLink, useRoute } from "vue-router";
-    import BookingActions from "../components/bookings/BookingActions.vue";
-    import BookingManage from "../components/bookings/BookingManage.vue";
-    import BookingOrder from "../components/bookings/BookingOrder.vue";
-    import BookingTicket from "../components/bookings/BookingTicket.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import TextLink from "../components/ui/TextLink.vue";
-    import { formatPrice } from "../lib/format.js";
-    import { useBookingPoll } from "../utils/useBookingPoll.js";
+    import BookingActions from "../../mods/bookings/components/BookingActions.vue";
+    import BookingManage from "../../mods/bookings/components/BookingManage.vue";
+    import BookingOrder from "../../mods/bookings/components/BookingOrder.vue";
+    import BookingTicket from "../../mods/bookings/components/BookingTicket.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import TextLink from "../../components/ui/TextLink.vue";
+    import { formatPrice } from "../../lib/format.js";
+    import { useBookingPoll } from "../../mods/bookings/composables/useBookingPoll.js";
 
     // One booking, opened from My bookings. The only input is the reference in the address;
     // everything shown is what the server says now, and a pending booking updates by itself.

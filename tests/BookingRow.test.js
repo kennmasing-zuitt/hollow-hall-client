@@ -1,8 +1,8 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import BookingRow from "../src/components/bookings/BookingRow.vue";
-import BookingStatus from "../src/components/confirmation/BookingStatus.vue";
-import { bookingHeadline, bookingTitle } from "../src/utils/myBookings.js";
+import BookingRow from "../src/mods/bookings/components/BookingRow.vue";
+import BookingStatus from "../src/mods/bookings/components/BookingStatus.vue";
+import { bookingHeadline, bookingTitle } from "../src/mods/bookings/lib/myBookings.js";
 import { createTestApp } from "./helpers.js";
 
 const booking = {

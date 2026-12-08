@@ -1,5 +1,5 @@
 // Booking requests. Everything goes through the single API client.
-import { api } from "../api.js";
+import { api } from "../../api.js";
 
 // The booking as the server reports it now. `status` is "pending" (payment being checked),
 // "confirmed", "failed" or "cancelled". `qrCode` is the text the gate code is drawn from; the

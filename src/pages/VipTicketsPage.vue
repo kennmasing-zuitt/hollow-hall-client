@@ -6,7 +6,12 @@
     import VipGate from "../components/vip/VipGate.vue";
     import VipPerkThumbs from "../components/vip/VipPerkThumbs.vue";
     import VipSummary from "../components/vip/VipSummary.vue";
-    import { clampQty, isSelectable, maxQtyFor, tierAvailability } from "../utils/booking.js";
+    import {
+        clampQty,
+        isSelectable,
+        maxQtyFor,
+        tierAvailability,
+    } from "../mods/bookings/lib/booking.js";
     import { useVipEvent } from "../utils/useVipEvent.js";
     import { resolveVipTierId, stripLine, tierNumber, vipTiers } from "../utils/vip.js";
 

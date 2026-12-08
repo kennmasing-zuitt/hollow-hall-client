@@ -1,5 +1,5 @@
 // Pure helpers for choosing tickets on the event page.
-import { formatDate, formatMonthDay } from "../lib/format.js";
+import { formatDate, formatMonthDay } from "../../../lib/format.js";
 
 export const MIN_QTY = 1;
 export const MAX_QTY = 6;

@@ -6,15 +6,12 @@ import AdminBookingsPage from "../pages/AdminBookingsPage.vue";
 import AdminEnquiriesPage from "../pages/AdminEnquiriesPage.vue";
 import AdminEventsPage from "../pages/AdminEventsPage.vue";
 import AdminRefundsPage from "../pages/AdminRefundsPage.vue";
-import BookingDetailPage from "../pages/BookingDetailPage.vue";
 import CheckoutPage from "../pages/CheckoutPage.vue";
-import ConfirmationPage from "../pages/ConfirmationPage.vue";
 import EnquiryPage from "../pages/EnquiryPage.vue";
 import ErrorPage from "../pages/public/ErrorPage.vue";
 import EventDetailPage from "../pages/EventDetailPage.vue";
 import EventsPage from "../pages/EventsPage.vue";
 import HomePage from "../pages/HomePage.vue";
-import MyBookingsPage from "../pages/MyBookingsPage.vue";
 import NoAccessPage from "../pages/public/NoAccessPage.vue";
 import PaymentPage from "../pages/PaymentPage.vue";
 import PlaceholderPage from "../pages/public/PlaceholderPage.vue";
@@ -23,6 +20,7 @@ import VipIndexPage from "../pages/VipIndexPage.vue";
 import VipPage from "../pages/VipPage.vue";
 import VipTicketsPage from "../pages/VipTicketsPage.vue";
 import { authRoutes } from "../mods/auth/auth.routes.js";
+import { bookingsRoutes } from "../mods/bookings/bookings.routes.js";
 import { installAuthGuard } from "./guards.js";
 
 // Route `meta` marks who may open a page: requiresAuth (signed in) or requiresAdmin (admin
@@ -92,18 +90,7 @@ export const routes = [
         component: PlaceholderPage,
         meta: { title: "Notifications", requiresAuth: true },
     },
-    {
-        path: "/my-bookings",
-        name: "MyBookings",
-        component: MyBookingsPage,
-        meta: { title: "My bookings", requiresAuth: true },
-    },
-    {
-        path: "/bookings/:ref",
-        name: "BookingDetail",
-        component: BookingDetailPage,
-        meta: { title: "Booking", requiresAuth: true },
-    },
+    ...bookingsRoutes,
     // Organiser pages (EBS-14). Only administrators may open them.
     { path: "/admin", name: "Admin", redirect: { name: "AdminEvents" } },
     {
@@ -215,14 +202,6 @@ export const routes = [
         name: "CheckoutPayment",
         component: PaymentPage,
         meta: { title: "Payment", requiresAuth: true, noFooter: true },
-    },
-    {
-        // The page after payment. It reads the booking from the server by ref.
-        // The payment step redirects here with the new ref.
-        path: "/bookings/:ref/confirmation",
-        name: "BookingConfirmation",
-        component: ConfirmationPage,
-        meta: { title: "Confirmation", requiresAuth: true },
     },
     {
         // The Skybox enquiry form. Guests sign in first, then come back here.

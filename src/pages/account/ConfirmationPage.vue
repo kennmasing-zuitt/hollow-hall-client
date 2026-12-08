@@ -1,15 +1,15 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink, useRoute } from "vue-router";
-    import BookingFacts from "../components/confirmation/BookingFacts.vue";
-    import BookingStatus from "../components/confirmation/BookingStatus.vue";
-    import ConfirmationLinks from "../components/confirmation/ConfirmationLinks.vue";
-    import VipInclusions from "../components/confirmation/VipInclusions.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { formatPrice } from "../lib/format.js";
-    import { useBookingPoll } from "../utils/useBookingPoll.js";
+    import BookingFacts from "../../mods/bookings/components/BookingFacts.vue";
+    import BookingStatus from "../../mods/bookings/components/BookingStatus.vue";
+    import ConfirmationLinks from "../../mods/bookings/components/ConfirmationLinks.vue";
+    import VipInclusions from "../../mods/bookings/components/VipInclusions.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { formatPrice } from "../../lib/format.js";
+    import { useBookingPoll } from "../../mods/bookings/composables/useBookingPoll.js";
 
     // The page after payment. The only input is the reference in the address: the status is
     // always what the server says now, so a refresh shows the same thing.

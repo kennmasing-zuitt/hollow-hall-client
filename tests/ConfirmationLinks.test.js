@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import ConfirmationLinks from "../src/components/confirmation/ConfirmationLinks.vue";
+import ConfirmationLinks from "../src/mods/bookings/components/ConfirmationLinks.vue";
 import { downloadText } from "../src/lib/download.js";
 import { createTestApp } from "./helpers.js";
 

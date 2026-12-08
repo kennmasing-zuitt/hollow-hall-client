@@ -1,7 +1,13 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { isSelectable, lineMax, MAX_QTY, orderedTiers, tierMeta } from "../../utils/booking.js";
+    import {
+        isSelectable,
+        lineMax,
+        MAX_QTY,
+        orderedTiers,
+        tierMeta,
+    } from "../../mods/bookings/lib/booking.js";
     import PriceText from "../ui/Price.vue";
     import QtyStepper from "./QtyStepper.vue";
 
