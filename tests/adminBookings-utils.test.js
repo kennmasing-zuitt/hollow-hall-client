@@ -173,7 +173,7 @@ describe("bookingDateRange (Manila days)", () => {
 
 describe("toBookingsCsv (EBS-21)", () => {
     const booking = (extra = {}) => ({
-        ref: "HB-261202-1204",
+        ref: "HHB-261202-1204",
         userId: "user-secret-id",
         status: "confirmed",
         name: "Andrea Santos",
@@ -193,7 +193,7 @@ describe("toBookingsCsv (EBS-21)", () => {
         const [header, row, end] = toBookingsCsv([booking()]).split("\r\n");
         expect(header).toBe(CSV_COLUMNS.join(","));
         expect(row).toBe(
-            "HB-261202-1204,Andrea Santos,andrea.s@example.com,SB19 · Wakas at Simula,2026-12-20 18:00,VIP standing,2,14000,Confirmed,2026-12-02 14:05",
+            "HHB-261202-1204,Andrea Santos,andrea.s@example.com,SB19 · Wakas at Simula,2026-12-20 18:00,VIP standing,2,14000,Confirmed,2026-12-02 14:05",
         );
         expect(end).toBe("");
     });

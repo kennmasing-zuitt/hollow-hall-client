@@ -1,7 +1,6 @@
 <script setup>
     // The three links under the VIEW MY TICKETS button (Figma 42-1034, 43-1125).
     import { computed } from "vue";
-    import { notify } from "../../../lib/notify.js";
     import { buildIcs } from "../lib/calendar.js";
     import { downloadText } from "../../../lib/download.js";
     import TextLink from "../../../components/ui/TextLink.vue";
@@ -16,7 +15,8 @@
         hash: "#getting-here",
     }));
 
-    // TODO(EBS-41): replace with the calendar file made by the server when the API has one.
+    // The server has no calendar file: this one is built here from the event it sent.
+    // TODO(EBS-91): Kenneth confirms the calendar stays browser-made.
     function addToCalendar() {
         downloadText(
             `${props.booking.ref}.ics`,
@@ -24,17 +24,13 @@
             "text/calendar;charset=utf-8",
         );
     }
-
-    // TODO(EBS-41): the real PDF ticket needs the backend. Until then this only says so.
-    function downloadPdf() {
-        notify().open({ type: "info", message: "PDF tickets are coming soon" });
-    }
 </script>
 
 <template>
     <div class="confirmation-links" data-test="confirmation-links">
         <TextLink @click="addToCalendar">Add to calendar</TextLink>
-        <TextLink @click="downloadPdf">Download PDF</TextLink>
+        <!-- The server has no PDF ticket (no contract), so this stays off. -->
+        <TextLink disabled data-test="download-pdf">Download PDF</TextLink>
         <TextLink :to="gettingThere">Getting there</TextLink>
     </div>
 </template>

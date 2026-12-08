@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import BookingRow from "../src/mods/bookings/components/BookingRow.vue";
 import BookingStatus from "../src/mods/bookings/components/BookingStatus.vue";
 import { bookingHeadline, bookingTitle } from "../src/mods/bookings/lib/myBookings.js";
-import { createTestApp } from "./helpers.js";
+import { bookingLine, createTestApp } from "./helpers.js";
 
 const booking = {
-    ref: "HB-260418-0731",
+    ref: "HHB-260418-0731",
     status: "confirmed",
     event: {
         id: "1",
@@ -17,7 +17,7 @@ const booking = {
         doorsAt: "2026-04-18T15:00:00+08:00",
         doorsLabel: "Gates",
     },
-    tier: { id: "ga", name: "General admission" },
+    items: [bookingLine()],
     qty: 1,
     total: 2500,
 };
@@ -36,16 +36,18 @@ describe("BookingRow", () => {
         expect(wrapper.get(".booking-row-date").text()).toBe("APR18SAT");
         expect(wrapper.get(".booking-row-title").text()).toBe("SB19 · Wakas at Simula");
         const lines = wrapper.findAll(".booking-row-line");
-        expect(lines).toHaveLength(2);
+        expect(lines).toHaveLength(1);
         expect(lines[0].text()).toContain("SMDC Festival Grounds, Parañaque · Gates 15:00 PHT");
-        expect(lines[1].text()).toBe("1 × General admission");
+        const tickets = wrapper.findAll("[data-test=booking-line]");
+        expect(tickets).toHaveLength(1);
+        expect(tickets[0].text()).toMatch(/^GA1 × General admission₱[\d,]+ each₱[\d,]+$/);
     });
 
     it("does not show the order reference, only to screen readers", async () => {
         const wrapper = await render();
-        expect(wrapper.findAll(".booking-row-line").some((l) => /HB-/.test(l.text()))).toBe(false);
+        expect(wrapper.findAll(".booking-row-line").some((l) => /HHB-/.test(l.text()))).toBe(false);
         const hidden = wrapper.findAll(".visually-hidden").map((e) => e.text());
-        expect(hidden.some((t) => t.includes("HB-260418-0731"))).toBe(true);
+        expect(hidden.some((t) => t.includes("HHB-260418-0731"))).toBe(true);
     });
 
     it("says Doors unless the event says Gates, and falls back to the start time", async () => {
@@ -70,7 +72,7 @@ describe("BookingRow", () => {
 
     it("links to the booking details", async () => {
         const wrapper = await render();
-        expect(wrapper.find("a").attributes("href")).toBe("/bookings/HB-260418-0731");
+        expect(wrapper.find("a").attributes("href")).toBe("/bookings/HHB-260418-0731");
     });
 
     it("does not make the status a live region", async () => {

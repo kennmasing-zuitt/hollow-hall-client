@@ -10,7 +10,7 @@ import {
     qrSize,
 } from "../src/mods/bookings/lib/qr.js";
 
-const PAYLOAD = "HHB1:HB-260418-0731";
+const PAYLOAD = "HHB1:HHB-260418-0731";
 
 // WCAG relative luminance and contrast ratio of two #rrggbb colours.
 function luminance(hex) {
@@ -50,7 +50,7 @@ describe("qrMatrix", () => {
 
     it("gives the same grid for the same text and a different one for other text", () => {
         expect(qrMatrix(PAYLOAD)).toEqual(matrix);
-        expect(qrMatrix("HHB1:HB-260418-0802")).not.toEqual(matrix);
+        expect(qrMatrix("HHB1:HHB-260418-0802")).not.toEqual(matrix);
     });
 });
 
@@ -67,12 +67,12 @@ describe("qrPath", () => {
 });
 
 describe("BookingQr", () => {
-    const wrapper = mount(BookingQr, { props: { payload: PAYLOAD, reference: "HB-260418-0731" } });
+    const wrapper = mount(BookingQr, { props: { payload: PAYLOAD, reference: "HHB-260418-0731" } });
     const svg = wrapper.get("svg");
 
     it("is an image with a label that has the reference", () => {
         expect(svg.attributes("role")).toBe("img");
-        expect(svg.attributes("aria-label")).toBe("Booking QR code for HB-260418-0731");
+        expect(svg.attributes("aria-label")).toBe("Booking QR code for HHB-260418-0731");
     });
 
     it("has a quiet zone in the viewBox, crisp edges and one path", () => {

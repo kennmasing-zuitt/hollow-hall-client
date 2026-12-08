@@ -61,12 +61,12 @@ describe("validateEnquiry", () => {
 });
 
 describe("enquiryRef", () => {
-    it("is ENQ-YYMMDD-NNNN", () => {
-        expect(enquiryRef("2026-04-18T20:00:00+08:00", 93)).toBe("ENQ-260418-0093");
+    it("is HHE-YYMMDD-NNNN", () => {
+        expect(enquiryRef("2026-04-18T20:00:00+08:00", 93)).toBe("HHE-260418-0093");
     });
 
     it("uses the event date in Manila time", () => {
         // 17:00 UTC on Apr 17 is already Apr 18 in Manila.
-        expect(enquiryRef("2026-04-17T17:00:00Z", 1)).toBe("ENQ-260418-0001");
+        expect(enquiryRef("2026-04-17T17:00:00Z", 1)).toBe("HHE-260418-0001");
     });
 });

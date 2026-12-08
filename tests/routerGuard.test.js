@@ -42,7 +42,7 @@ describe("router guard", () => {
 
     it("a guest opening a booking confirmation lands on sign-in and keeps the link", async () => {
         const { router } = await createTestApp({ guard: true });
-        const path = "/bookings/HB-260418-0731/confirmation";
+        const path = "/bookings/HHB-260418-0731/confirmation";
         const route = await go(router, path);
         expect(route.name).toBe("SignIn");
         expect(route.query.redirect).toBe(path);
@@ -50,7 +50,7 @@ describe("router guard", () => {
 
     it("a guest opening booking details lands on sign-in and keeps the link", async () => {
         const { router } = await createTestApp({ guard: true });
-        const path = "/bookings/HB-260418-0731";
+        const path = "/bookings/HHB-260418-0731";
         const route = await go(router, path);
         expect(route.name).toBe("SignIn");
         expect(route.query.redirect).toBe(path);
@@ -74,9 +74,9 @@ describe("router guard", () => {
         "/admin/events",
         "/admin/events/a1/details",
         "/admin/bookings",
-        "/admin/bookings/HB-260418-0731",
+        "/admin/bookings/HHB-260418-0731",
         "/admin/enquiries",
-        "/admin/enquiries/ENQ-261202-0079",
+        "/admin/enquiries/HHE-261202-0079",
         "/admin/reports",
         "/admin/settings",
     ]) {

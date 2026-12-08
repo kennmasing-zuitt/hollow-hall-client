@@ -2,19 +2,32 @@
 import { api } from "../../api.js";
 
 // The booking as the server reports it now. `status` is "pending" (payment being checked),
-// "confirmed", "failed" or "cancelled". `qrCode` is the text the gate code is drawn from; the
-// server builds it from the booking reference only. Rejects with 404 when there is no such booking for this user.
-// TODO(EBS-11): the path and the booking shape are guesses until the backend exists.
+// "confirmed", "failed" or "cancelled". `items` holds one line per tier bought. `qrCode`
+// (HHB1:<ref>.<secret>) is on this read only, for the owner of a confirmed booking: it is drawn
+// as it comes and never built here. Rejects with 404 when there is no such booking for this
+// user (also for a malformed reference).
 export async function fetchBooking(ref) {
     const { data } = await api.get(`/bookings/${encodeURIComponent(ref)}`);
     return data.booking;
 }
 
-// The signed-in user's bookings, all statuses. The server returns only this user's.
-// TODO(EBS-12): the path and the response shape are guesses until the backend exists.
+// The signed-in user's bookings: confirmed and cancelled ones, newest first, only this user's.
+// The server sends them in pages ({ bookings, page, pageSize, total, totalPages }); every page is
+// read, up to MAX_PAGES. A row never has a `qrCode`.
+const PAGE_SIZE = 100;
+const MAX_PAGES = 20;
+
 export async function fetchMyBookings() {
-    const { data } = await api.get("/bookings");
-    return data.bookings;
+    const bookings = [];
+    let page = 1;
+    let more = true;
+    while (more) {
+        const { data } = await api.get("/bookings", { params: { page, limit: PAGE_SIZE } });
+        bookings.push(...(data.bookings ?? []));
+        more = page < (Number(data.totalPages) || 1) && page < MAX_PAGES;
+        page += 1;
+    }
+    return bookings;
 }
 
 // Cancels the whole booking and starts the refund. No body: there is no partial cancel.

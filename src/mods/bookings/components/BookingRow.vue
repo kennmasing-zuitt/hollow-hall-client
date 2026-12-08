@@ -3,6 +3,7 @@
     // booking details.
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
+    import BookingLines from "./BookingLines.vue";
     import BookingStatus from "./BookingStatus.vue";
     import { formatPrice, formatTime } from "../../../lib/format.js";
     import { bookingTitle, dateBadge } from "../lib/myBookings.js";
@@ -39,9 +40,7 @@
                 </span>
                 {{ venueLine }}
             </p>
-            <p class="mono booking-row-line booking-row-tickets">
-                {{ booking.qty }} × {{ booking.tier.name }}
-            </p>
+            <BookingLines class="mono booking-row-tickets" :booking="booking" compact />
             <!-- The reference is not shown in the list (Figma). Screen readers still get it. -->
             <span class="visually-hidden">Order {{ booking.ref }}</span>
         </div>
@@ -104,7 +103,7 @@
         color: var(--ah-ash);
     }
     .booking-row-tickets {
-        margin-top: 4px;
+        margin-top: 8px;
         color: var(--ah-bone);
     }
     .booking-row-end,

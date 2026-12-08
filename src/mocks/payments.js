@@ -8,6 +8,7 @@
 //
 // TODO(EBS-20): paths, field names and the payment shape are guesses until the backend exists.
 import { createBooking } from "./bookings.js";
+import { nextRef } from "./refs.js";
 import { findHold, holdStatus, markHoldPaid } from "./holds.js";
 
 const STORAGE_KEY = "hh-mock-payments";
@@ -87,7 +88,12 @@ function settle(payment) {
         payment.status = "failed";
     } else {
         const hold = findHold(payment.holdId, { id: payment.userId });
-        const booking = createBooking({ hold, userId: payment.userId, status: "pending" });
+        const booking = createBooking({
+            hold,
+            userId: payment.userId,
+            status: "pending",
+            paymentRef: payment.ref,
+        });
         markHoldPaid(hold);
         payment.status = "succeeded";
         payment.bookingRef = booking.ref;
@@ -154,7 +160,10 @@ export function createPayment(holdId, body, user) {
         method,
         status: "processing",
         amount: hold.total,
-        ref: `HP-${randomPart(6).toUpperCase()}`,
+        ref: nextRef(
+            "HHP",
+            load().map((p) => p.ref),
+        ),
         failureCode: failureFor({ ...body, method, token: String(body?.token ?? "") }),
         settleAt: Date.now() + SETTLE_MS,
     };

@@ -67,7 +67,7 @@ describe("starting a payment", () => {
             status: "processing",
             amount: hold.total,
         });
-        expect(payment.ref).toMatch(/^HP-/);
+        expect(payment.ref).toMatch(/^HHP-/);
         expect(payment.failureCode).toBeUndefined();
         expect(payment.bookingRef).toBeUndefined();
     });
@@ -113,7 +113,12 @@ describe("finishing a payment", () => {
         const { booking } = (await api.get(`/bookings/${done.bookingRef}`)).data;
         expect(booking.total).toBe(hold.total);
         expect(booking.total).toBe(2 * 12500 + 2 * 2500);
-        expect(booking.items).toEqual(hold.items);
+        // Every tier of the hold, with the price it was bought at.
+        expect(booking.items.map(({ tierId, name, qty }) => ({ tierId, name, qty }))).toEqual(
+            hold.items,
+        );
+        expect(booking.items.map((line) => line.lineTotal)).toEqual([2 * 12500, 2 * 2500]);
+        expect(booking.items.reduce((sum, line) => sum + line.lineTotal, 0)).toBe(booking.total);
     });
 
     it("succeeds after about 1.5 seconds and makes a pending booking", async () => {
@@ -124,7 +129,7 @@ describe("finishing a payment", () => {
         vi.setSystemTime(Date.now() + 1600);
         const done = await fetchPayment(started.id);
         expect(done.status).toBe("succeeded");
-        expect(done.bookingRef).toMatch(/^HB-/);
+        expect(done.bookingRef).toMatch(/^HHB-\d{6}-\d{4,}$/);
         expect((await fetchHold(hold.id)).status).toBe("paid");
 
         // Confirmed only after the server checks the payment (FE-011).

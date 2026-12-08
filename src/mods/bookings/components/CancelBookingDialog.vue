@@ -3,6 +3,7 @@
     // pattern as admin/CancelEventDialog. There is no quantity control: it is all or nothing.
     import { computed, onMounted, ref } from "vue";
     import { formatPrice } from "../../../lib/format.js";
+    import { linesText } from "../lib/lines.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },
@@ -14,7 +15,7 @@
     const root = ref(null);
     const title = ref(null);
 
-    const tickets = computed(() => `${props.booking.qty} × ${props.booking.tier.name}`);
+    const tickets = computed(() => linesText(props.booking));
     const refund = computed(() =>
         props.booking.total > 0
             ? `Refund: ${formatPrice(props.booking.total)}.`

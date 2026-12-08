@@ -369,14 +369,14 @@ describe("PaymentPage paying", () => {
         const status = wrapper.get("[role=status]");
         expect(status.text()).toContain("Processing payment");
         expect(status.text()).toContain("Finish paying in the GCash app");
-        expect(status.text()).toMatch(/Order HP-\w+ · ₱2,500/);
+        expect(status.text()).toMatch(/Order HHP-\d{6}-\d{4,} · ₱2,500/);
         expect(wrapper.text()).toContain("Test payment");
         expect(wrapper.find("button.btn-primary").exists()).toBe(false);
 
         await advance(2000);
         const route = router.currentRoute.value;
         expect(route.name).toBe("BookingConfirmation");
-        expect(route.params.ref).toMatch(/^HB-/);
+        expect(route.params.ref).toMatch(/^HHB-/);
         expect(wrapper.text()).not.toMatch(/confirmed|you're in/i);
     });
 

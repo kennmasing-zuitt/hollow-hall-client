@@ -15,18 +15,18 @@ beforeEach(resetEnvironment);
 describe("admin enquiry routes: who may call them", () => {
     it("answers 401 when signed out", async () => {
         expect((await api.get("/admin/enquiries", any)).status).toBe(401);
-        expect((await api.get("/admin/enquiries/ENQ-1", any)).status).toBe(401);
+        expect((await api.get("/admin/enquiries/HHE-1", any)).status).toBe(401);
         expect(
-            (await api.post("/admin/enquiries/ENQ-1/replies", { message: "x" }, any)).status,
+            (await api.post("/admin/enquiries/HHE-1/replies", { message: "x" }, any)).status,
         ).toBe(401);
     });
 
     it("answers 403 to a customer", async () => {
         await signIn(mockUsers[0]);
         expect((await api.get("/admin/enquiries", any)).status).toBe(403);
-        expect((await api.get("/admin/enquiries/ENQ-1", any)).status).toBe(403);
+        expect((await api.get("/admin/enquiries/HHE-1", any)).status).toBe(403);
         expect(
-            (await api.post("/admin/enquiries/ENQ-1/replies", { message: "x" }, any)).status,
+            (await api.post("/admin/enquiries/HHE-1/replies", { message: "x" }, any)).status,
         ).toBe(403);
     });
 });
@@ -56,7 +56,7 @@ describe("GET /admin/enquiries", () => {
     it("gives each item the fields the page needs", async () => {
         await signInAdmin();
         const [item] = (await list()).items;
-        expect(item.ref).toMatch(/^ENQ-\d{6}-00(79|8\d|9[0-2])$/);
+        expect(item.ref).toMatch(/^HHE-\d{6}-00(79|8\d|9[0-2])$/);
         expect(item).toMatchObject({
             name: "Ana Reyes",
             partySize: 6,
@@ -112,7 +112,7 @@ describe("GET /admin/enquiries/:ref", () => {
 
     it("answers 404 for a reference that does not exist", async () => {
         await signInAdmin();
-        expect((await api.get("/admin/enquiries/ENQ-000000-0000", any)).status).toBe(404);
+        expect((await api.get("/admin/enquiries/HHE-000000-0000", any)).status).toBe(404);
     });
 });
 
@@ -121,7 +121,7 @@ describe("POST /admin/enquiries/:ref/replies", () => {
 
     it("answers 404 for an unknown reference", async () => {
         await signInAdmin();
-        expect((await reply("ENQ-000000-0000", "Hello")).status).toBe(404);
+        expect((await reply("HHE-000000-0000", "Hello")).status).toBe(404);
     });
 
     it("answers 422 for an empty or too long reply and changes nothing", async () => {

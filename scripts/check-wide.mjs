@@ -23,7 +23,7 @@ import { join, resolve } from "node:path";
 const HEIGHT = 1440;
 const CUSTOMER = { email: "kenneth@example.com", password: "demo1234" };
 const ADMIN = { email: "admin@example.com", password: "demo1234" };
-const REF = "HB-260418-0731";
+const REF = "HHB-260418-0731";
 // Pages that work signed out come first; the rest need the demo user.
 const ADMIN_ROUTES = ["/admin/events", "/admin/events/a1/details", "/admin/bookings"];
 const PUBLIC_ROUTES = [

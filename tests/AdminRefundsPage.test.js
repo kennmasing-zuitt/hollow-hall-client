@@ -42,11 +42,11 @@ const chip = (wrapper, label) =>
 const statusOf = (wrapper, ref) => rowFor(wrapper, ref).find("[data-test=row-status]").text();
 const retryButton = (wrapper, ref) => rowFor(wrapper, ref).find("[data-test=retry-refund]");
 
-const FAILED = "HB-260418-0611"; // buyer_cancel, failed
-const EVENT_FAILED = "HB-261123-0921"; // event_cancelled, failed
-const LATE_FAILED = "HB-261114-0779"; // late_payment, failed
-const LATE_PENDING = "HB-261120-0868";
-const REFUNDED = "HB-260418-0520";
+const FAILED = "HHB-260418-0611"; // buyer_cancel, failed
+const EVENT_FAILED = "HHB-261123-0921"; // event_cancelled, failed
+const LATE_FAILED = "HHB-261114-0779"; // late_payment, failed
+const LATE_PENDING = "HHB-261120-0868";
+const REFUNDED = "HHB-260418-0520";
 
 beforeEach(async () => {
     resetEnvironment();

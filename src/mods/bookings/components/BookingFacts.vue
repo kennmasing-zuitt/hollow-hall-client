@@ -2,7 +2,7 @@
     // Event, date, gates and tickets of a booking, as big stat blocks.
     import { computed } from "vue";
     import StatBlock from "../../../components/ui/StatBlock.vue";
-    import { tierShortLabel } from "../lib/booking.js";
+    import BookingLines from "./BookingLines.vue";
     import { formatSubBarDate, formatTime } from "../../../lib/format.js";
 
     const props = defineProps({
@@ -31,13 +31,26 @@
             <time :datetime="isoDate">{{ formatSubBarDate(booking.event.startsAt) }}</time>
         </StatBlock>
         <StatBlock label="Gates">{{ gates }}</StatBlock>
-        <StatBlock label="Tickets"
-            >{{ booking.qty }} × {{ tierShortLabel(booking.tier) }}</StatBlock
-        >
+        <StatBlock label="Tickets"><BookingLines :booking="booking" compact /></StatBlock>
     </div>
 </template>
 
 <style scoped>
+    /* Each ticket line in the big block: the type, the name, then the two prices, stacked, so a
+       wrapped name never runs into the type label. */
+    .booking-facts :deep(.booking-line) {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 4px 16px;
+    }
+    .booking-facts :deep(.booking-line-type),
+    .booking-facts :deep(.booking-line-name) {
+        flex: 0 0 100%;
+    }
+    .booking-facts :deep(.booking-lines--compact .booking-line + .booking-line) {
+        margin-top: 12px;
+    }
     /* Figma 42-1034: one row, 64px between blocks, centred. */
     .booking-facts {
         display: flex;

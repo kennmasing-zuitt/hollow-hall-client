@@ -10,6 +10,8 @@
     import LoadingState from "../../components/ui/LoadingState.vue";
     import { formatPrice } from "../../lib/format.js";
     import { useBookingPoll } from "../../mods/bookings/composables/useBookingPoll.js";
+    import { confirmationEmailLine } from "../../mods/bookings/lib/confirmationEmail.js";
+    import { vipLines } from "../../mods/bookings/lib/lines.js";
 
     // The page after payment. The only input is the reference in the address: the status is
     // always what the server says now, so a refresh shows the same thing.
@@ -20,6 +22,8 @@
 
     const status = computed(() => booking.value?.status);
     const amount = computed(() => (booking.value ? formatPrice(booking.value.total) : ""));
+    const emailLine = computed(() => (booking.value ? confirmationEmailLine(booking.value) : ""));
+    const vips = computed(() => (booking.value ? vipLines(booking.value) : []));
     const title = computed(
         () =>
             ({ confirmed: "YOU'RE IN", pending: "PROCESSING", failed: "NOT COMPLETED" })[
@@ -65,17 +69,9 @@
             <BookingFacts :booking="booking" />
 
             <template v-if="status === 'confirmed'">
-                <VipInclusions v-if="booking.tier.vip" :tier="booking.tier" />
-                <p class="confirmation-email" data-test="confirmation-email">
-                    Ticket sent to {{ booking.email }}
-                    <!-- TODO(EBS-41): changing the address should also resend the ticket; needs the API. -->
-                    <RouterLink
-                        class="label confirmation-change"
-                        to="/account/profile"
-                        aria-label="Change email address"
-                    >
-                        Change
-                    </RouterLink>
+                <VipInclusions v-for="line in vips" :key="line.tierId" :tier="line" />
+                <p v-if="emailLine" class="confirmation-email" data-test="confirmation-email">
+                    {{ emailLine }}
                 </p>
                 <RouterLink
                     class="btn btn-primary confirmation-cta"
@@ -166,6 +162,12 @@
     .confirmation-body--confirmed > .booking-facts {
         margin-top: 32px;
     }
+    .confirmation-body--confirmed > .vip-inclusions {
+        margin-top: 32px;
+    }
+    .confirmation-body--confirmed > .vip-inclusions + .vip-inclusions {
+        margin-top: 16px;
+    }
     .confirmation-body--confirmed > .confirmation-email {
         margin-top: 32px;
     }
@@ -180,16 +182,6 @@
     }
     .confirmation-email {
         margin: 0;
-    }
-    /* CHANGE: a Jura label in signal red (Figma 42-1034). */
-    .confirmation-change {
-        margin-left: 10px;
-        color: var(--ah-signal);
-        text-decoration: none;
-    }
-    .confirmation-change:hover,
-    .confirmation-change:focus-visible {
-        color: var(--ah-bone);
     }
     .confirmation-cta {
         display: inline-flex;

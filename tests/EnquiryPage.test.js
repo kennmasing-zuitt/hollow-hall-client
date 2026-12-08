@@ -198,7 +198,7 @@ describe("EnquiryPage send", () => {
         ).toEqual([]);
 
         const ref = wrapper.get("[data-test=enquiry-ref]").text();
-        expect(ref).toMatch(/ENQ-\d{6}-\d{4}/);
+        expect(ref).toMatch(/HHE-\d{6}-\d{4}/);
         expect(ref).toContain("SKYBOX");
         expect(ref).toContain("5 GUESTS");
         expect(wrapper.get("h1").text()).toBe("We’ll be in touch");

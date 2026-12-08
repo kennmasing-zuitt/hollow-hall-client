@@ -1,13 +1,17 @@
 <script setup>
     // The ORDER rows on the booking details page (Figma 51-1306): label left, value right.
     import { computed } from "vue";
+    import BookingLines from "./BookingLines.vue";
     import VipInclusions from "./VipInclusions.vue";
     import RefundStatus from "../../refunds/components/RefundStatus.vue";
     import { formatDateTime, formatPaidDate, formatPrice } from "../../../lib/format.js";
+    import { vipLines } from "../lib/lines.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },
     });
+
+    const vips = computed(() => vipLines(props.booking));
 
     // "₱2,500 · GCash · Apr 1": amount, how it was paid, and the day the payment was verified.
     const paid = computed(() => {
@@ -32,7 +36,7 @@
             </div>
             <div class="booking-order-row">
                 <dt class="label">Tickets</dt>
-                <dd class="mono">{{ booking.qty }} × {{ booking.tier.name }}</dd>
+                <dd class="mono"><BookingLines :booking="booking" /></dd>
             </div>
             <div class="booking-order-row">
                 <dt class="label">Paid</dt>
@@ -59,7 +63,12 @@
                 </dd>
             </div>
         </dl>
-        <VipInclusions v-if="booking.tier.vip" class="booking-order-vip" :tier="booking.tier" />
+        <VipInclusions
+            v-for="line in vips"
+            :key="line.tierId"
+            class="booking-order-vip"
+            :tier="line"
+        />
     </section>
 </template>
 

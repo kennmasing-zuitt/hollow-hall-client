@@ -1,7 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
-import * as notifyModule from "../src/lib/notify.js";
 import { createBooking } from "../src/mocks/bookings.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { readFileSync } from "node:fs";
@@ -14,10 +13,10 @@ const START = new Date("2026-12-01T10:00:00.000Z");
 const mounted = [];
 const realGet = api.get.bind(api);
 
-const GA = "HB-260418-0731";
-const VIP = "HB-260418-0802";
-const PENDING = "HB-260418-0915";
-const FAILED = "HB-260418-0644";
+const GA = "HHB-260418-0731";
+const VIP = "HHB-260418-0802";
+const PENDING = "HHB-260418-0915";
+const FAILED = "HHB-260418-0644";
 
 const signIn = () =>
     api.post("/auth/sign-in", { email: mockUsers[0].email, password: MOCK_PASSWORD });
@@ -78,14 +77,16 @@ describe("ConfirmationPage: confirmed booking", () => {
 
     it("shows the four stat values under their labels", async () => {
         const wrapper = await open(GA);
-        const labels = wrapper.findAll(".stat-block .label").map((l) => l.text());
+        const labels = wrapper.findAll(".stat-block > .label").map((l) => l.text());
         expect(labels).toEqual(["Event", "Date", "Gates", "Tickets"]);
         expect(statValue(wrapper, "Event")).toBe("SB19 · WAKAS AT SIMULA");
         expect(statValue(wrapper, "Date")).toMatch(
             /^(MON|TUE|WED|THU|FRI|SAT|SUN)\. [A-Z]{3}\. \d+$/,
         );
         expect(statValue(wrapper, "Gates")).toBe("15:00 PHT");
-        expect(statValue(wrapper, "Tickets")).toBe("1 × GA");
+        expect(statValue(wrapper, "Tickets")).toMatch(
+            /^GA1 × General admission₱[\d,]+ each₱[\d,]+$/,
+        );
     });
 
     it("keeps the event date as a <time> with an ISO value", async () => {
@@ -94,14 +95,38 @@ describe("ConfirmationPage: confirmed booking", () => {
         expect(facts.get("time").attributes("datetime")).toMatch(/Z$/);
     });
 
-    it("says where the ticket was sent, with a CHANGE link to the profile", async () => {
+    it("says the confirmation was emailed only when the server says it was sent", async () => {
         const wrapper = await open(GA);
         const line = wrapper.get("[data-test=confirmation-email]");
-        expect(line.text()).toContain(`Ticket sent to ${mockUsers[0].email}`);
-        const change = line.get("a");
-        expect(change.text()).toBe("Change");
-        expect(change.attributes("aria-label")).toBe("Change email address");
-        expect(change.attributes("href")).toBe("/account/profile");
+        expect(line.text()).toBe(`We have emailed your confirmation to ${mockUsers[0].email}`);
+        expect(line.find("a").exists()).toBe(false);
+    });
+
+    it("says the email is on its way while it is queued, then that it was emailed, without a reload", async () => {
+        const made = createBooking({
+            hold: { event: { id: "1" }, tier: { id: "ga" }, qty: 1 },
+            userId: mockUsers[0].id,
+            status: "confirmed",
+        });
+        const wrapper = await open(made.ref);
+        const line = () => wrapper.get("[data-test=confirmation-email]").text();
+        expect(line()).toBe("Your confirmation email is on its way.");
+        expect(wrapper.text()).not.toContain("We have emailed");
+
+        await advance(POLL_MS); // the mock provider accepts the email after 2 s
+        expect(line()).toBe(`We have emailed your confirmation to ${mockUsers[0].email}`);
+        const reads = bookingGets().length;
+        for (let i = 0; i < 3; i += 1) await advance(POLL_MS); // nothing left to wait for: no more reads
+        expect(bookingGets()).toHaveLength(reads);
+    });
+
+    it("says a failed email honestly, and the booking is still confirmed", async () => {
+        const wrapper = await open("HHB-251120-0210");
+        expect(wrapper.get("h1").text()).toBe("YOU'RE IN");
+        expect(wrapper.get("[data-test=confirmation-email]").text()).toBe(
+            "We could not send your confirmation email. Your booking is confirmed.",
+        );
+        expect(wrapper.text()).not.toContain("We have emailed");
     });
 
     it("has one red VIEW MY TICKETS button to the booking detail", async () => {
@@ -143,7 +168,7 @@ describe("ConfirmationPage: confirmed booking", () => {
         ]) {
             expect(block.text()).toContain(item);
         }
-        expect(statValue(wrapper, "Tickets")).toBe("2 × VIP");
+        expect(statValue(wrapper, "Tickets")).toBe("VIP2 × VIP standing₱12,500 each₱25,000");
         expect(wrapper.text()).toContain("₱25,000 paid by GCash");
     });
 
@@ -152,17 +177,12 @@ describe("ConfirmationPage: confirmed booking", () => {
         expect(wrapper.find("[data-test=vip-inclusions]").exists()).toBe(false);
     });
 
-    it("does not navigate when DOWNLOAD PDF is clicked, and says it is coming soon", async () => {
-        const open_ = vi.fn();
-        vi.spyOn(notifyModule, "notify").mockReturnValue({ open: open_ });
+    it("has DOWNLOAD PDF disabled: there is no PDF ticket to download", async () => {
         const wrapper = await open(GA);
         const pdf = wrapper.findAll(".text-link").find((l) => l.text() === "Download PDF");
         expect(pdf.element.tagName).toBe("BUTTON");
-        await pdf.trigger("click");
-        expect(open_).toHaveBeenCalledWith({
-            type: "info",
-            message: "PDF tickets are coming soon",
-        });
+        expect(pdf.attributes("disabled")).toBeDefined();
+        expect(pdf.attributes("aria-disabled")).toBe("true");
     });
 
     it("has nothing to sell", async () => {
@@ -200,9 +220,10 @@ describe("ConfirmationPage: pending booking", () => {
 
     it("stops asking once confirmed", async () => {
         await open(PENDING);
-        await advance(POLL_MS * 3);
+        // Confirmed after 6 s, its email accepted 2 s later: nothing is left to wait for.
+        for (let i = 0; i < 6; i += 1) await advance(POLL_MS);
         const count = bookingGets().length;
-        await advance(POLL_MS * 5);
+        for (let i = 0; i < 5; i += 1) await advance(POLL_MS);
         expect(bookingGets()).toHaveLength(count);
     });
 
@@ -262,7 +283,7 @@ describe("ConfirmationPage: other states", () => {
     });
 
     it("shows Booking not found with a My bookings link for an unknown reference", async () => {
-        const wrapper = await open("HB-000000-0000");
+        const wrapper = await open("HHB-000000-0000");
         expect(wrapper.get("h1").text()).toBe("Booking not found");
         expect(links(wrapper)).toEqual(["/my-bookings"]);
     });

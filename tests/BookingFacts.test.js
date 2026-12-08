@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 import BookingFacts from "../src/mods/bookings/components/BookingFacts.vue";
 import { createBooking } from "../src/mocks/bookings.js";
 import { mockUsers } from "../src/mocks/users.js";
+import { bookingLine } from "./helpers.js";
 
 const booking = {
     qty: 1,
-    tier: { id: "ga", name: "General admission" },
+    items: [bookingLine()],
     event: {
         title: "WAKAS AT SIMULA",
         acts: ["SB19", "Gloc-9"],
@@ -26,18 +27,18 @@ describe("BookingFacts", () => {
             "SB19 · WAKAS AT SIMULA",
             "SAT. APR. 18",
             "15:00 PHT",
-            "1 × GA",
+            "GA1 × General admission₱2,500 each₱2,500",
         ]);
     });
 
-    it("falls back to the title without acts, and names other tiers in full", () => {
+    it("falls back to the title without acts, and shows type, price and line total", () => {
         const event = { ...booking.event, acts: [] };
-        const tier = { id: "gold", name: "Gold" };
-        expect(values({ event, tier, qty: 3 })).toEqual([
+        const items = [bookingLine({ tierId: "gold", name: "Gold", qty: 3 })];
+        expect(values({ event, items, qty: 3 })).toEqual([
             "WAKAS AT SIMULA",
             "SAT. APR. 18",
             "15:00 PHT",
-            "3 × Gold",
+            "GA3 × Gold₱2,500 each₱7,500",
         ]);
     });
 });

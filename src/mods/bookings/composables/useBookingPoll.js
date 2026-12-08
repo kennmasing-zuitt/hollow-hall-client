@@ -1,4 +1,5 @@
-// Reads one booking from the server and, while it is "pending" (or its refund is), asks again
+// Reads one booking from the server and, while it is "pending" (or its refund, or its queued
+// confirmation email, is), asks again
 // every 3 seconds (up to 20 more times). The status is never worked out here: it is what the
 // server says.
 import { onBeforeUnmount, ref, watch } from "vue";
@@ -28,18 +29,23 @@ export function useBookingPoll(getRef) {
     function show(data) {
         booking.value = data;
         state.value = "ready";
-        if (data.status !== "pending" && data.refund?.status !== "pending") return;
+        const settling =
+            data.status === "pending" ||
+            data.refund?.status === "pending" ||
+            data.confirmationEmail?.status === "queued";
+        if (!settling) return;
         if (polls >= MAX_POLLS) {
             gaveUp.value = true;
             return;
         }
         timer = setTimeout(() => {
             polls += 1;
-            fetchOnce();
+            fetchOnce({ background: true });
         }, POLL_MS);
     }
 
-    async function fetchOnce() {
+    // `background`: a timed re-read of a booking already on the page.
+    async function fetchOnce({ background = false } = {}) {
         const id = ++requestId;
         try {
             const data = await fetchBooking(getRef());
@@ -47,6 +53,10 @@ export function useBookingPoll(getRef) {
             show(data);
         } catch (error) {
             if (!alive || id !== requestId) return;
+            // Only the email or a refund is still settling: a failed re-read (a 429, a dropped
+            // connection) must not hide a booking that is already shown and not pending. Stop
+            // asking quietly.
+            if (background && booking.value && booking.value.status !== "pending") return;
             state.value = error.response?.status === 404 ? "notFound" : "error";
         }
     }

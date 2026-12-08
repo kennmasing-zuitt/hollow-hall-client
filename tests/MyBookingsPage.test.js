@@ -10,16 +10,16 @@ import { bookFor, createTestApp, resetEnvironment } from "./helpers.js";
 // Only confirmed and cancelled bookings are listed: the processing one (0915) and the one that
 // was not paid (0644) are not tickets yet.
 // The first user has the Figma sample: one upcoming, one past, none cancelled.
-const UPCOMING = ["HB-260418-0731"];
-const PAST = ["HB-251120-0210"];
+const UPCOMING = ["HHB-260418-0731"];
+const PAST = ["HHB-251120-0210"];
 // Cancelled seeds belong to other buyers; a test hands them to the first user.
-const CANCELLED = ["HB-260418-0520", "HB-260418-0611", "HB-260418-0612"];
-const OTHER_USER = "HB-260418-0999";
+const CANCELLED = ["HHB-260418-0520", "HHB-260418-0611", "HHB-260418-0612"];
+const OTHER_USER = "HHB-260418-0999";
 
 const signIn = (user = mockUsers[0]) =>
     api.post("/auth/sign-in", { email: user.email, password: MOCK_PASSWORD });
 const refsOn = (wrapper) =>
-    wrapper.findAll("[data-test=booking-row]").map((row) => row.text().match(/HB-\d{6}-\d{4}/)[0]);
+    wrapper.findAll("[data-test=booking-row]").map((row) => row.text().match(/HHB-\d{6}-\d{4}/)[0]);
 
 async function open(path = "/my-bookings") {
     const { pinia, router } = await createTestApp({ guard: true });
@@ -48,16 +48,15 @@ describe("My bookings page", () => {
         const { wrapper } = await open();
         expect(wrapper.text()).not.toMatch(/processing/i);
         expect(wrapper.text()).not.toMatch(/payment not completed|not completed/i);
-        expect(refsOn(wrapper)).not.toContain("HB-260418-0915");
-        expect(refsOn(wrapper)).not.toContain("HB-260418-0644");
+        expect(refsOn(wrapper)).not.toContain("HHB-260418-0915");
+        expect(refsOn(wrapper)).not.toContain("HHB-260418-0644");
     });
 
-    it("shows the Figma footnote and marks the open tab", async () => {
+    it("claims nothing about email and marks the open tab", async () => {
         await signIn();
         const { wrapper } = await open();
-        expect(wrapper.get(".my-bookings-note").text()).toBe(
-            "Tickets are also in your email. Lost one? Open the booking to show the QR at the gate.",
-        );
+        expect(wrapper.text()).not.toMatch(/in your email/i);
+        expect(wrapper.find(".my-bookings-note").exists()).toBe(false);
         expect(wrapper.get("#bookings-tab-upcoming").classes()).toContain("is-active");
         expect(wrapper.get("#bookings-tab-past").classes()).not.toContain("is-active");
     });

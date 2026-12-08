@@ -26,7 +26,9 @@ describe("GET /admin/bookings", () => {
         await signIn(mockUsers[0]);
         const customer = await api.get("/admin/bookings", { validateStatus: () => true });
         expect(customer.status).toBe(403);
-        const one = await api.get("/admin/bookings/HB-260418-0731", { validateStatus: () => true });
+        const one = await api.get("/admin/bookings/HHB-260418-0731", {
+            validateStatus: () => true,
+        });
         expect(one.status).toBe(403);
     });
 
@@ -59,10 +61,10 @@ describe("GET /admin/bookings", () => {
 
     it("gives each item the fields the page needs", async () => {
         await signInAdmin();
-        const { items } = await list({ q: "HB-261202-1204", date: "all" });
+        const { items } = await list({ q: "HHB-261202-1204", date: "all" });
         expect(items).toHaveLength(1);
         expect(items[0]).toMatchObject({
-            ref: "HB-261202-1204",
+            ref: "HHB-261202-1204",
             status: "confirmed",
             name: "Andrea Santos",
             email: "andrea.s@example.com",
@@ -79,10 +81,10 @@ describe("GET /admin/bookings", () => {
     it("searches by reference, email or name, ignoring case and spaces", async () => {
         await signInAdmin();
         const any = (q) => list({ q, date: "all" });
-        expect(refs(await any("hb-261202-1204"))).toEqual(["HB-261202-1204"]);
-        expect(refs(await any("  PAOLO.LIM@example.com "))).toContain("HB-261202-1177");
-        expect(refs(await any("miguel reyes"))).toContain("HB-261202-1189");
-        expect(refs(await any("Mercado"))).toEqual(["HB-261112-0766"]);
+        expect(refs(await any("hb-261202-1204"))).toEqual(["HHB-261202-1204"]);
+        expect(refs(await any("  PAOLO.LIM@example.com "))).toContain("HHB-261202-1177");
+        expect(refs(await any("miguel reyes"))).toContain("HHB-261202-1189");
+        expect(refs(await any("Mercado"))).toEqual(["HHB-261112-0766"]);
         expect((await any("nobody@nowhere")).total).toBe(0);
     });
 
@@ -106,8 +108,8 @@ describe("GET /admin/bookings", () => {
         await signInAdmin();
         vi.setSystemTime(new Date("2026-12-02T05:00:00Z"));
         const data = await list({ status: "pending", date: "all" });
-        expect(refs(data)).toContain("HB-261202-1177");
-        expect(refs(data)).toContain("HB-260418-0915");
+        expect(refs(data)).toContain("HHB-261202-1177");
+        expect(refs(data)).toContain("HHB-260418-0915");
     });
 
     it("filters by event and lists the events that have bookings", async () => {
@@ -137,20 +139,20 @@ describe("GET /admin/bookings", () => {
         expect(month.total).toBe(7);
         expect(any.total).toBe(37);
         // Mar 30 is inside the last 7 days (Mar 27 to Apr 2).
-        expect(refs(week)).toContain("HB-260509-0112");
+        expect(refs(week)).toContain("HHB-260509-0112");
     });
 
     it("gives the Figma sample, newest first, as the last 7 days", async () => {
         await signInAdmin();
         const data = await list({ date: "7d" });
         expect(refs(data)).toEqual([
-            "HB-260418-0731",
-            "HB-260418-0730",
-            "ENQ-260418-0093",
-            "HB-260419-1188",
-            "HB-260430-0042",
-            "HB-260418-0712",
-            "HB-260509-0112",
+            "HHB-260418-0731",
+            "HHB-260418-0730",
+            "HHE-260418-0093",
+            "HHB-260419-1188",
+            "HHB-260430-0042",
+            "HHB-260418-0712",
+            "HHB-260509-0112",
         ]);
         expect(data.items.map((item) => item.status)).toEqual([
             "message",
@@ -185,7 +187,7 @@ describe("GET /admin/bookings", () => {
         }
         expect(refs(await list({ event: "1", status: "failed", date: "all" }))).toEqual([]);
         expect(refs(await list({ event: "7", status: "confirmed", date: "7d" }))).toEqual([
-            "HB-260418-0730",
+            "HHB-260418-0730",
         ]);
     });
 });
@@ -193,9 +195,9 @@ describe("GET /admin/bookings", () => {
 describe("GET /admin/bookings/:ref", () => {
     it("returns one booking, whoever bought it", async () => {
         await signInAdmin();
-        const { data } = await api.get("/admin/bookings/HB-260418-0731");
+        const { data } = await api.get("/admin/bookings/HHB-260418-0731");
         expect(data.booking).toMatchObject({
-            ref: "HB-260418-0731",
+            ref: "HHB-260418-0731",
             name: "Kenneth Masing",
             email: "kenneth@example.com",
         });
@@ -203,13 +205,15 @@ describe("GET /admin/bookings/:ref", () => {
 
     it("returns a Figma sample row that is not in the booking store", async () => {
         await signInAdmin();
-        const { data } = await api.get("/admin/bookings/HB-260418-0730");
+        const { data } = await api.get("/admin/bookings/HHB-260418-0730");
         expect(data.booking).toMatchObject({ name: "Andrea Santos", qty: 2, total: 25000 });
     });
 
     it("answers 404 for a reference that does not exist", async () => {
         await signInAdmin();
-        const res = await api.get("/admin/bookings/HB-000000-0000", { validateStatus: () => true });
+        const res = await api.get("/admin/bookings/HHB-000000-0000", {
+            validateStatus: () => true,
+        });
         expect(res.status).toBe(404);
     });
 });
@@ -239,7 +243,7 @@ describe("GET /admin/bookings/export (EBS-21)", () => {
         await signInAdmin();
         const found = await exportCsv({ q: "hb-261202-1204", date: "all" });
         expect(dataRows(found)).toHaveLength(1);
-        expect(found.data).toContain("HB-261202-1204");
+        expect(found.data).toContain("HHB-261202-1204");
 
         const failed = await exportCsv({ status: "failed", date: "all" });
         const expected = (await list({ status: "failed", date: "all" })).total;
@@ -266,7 +270,9 @@ describe("GET /admin/bookings/export (EBS-21)", () => {
 
     it("does not clash with the booking details route", async () => {
         await signInAdmin();
-        const one = await api.get("/admin/bookings/HB-260418-0731", { validateStatus: () => true });
+        const one = await api.get("/admin/bookings/HHB-260418-0731", {
+            validateStatus: () => true,
+        });
         expect(one.status).toBe(200);
     });
 });
