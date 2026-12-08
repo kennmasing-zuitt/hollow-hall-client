@@ -164,13 +164,15 @@ beforeEach(async () => {
     vi.stubEnv("VITE_USE_MOCKS", "false");
     vi.resetModules();
     server = createServer();
-    const [apiModule, storeModule, pinia, signOutModule, notifyModule] = await Promise.all([
-        import("../src/api.js"),
-        import("../src/mods/auth/auth.store.js"),
-        import("pinia"),
-        import("../src/mods/auth/lib/signOut.js"),
-        import("../src/lib/notify.js"),
-    ]);
+    const [apiModule, storeModule, pinia, signOutModule, notifyModule, guardsModule] =
+        await Promise.all([
+            import("../src/api.js"),
+            import("../src/mods/auth/auth.store.js"),
+            import("pinia"),
+            import("../src/mods/auth/lib/signOut.js"),
+            import("../src/lib/notify.js"),
+            import("../src/router/guards.js"),
+        ]);
     pinia.setActivePinia(pinia.createPinia());
     // The transport double replaces only the network call: interceptors, CSRF and the epoch
     // gate in api.js are the real ones.
@@ -199,6 +201,7 @@ beforeEach(async () => {
         auth: storeModule.useAuthStore(),
         signOutAndLeave: signOutModule.signOutAndLeave,
         notify: notifyModule.notify,
+        authGuard: guardsModule.authGuard,
     };
 });
 
@@ -397,6 +400,74 @@ describe("races", () => {
         open();
         expect((await stale).response.status).toBe(403);
         expect(server.count("POST /auth/lookup")).toBe(1);
+    });
+
+    it("a late /auth/me answer from before a sign-out does not bring the user back", async () => {
+        // A reloaded tab: the cookie is valid, the store has not asked who it is yet.
+        server.regenerate("u1");
+        expect(app.auth.sessionChecked).toBe(false);
+        const open = gate("GET /auth/me"); // answered "Ana", delivered late
+        const loading = app.auth.loadSession();
+        await vi.waitFor(() => expect(server.count("GET /auth/me")).toBe(1));
+
+        expect(await app.auth.signOut()).toEqual({ serverSignedOut: true });
+        open();
+        await loading;
+        expect(app.auth.user).toBeNull();
+        expect(app.auth.isSignedIn).toBe(false);
+        expect(app.auth.sessionChecked).toBe(true);
+    });
+
+    it("a late 401 from before a sign-out does not tell the app the session ended", async () => {
+        const handler = vi.fn();
+        app.setUnauthorizedHandler(handler);
+        await app.auth.signIn(credentials);
+        server.force["GET /bookings"] = [401, {}];
+        const open = gate("GET /bookings");
+        const stale = app.api.get("/bookings").catch((e) => e);
+        await vi.waitFor(() => expect(server.count("GET /bookings")).toBe(1));
+
+        expect(await app.auth.signOut()).toEqual({ serverSignedOut: true });
+        open();
+        expect((await stale).response.status).toBe(401);
+        expect(handler).not.toHaveBeenCalled();
+        expect(app.auth.user).toBeNull();
+    });
+});
+
+describe("loading", () => {
+    const guarded = { fullPath: "/bookings", matched: [{ meta: { requiresAuth: true } }] };
+
+    it("sessionChecked stays false while /auth/me is in flight, and a guarded route waits for it", async () => {
+        server.regenerate("u1");
+        const open = gate("GET /auth/me");
+        let decided = null;
+        const decision = app.authGuard(guarded).then((result) => (decided = result));
+        await vi.waitFor(() => expect(server.count("GET /auth/me")).toBe(1));
+        await Promise.resolve();
+
+        expect(app.auth.sessionChecked).toBe(false);
+        expect(app.auth.user).toBeNull();
+        expect(decided).toBeNull();
+
+        open();
+        await decision;
+        expect(app.auth.sessionChecked).toBe(true);
+        expect(app.auth.user).toMatchObject({ email: "ana@example.com" });
+        expect(decided).toBe(true);
+        expect(server.count("GET /auth/me")).toBe(1);
+    });
+
+    it("the guard and boot share the one pending /auth/me", async () => {
+        const open = gate("GET /auth/me");
+        const boot = app.auth.loadSession();
+        const decision = app.authGuard(guarded);
+        await vi.waitFor(() => expect(server.count("GET /auth/me")).toBe(1));
+        open();
+        const [, result] = await Promise.all([boot, decision]);
+        expect(server.count("GET /auth/me")).toBe(1);
+        // No session: the guard sends the visitor to sign-in, remembering the page.
+        expect(result).toEqual({ name: "SignIn", query: { redirect: "/bookings" } });
     });
 });
 

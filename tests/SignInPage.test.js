@@ -411,6 +411,113 @@ describe("SignInPage", () => {
         });
     });
 
+    describe("loading", () => {
+        // A request that stays pending until the test lets it answer.
+        function deferred() {
+            let resolve;
+            let reject;
+            const promise = new Promise((res, rej) => {
+                resolve = res;
+                reject = rej;
+            });
+            return { promise, resolve, reject };
+        }
+
+        function expectBusy(wrapper, label) {
+            const button = wrapper.get("button[type=submit]");
+            expect(button.attributes("disabled")).toBeDefined();
+            expect(button.text()).toBe(label);
+            expect(button.find(".spinner-border").exists()).toBe(true);
+        }
+
+        function expectReady(wrapper, label) {
+            const button = wrapper.get("button[type=submit]");
+            expect(button.attributes("disabled")).toBeUndefined();
+            expect(button.text()).toBe(label);
+            expect(button.find(".spinner-border").exists()).toBe(false);
+        }
+
+        it("while the email check is pending the button is busy and a second submit sends nothing", async () => {
+            const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            const pending = deferred();
+            const lookup = vi.spyOn(useAuthStore(), "lookupEmail").mockReturnValue(pending.promise);
+            expectReady(wrapper, "Continue");
+
+            await wrapper.get("#signin-email").setValue(known);
+            await wrapper.get("form").trigger("submit");
+            await flushPromises();
+            expectBusy(wrapper, "Checking");
+
+            await wrapper.get("form").trigger("submit");
+            await flushPromises();
+            expect(lookup).toHaveBeenCalledTimes(1);
+
+            pending.resolve(true);
+            await flushPromises();
+            expect(wrapper.find("#signin-password").exists()).toBe(true);
+            expectReady(wrapper, "Continue");
+            expect(lookup).toHaveBeenCalledTimes(1);
+        });
+
+        it("while sign-in is pending the button is busy and a second submit sends nothing", async () => {
+            const { wrapper, router } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            await submitEmail(wrapper, known);
+            const pending = deferred();
+            const signIn = vi.spyOn(useAuthStore(), "signIn").mockReturnValue(pending.promise);
+
+            await wrapper.get("#signin-password").setValue(MOCK_PASSWORD);
+            await wrapper.get("form").trigger("submit");
+            await flushPromises();
+            expectBusy(wrapper, "Signing in");
+
+            await wrapper.get("form").trigger("submit");
+            await flushPromises();
+            expect(signIn).toHaveBeenCalledTimes(1);
+            expect(router.currentRoute.value.name).toBe("SignIn");
+
+            pending.resolve();
+            await flushPromises();
+            expect(signIn).toHaveBeenCalledTimes(1);
+            expect(router.currentRoute.value.fullPath).toBe("/");
+        });
+
+        it("a failed sign-in frees the button again", async () => {
+            const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            await submitEmail(wrapper, known);
+            const pending = deferred();
+            vi.spyOn(useAuthStore(), "signIn").mockReturnValue(pending.promise);
+            await wrapper.get("#signin-password").setValue("wrong-password");
+            await wrapper.get("form").trigger("submit");
+            await flushPromises();
+            expectBusy(wrapper, "Signing in");
+
+            pending.reject({ response: { status: 401 } });
+            await flushPromises();
+            expectReady(wrapper, "Continue");
+        });
+
+        it("while registering is pending the button is busy and a second submit sends nothing", async () => {
+            const { wrapper, router } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            await submitEmail(wrapper, fresh.email);
+            const pending = deferred();
+            const register = vi.spyOn(useAuthStore(), "register").mockReturnValue(pending.promise);
+            expectReady(wrapper, "Create account");
+
+            await submitRegister(wrapper, fresh);
+            expectBusy(wrapper, "Creating account");
+
+            await wrapper.get("form").trigger("submit");
+            await flushPromises();
+            expect(register).toHaveBeenCalledTimes(1);
+            expect(router.currentRoute.value.name).toBe("SignIn");
+
+            pending.resolve();
+            await flushPromises();
+            expect(register).toHaveBeenCalledTimes(1);
+            expect(router.currentRoute.value.name).not.toBe("SignIn");
+        });
+    });
+
     it("the whole app: guest at checkout sees the booking sign-in with one red button", async () => {
         const { wrapper, router } = await mountAt(App, checkout, { guard: true });
         await flushPromises();
