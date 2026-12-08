@@ -1,0 +1,13 @@
+{
+    "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+    "bootstrap-sha": "e278ae6eebc1840a7e745859ea27f58522ce915f",
+    "packages": {
+        ".": {
+            "release-type": "node",
+            "package-name": "hollow-hall-client",
+            "initial-version": "0.1.0",
+            "include-component-in-tag": false,
+            "changelog-path": "CHANGELOG.md"
+        }
+    }
+}
