@@ -13,6 +13,7 @@
     import ErrorState from "../../components/ui/ErrorState.vue";
     import LoadingState from "../../components/ui/LoadingState.vue";
     import { DEMO_TOKEN } from "../../mods/payments/lib/provider.js";
+    import { useMocks } from "../../api.js";
     import { fetchHold } from "../../mods/checkout/checkout.api.js";
     import {
         fetchPayment,
@@ -20,6 +21,7 @@
         startPayment,
     } from "../../mods/payments/payments.api.js";
     import { useAuthStore } from "../../mods/auth/auth.store.js";
+    import { signOutAndLeave } from "../../mods/auth/lib/signOut.js";
     import { clockOffset, remainingMs } from "../../mods/checkout/lib/hold.js";
     import {
         failureReasonText,
@@ -46,8 +48,7 @@
     const eventId = computed(() => String(route.params.id));
     const holdId = computed(() => String(route.query.hold ?? ""));
     // The demo link is for mock mode only. It stays out of the way while Card is open (Figma 46-1280).
-    const mockMode = import.meta.env.VITE_USE_MOCKS !== "false";
-    const showDemo = computed(() => mockMode && method.value !== "card");
+    const showDemo = computed(() => useMocks && method.value !== "card");
     const processing = computed(() => payment.value !== null);
     const retry = computed(() => failure.value?.method === method.value);
     const buttonText = computed(() =>
@@ -230,8 +231,10 @@
     }
 
     async function notYou() {
-        await auth.signOut();
-        router.push({ name: "SignIn", query: { redirect: route.fullPath } });
+        await signOutAndLeave(auth, router, {
+            name: "SignIn",
+            query: { redirect: route.fullPath },
+        });
     }
 </script>
 

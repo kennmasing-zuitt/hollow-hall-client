@@ -111,7 +111,12 @@ describe("api client", () => {
 });
 
 describe("mock register and lookup", () => {
-    const fresh = { name: "Mia Cruz", email: "mia@example.com", password: "longenough1" };
+    const fresh = {
+        firstName: "Mia",
+        lastName: "Cruz",
+        email: "mia@example.com",
+        password: "longenough1",
+    };
     const failure = (promise) =>
         promise.then(
             () => null,
@@ -134,7 +139,7 @@ describe("mock register and lookup", () => {
     it("POST /auth/register answers 201, starts a session and hides the password", async () => {
         const { status, data } = await api.post("/auth/register", fresh);
         expect(status).toBe(201);
-        expect(data.user).toMatchObject({ name: fresh.name, email: fresh.email });
+        expect(data.user).toMatchObject({ name: "Mia Cruz", email: fresh.email });
         expect(data.user.password).toBeUndefined();
         const me = await api.get("/auth/me");
         expect(me.data.user.email).toBe(fresh.email);
@@ -150,10 +155,20 @@ describe("mock register and lookup", () => {
 
     it("POST /auth/register answers 422 with a message per bad field", async () => {
         const response = await failure(
-            api.post("/auth/register", { name: " ", email: "bad", password: "short" }),
+            api.post("/auth/register", {
+                firstName: " ",
+                lastName: "",
+                email: "bad",
+                password: "short",
+            }),
         );
         expect(response.status).toBe(422);
-        expect(Object.keys(response.data.errors).sort()).toEqual(["email", "name", "password"]);
+        expect(Object.keys(response.data.errors).sort()).toEqual([
+            "email",
+            "firstName",
+            "lastName",
+            "password",
+        ]);
     });
 
     it("register needs the CSRF token", async () => {
@@ -221,9 +236,10 @@ describe("mock account profile", () => {
         expect(again.data.profile.city).toBe("Pasig");
     });
 
-    it("a new account starts with a name split and a join date of now", async () => {
+    it("a new account starts with its names and a join date of now", async () => {
         await api.post("/auth/register", {
-            name: "Maria Clara Santos",
+            firstName: "Maria Clara",
+            lastName: "Santos",
             email: "maria@example.com",
             password: "longenough1",
         });

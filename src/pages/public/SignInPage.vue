@@ -13,7 +13,8 @@
     import {
         mapServerErrors,
         validateEmail,
-        validateName,
+        validateFirstName,
+        validateLastName,
         validatePassword,
     } from "../../mods/auth/lib/authForm.js";
     import { safeRedirect } from "../../mods/auth/lib/redirect.js";
@@ -27,9 +28,10 @@
     // Mock mode starts with the Figma sample address (it has no account, so it leads to Create account).
     const email = ref(useMocks ? "kenneth@example.com" : "");
     const password = ref("");
-    const name = ref("");
+    const firstName = ref("");
+    const lastName = ref("");
     const submitting = ref(false);
-    const errors = ref({}); // { email, password, name }: text shown under each field
+    const errors = ref({}); // { email, password, firstName, lastName }: text shown under each field
     const formError = ref(""); // network trouble, shown above the button
     const formArea = ref(null);
 
@@ -110,9 +112,13 @@
     }
 
     // A failed request is either a field problem the server explained, or a network problem.
-    function showFailure(e) {
-        const fields = mapServerErrors(e);
-        if (Object.keys(fields).length) {
+    // `sent` is what the request carried, so the message can match what the user typed.
+    function showFailure(e, sent) {
+        const { form, ...fields } = mapServerErrors(e, sent);
+        if (form) {
+            // Too many requests: the server's own message, above the button.
+            formError.value = form;
+        } else if (Object.keys(fields).length) {
             // An email problem belongs to step one.
             if (fields.email && step.value !== "email") step.value = "email";
             setErrors(fields);
@@ -141,7 +147,7 @@
             try {
                 exists = await auth.lookupEmail(email.value);
             } catch (e) {
-                return showFailure(e);
+                return showFailure(e, { email: email.value });
             }
             password.value = "";
             goToStep(exists ? "password" : "register");
@@ -159,7 +165,7 @@
                     password.value = "";
                     return setErrors({ password: "Wrong password. Check it and try again." });
                 }
-                return showFailure(e);
+                return showFailure(e, { email: email.value });
             }
             await router.replace(target.value);
         });
@@ -167,20 +173,24 @@
 
     function submitRegister() {
         const next = {};
-        const nameProblem = validateName(name.value);
+        const firstNameProblem = validateFirstName(firstName.value);
+        const lastNameProblem = validateLastName(lastName.value);
         const passwordProblem = validatePassword(password.value, { isNew: true });
-        if (nameProblem) next.name = nameProblem;
+        if (firstNameProblem) next.firstName = firstNameProblem;
+        if (lastNameProblem) next.lastName = lastNameProblem;
         if (passwordProblem) next.password = passwordProblem;
         if (Object.keys(next).length) return setErrors(next);
+        const sent = {
+            firstName: firstName.value.trim(),
+            lastName: lastName.value.trim(),
+            email: email.value,
+            password: password.value,
+        };
         return run(async () => {
             try {
-                await auth.register({
-                    name: name.value.trim(),
-                    email: email.value,
-                    password: password.value,
-                });
+                await auth.register(sent);
             } catch (e) {
-                return showFailure(e);
+                return showFailure(e, sent);
             }
             await router.replace(target.value);
         });
@@ -226,7 +236,8 @@
             />
             <RegisterStep
                 v-else
-                v-model:name="name"
+                v-model:first-name="firstName"
+                v-model:last-name="lastName"
                 v-model:password="password"
                 :email="email"
                 :errors="errors"

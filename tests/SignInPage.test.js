@@ -12,7 +12,12 @@ beforeEach(resetEnvironment);
 const checkout = "/events/1/checkout?tier=vip&qty=2";
 const signInPath = (redirect) => `/sign-in?redirect=${encodeURIComponent(redirect)}`;
 const known = mockUsers[0].email;
-const fresh = { name: "Mia Cruz", email: "mia@example.com", password: "longenough1" };
+const fresh = {
+    firstName: "Mia",
+    lastName: "Cruz",
+    email: "mia@example.com",
+    password: "longenough1",
+};
 
 async function submitEmail(wrapper, email) {
     await wrapper.get("#signin-email").setValue(email);
@@ -32,8 +37,9 @@ async function fillAndSubmit(wrapper, email, password) {
     await submitPassword(wrapper, password);
 }
 
-async function submitRegister(wrapper, { name, password }) {
-    await wrapper.get("#register-name").setValue(name);
+async function submitRegister(wrapper, { firstName, lastName, password }) {
+    await wrapper.get("#register-first-name").setValue(firstName);
+    await wrapper.get("#register-last-name").setValue(lastName);
     await wrapper.get("#register-password").setValue(password);
     await wrapper.get("form").trigger("submit");
     await flushPromises();
@@ -64,7 +70,7 @@ describe("SignInPage", () => {
         expect(wrapper.findAll("input")).toHaveLength(1);
         expect(wrapper.find("#signin-email").exists()).toBe(true);
         expect(wrapper.find("input[type=password]").exists()).toBe(false);
-        expect(wrapper.find("#register-name").exists()).toBe(false);
+        expect(wrapper.find("#register-first-name").exists()).toBe(false);
         expectLabelled(wrapper);
     });
 
@@ -158,7 +164,7 @@ describe("SignInPage", () => {
 
             await wrapper.get(".signin-change").trigger("click");
             await submitEmail(wrapper, fresh.email);
-            expect(wrapper.get(".signin-main").find("#register-name").exists()).toBe(true);
+            expect(wrapper.get(".signin-main").find("#register-first-name").exists()).toBe(true);
             expect(wrapper.find(".signin-organiser").exists()).toBe(true);
             expect(wrapper.find(".signin-google").exists()).toBe(false);
         });
@@ -192,7 +198,7 @@ describe("SignInPage", () => {
             await submitEmail(wrapper, known);
             expect(wrapper.get("h1").text()).toBe("Sign in");
             expect(wrapper.find("#signin-password").exists()).toBe(true);
-            expect(wrapper.find("#register-name").exists()).toBe(false);
+            expect(wrapper.find("#register-first-name").exists()).toBe(false);
             expect(wrapper.get("[data-test=email-chip]").text()).toBe(known);
             expect(wrapper.findAll(".btn-primary")).toHaveLength(1);
             expectLabelled(wrapper);
@@ -255,7 +261,7 @@ describe("SignInPage", () => {
                 expect(field.querySelector(".field-error").textContent).not.toBe("");
                 expect(wrapper.get("#signin-email").attributes("aria-invalid")).toBe("true");
                 expect(wrapper.find("#signin-password").exists()).toBe(false);
-                expect(wrapper.find("#register-name").exists()).toBe(false);
+                expect(wrapper.find("#register-first-name").exists()).toBe(false);
             },
         );
 
@@ -274,7 +280,7 @@ describe("SignInPage", () => {
             const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
             await submitEmail(wrapper, fresh.email);
             expect(wrapper.get("h1").text()).toBe("Create account");
-            expect(wrapper.find("#register-name").exists()).toBe(true);
+            expect(wrapper.find("#register-first-name").exists()).toBe(true);
             expect(wrapper.find("#register-password").exists()).toBe(true);
             expect(wrapper.get("[data-test=email-chip]").text()).toBe(fresh.email);
             expect(wrapper.get("button[type=submit]").text()).toBe("Create account");
@@ -291,7 +297,7 @@ describe("SignInPage", () => {
             expect(router.currentRoute.value.fullPath).toBe(checkout);
             const auth = useAuthStore();
             expect(auth.isSignedIn).toBe(true);
-            expect(auth.user).toMatchObject({ name: fresh.name, email: fresh.email });
+            expect(auth.user).toMatchObject({ name: "Mia Cruz", email: fresh.email });
         });
 
         it("without a redirect, registering opens Home", async () => {
@@ -301,15 +307,17 @@ describe("SignInPage", () => {
             expect(router.currentRoute.value.fullPath).toBe("/");
         });
 
-        it("a short password and a missing name show an error next to each field", async () => {
+        it("a short password and missing names show an error next to each field", async () => {
             const { wrapper, router } = await mountAt(SignInPage, "/sign-in", { guard: true });
             await submitEmail(wrapper, fresh.email);
-            await submitRegister(wrapper, { name: "", password: "short" });
-            const nameField = wrapper.get("#register-name").element.closest(".field");
+            await submitRegister(wrapper, { firstName: "", lastName: " ", password: "short" });
+            const firstField = wrapper.get("#register-first-name").element.closest(".field");
+            const lastField = wrapper.get("#register-last-name").element.closest(".field");
             const passwordField = wrapper.get("#register-password").element.closest(".field");
-            expect(nameField.querySelector(".field-error").textContent).toContain("full name");
-            expect(passwordField.querySelector(".field-error").textContent).toContain(
-                "at least 8 characters",
+            expect(firstField.querySelector(".field-error").textContent).toContain("first name");
+            expect(lastField.querySelector(".field-error").textContent).toContain("last name");
+            expect(passwordField.querySelector(".field-error").textContent).toBe(
+                "Use 8–72 characters.",
             );
             expect(useAuthStore().isSignedIn).toBe(false);
             expect(router.currentRoute.value.name).toBe("SignIn");
@@ -318,15 +326,80 @@ describe("SignInPage", () => {
         it("typing in a field clears its error", async () => {
             const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
             await submitEmail(wrapper, fresh.email);
-            await submitRegister(wrapper, { name: "", password: "short" });
-            await wrapper.get("#register-name").setValue("Mia");
+            await submitRegister(wrapper, { firstName: "", lastName: "Cruz", password: "short" });
+            await wrapper.get("#register-first-name").setValue("Mia");
             expect(
                 wrapper
-                    .get("#register-name")
+                    .get("#register-first-name")
                     .element.closest(".field")
                     .querySelector(".field-error"),
             ).toBeNull();
             expect(wrapper.find("#register-password-error").exists()).toBe(true);
+        });
+
+        it("asks for first and last name and sends them, with no single name field", async () => {
+            const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            await submitEmail(wrapper, fresh.email);
+            expect(wrapper.find("#register-name").exists()).toBe(false);
+            const first = wrapper.get("#register-first-name");
+            const last = wrapper.get("#register-last-name");
+            expect(first.attributes("autocomplete")).toBe("given-name");
+            expect(last.attributes("autocomplete")).toBe("family-name");
+            expect(first.attributes("maxlength")).toBe("50");
+            expect(last.attributes("maxlength")).toBe("50");
+            expect(wrapper.get("#register-password").attributes("maxlength")).toBeUndefined();
+            expect(
+                wrapper.get("#register-password").element.closest(".field").textContent,
+            ).toContain("8–72 characters");
+
+            const register = vi.spyOn(useAuthStore(), "register");
+            await submitRegister(wrapper, { ...fresh, firstName: " Mia ", lastName: " Cruz " });
+            expect(register).toHaveBeenCalledWith({
+                firstName: "Mia",
+                lastName: "Cruz",
+                email: fresh.email,
+                password: fresh.password,
+            });
+            const sent = register.mock.calls[0][0];
+            expect(sent).not.toHaveProperty("name");
+        });
+
+        it("counts bytes: 36 × ñ (72 bytes) is fine, 37 × ñ says the password is too long", async () => {
+            const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            await submitEmail(wrapper, fresh.email);
+            await submitRegister(wrapper, { ...fresh, password: "ñ".repeat(37) });
+            const field = wrapper.get("#register-password").element.closest(".field");
+            expect(field.querySelector(".field-error").textContent).toBe("Password is too long.");
+            expect(wrapper.text()).not.toContain("bytes");
+            expect(useAuthStore().isSignedIn).toBe(false);
+
+            await submitRegister(wrapper, { ...fresh, password: "ñ".repeat(36) });
+            expect(useAuthStore().isSignedIn).toBe(true);
+        });
+
+        it("a taken email (409) goes back to step one with the server's message under the email", async () => {
+            const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            await submitEmail(wrapper, fresh.email);
+            vi.spyOn(useAuthStore(), "register").mockRejectedValue({
+                response: {
+                    status: 409,
+                    data: { errors: { email: "An account with this email already exists." } },
+                },
+            });
+            await submitRegister(wrapper, fresh);
+            const field = wrapper.get("#signin-email").element.closest(".field");
+            expect(field.querySelector(".field-error").textContent).toBe(
+                "An account with this email already exists.",
+            );
+        });
+
+        it("a 429 shows the server's message above the button", async () => {
+            const { wrapper } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            vi.spyOn(useAuthStore(), "lookupEmail").mockRejectedValue({
+                response: { status: 429, data: { message: "Too many requests. Try again later." } },
+            });
+            await submitEmail(wrapper, known);
+            expect(wrapper.get(".signin-error").text()).toBe("Too many requests. Try again later.");
         });
 
         it("Change email goes back with the email still filled in", async () => {

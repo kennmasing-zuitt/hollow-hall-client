@@ -1,6 +1,7 @@
 <script setup>
     import { isNavigationFailure, NavigationFailureType, RouterLink, useRouter } from "vue-router";
     import { useAuthStore } from "../../auth/auth.store.js";
+    import { signOutAndLeave } from "../../auth/lib/signOut.js";
     import { ACCOUNT_LINKS } from "../lib/profile.js";
     import TextLink from "../../../components/ui/TextLink.vue";
 
@@ -30,7 +31,7 @@
     async function signOut() {
         const failure = await router.push("/");
         if (failure && !isNavigationFailure(failure, NavigationFailureType.duplicated)) return;
-        await auth.signOut();
+        await signOutAndLeave(auth, router);
     }
 </script>
 

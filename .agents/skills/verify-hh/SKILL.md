@@ -34,7 +34,7 @@ Alternatively, seed and start a local server yourself, then `up --mocks off --ap
 
 Both modes build with `/api`; real mode sets `VITE_USE_MOCKS=false`. A loopback Vite preview proxy serves client and API on one origin, adding `/v1` to unversioned API paths. Local-only HTTP tradeoff: the proxy translates its same-origin Origin header to the server verify allowlist and sends `X-Forwarded-Proto: https`. It preserves the Secure/HttpOnly/SameSite cookie flags; Chromium accepts Secure cookies on trustworthy loopback origins. This is not TLS/transport-security proof. No application API adapter or production config changes.
 
-Flows named `real-*` require mocks off; all other flows require mocks on. The lead runner uses this naming convention to separate passes. `real-smoke` checks demo sign-in, server fixture event titles, and `/auth/me` after a full reload, with screenshots at both widths.
+Flows named `real-*` require mocks off; all other flows require mocks on. The lead runner uses this naming convention to separate passes. `real-smoke` checks demo sign-in, server fixture event titles, and `/auth/me` after a full reload, with screenshots at both widths. `real-auth` registers a new account through the UI and checks sign-up, reload, sign-out, sign-in, a wrong password, the CSRF header and the absence of demo links against the server.
 
 ## Doctor
 

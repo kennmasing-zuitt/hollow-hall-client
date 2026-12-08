@@ -36,11 +36,11 @@ import { mockEvents } from "./events.js";
 import { createHold, getHold, releaseHold, resetHolds, updateHold } from "./holds.js";
 import { createPayment, getPayment, getPaymentOptions, resetPayments } from "./payments.js";
 import { listAdminRefunds, retryAdminRefund } from "./refunds.js";
-import { validateEmail, validateName, validatePassword } from "../mods/auth/lib/authForm.js";
+import { NAME_MAX, EMAIL_MAX, PASSWORD_BYTES, utf8Bytes } from "../mods/auth/lib/authForm.js";
 import { paginate, searchEvents } from "../mods/events/lib/eventSearch.js";
 import { fullNameOf, normalizeProfile, validateProfile } from "../mods/account/lib/profile.js";
 import { getPhoto } from "./photos.js";
-import { mockUsers, toPublicUser } from "./users.js";
+import { mockUsers, toMeUser, toPublicUser } from "./users.js";
 
 const DELAY_MS = import.meta.env.MODE === "test" ? 0 : 200;
 const MUTATING = new Set(["post", "put", "patch", "delete"]);
@@ -122,12 +122,22 @@ const toProfile = ({ firstName, lastName, email, mobile, city, createdAt }) => (
     memberSince: createdAt,
 });
 
-// Registration asks for one name: the last word is the last name, the rest the first name.
-function splitName(name) {
-    const words = name.trim().split(/\s+/);
-    const lastName = words.length > 1 ? words.pop() : "";
-    return { firstName: words.join(" "), lastName };
-}
+// The server's validation answers (hollow-hall-server auth.dto.ts, validate.ts). The text is
+// Zod's, not UI copy: the client words its own messages (authForm.js mapServerErrors).
+const VALIDATION_MESSAGE = "Check the highlighted fields.";
+const PASSWORD_MESSAGE = "Password must be 8 to 72 bytes long.";
+const nameProblem = (value) =>
+    value
+        ? `Too big: expected string to have <=${NAME_MAX} characters`
+        : "Too small: expected string to have >=1 characters";
+const emailProblem = (email) =>
+    email.length > EMAIL_MAX || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+        ? "Invalid email address"
+        : "";
+const validPasswordBytes = (password) =>
+    typeof password === "string" &&
+    utf8Bytes(password) >= PASSWORD_BYTES.min &&
+    utf8Bytes(password) <= PASSWORD_BYTES.max;
 
 // Each route returns [status, data]. `auth: true` means a session is required;
 // `admin: true` also needs the admin role (403 for anyone else).
@@ -144,7 +154,7 @@ const routes = [
         method: "get",
         path: /^\/auth\/me$/,
         auth: true,
-        handle: () => [200, { user: toPublicUser(currentUser()) }],
+        handle: () => [200, { user: toMeUser(currentUser()) }],
     },
     {
         method: "post",
@@ -167,9 +177,12 @@ const routes = [
         method: "post",
         path: /^\/auth\/lookup$/,
         handle: ({ body }) => {
-            const problem = validateEmail(body?.email);
-            if (problem) return [422, { errors: { email: problem } }];
-            const email = normalizeEmail(body.email);
+            const email = normalizeEmail(body?.email);
+            if (emailProblem(email))
+                return [
+                    422,
+                    { message: VALIDATION_MESSAGE, errors: { email: emailProblem(email) } },
+                ];
             return [200, { exists: server.users.some((u) => u.email === email) }];
         },
     },
@@ -177,23 +190,31 @@ const routes = [
         method: "post",
         path: /^\/auth\/register$/,
         handle: ({ body }) => {
+            const firstName = String(body?.firstName ?? "").trim();
+            const lastName = String(body?.lastName ?? "").trim();
             const errors = {};
-            const nameProblem = validateName(body?.name);
-            const emailProblem = validateEmail(body?.email);
-            const passwordProblem = validatePassword(body?.password, { isNew: true });
-            if (nameProblem) errors.name = nameProblem;
-            if (emailProblem) errors.email = emailProblem;
-            if (passwordProblem) errors.password = passwordProblem;
-            if (Object.keys(errors).length) return [422, { errors }];
+            if (!firstName || firstName.length > NAME_MAX)
+                errors.firstName = nameProblem(firstName);
+            if (!lastName || lastName.length > NAME_MAX) errors.lastName = nameProblem(lastName);
+            const email = normalizeEmail(body?.email);
+            if (emailProblem(email)) errors.email = emailProblem(email);
+            if (!validPasswordBytes(body?.password)) errors.password = PASSWORD_MESSAGE;
+            if (Object.keys(errors).length) return [422, { message: VALIDATION_MESSAGE, errors }];
 
-            const email = normalizeEmail(body.email);
             if (server.users.some((u) => u.email === email)) {
-                return [409, { errors: { email: "An account with this email already exists." } }];
+                return [
+                    409,
+                    {
+                        message: "An account with this email already exists.",
+                        errors: { email: "An account with this email already exists." },
+                    },
+                ];
             }
             const user = {
                 id: `u_${String(server.users.length + 1).padStart(3, "0")}`,
-                name: body.name.trim(),
-                ...splitName(body.name),
+                name: fullNameOf({ firstName, lastName }),
+                firstName,
+                lastName,
                 email,
                 mobile: "",
                 city: "",

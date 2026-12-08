@@ -2,6 +2,7 @@
     import AuthSubmit from "./AuthSubmit.vue";
     import FormField from "../../../components/ui/FormField.vue";
     import { notify } from "../../../lib/notify.js";
+    import { EMAIL_MAX } from "../lib/authForm.js";
 
     // Step 1: only the email address.
     const email = defineModel({ type: String, required: true });
@@ -32,6 +33,7 @@
                     class="form-control"
                     :class="{ 'is-invalid': invalid }"
                     type="email"
+                    :maxlength="EMAIL_MAX"
                     name="email"
                     autocomplete="username"
                     required

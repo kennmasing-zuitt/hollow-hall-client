@@ -3,6 +3,7 @@
     import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
     import { useAuthStore } from "../mods/auth/auth.store.js";
+    import { signOutAndLeave } from "../mods/auth/lib/signOut.js";
     import { ADMIN_CREATE } from "./adminChrome.js";
 
     const props = defineProps({
@@ -55,8 +56,7 @@
 
     async function signOut() {
         closeMenu();
-        await auth.signOut();
-        router.push("/");
+        await signOutAndLeave(auth, router, "/");
     }
 </script>
 

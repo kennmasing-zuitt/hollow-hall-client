@@ -66,24 +66,27 @@ async function go(page, path) {
     };
 }
 
-// Fills one field of the form whose submit button starts with `button`, like typing (v-model
-// listens to "input"), then submits that form.
-async function submitField(page, button, selector, value) {
+// Fills the fields of the form whose submit button starts with `button` ({ selector: value }),
+// like typing (v-model listens to "input"), then submits that form.
+async function submitForm(page, button, fields) {
     const form = `[...document.querySelectorAll("form")].find((f) =>
         [...f.querySelectorAll("button[type=submit]")].some((b) => b.textContent.trim().startsWith(${JSON.stringify(button)})))`;
-    await page.until(
-        `(${form})?.querySelector(${JSON.stringify(selector)})`,
-        `the "${button}" form`,
-    );
+    const first = Object.keys(fields)[0];
+    await page.until(`(${form})?.querySelector(${JSON.stringify(first)})`, `the "${button}" form`);
     await page.run(`(() => {
         const form = ${form};
-        const input = form.querySelector(${JSON.stringify(selector)});
         const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-        set.call(input, ${JSON.stringify(value)});
-        input.dispatchEvent(new Event("input", { bubbles: true }));
+        for (const [selector, value] of Object.entries(${JSON.stringify(fields)})) {
+            const input = form.querySelector(selector);
+            set.call(input, value);
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+        }
         form.requestSubmit();
     })()`);
 }
+
+const submitField = (page, button, selector, value) =>
+    submitForm(page, button, { [selector]: value });
 
 async function click(page, expression, label) {
     await page.until(`(${expression}) && !(${expression}).disabled`, label);
@@ -138,6 +141,201 @@ const flows = {
                 expected,
                 me,
                 files: await shot("real-smoke-events"),
+            };
+        },
+    },
+    "real-auth": {
+        about: "Real API only: register (first/last name, 8-72 byte password), reload, sign out, sign in, wrong password, CSRF, no demo links.",
+        async run(page, shot, state) {
+            const users = realUsers(state.runtime.serverDir);
+            const checks = [];
+            const check = (name, ok, detail) =>
+                checks.push({ check: name, ok: Boolean(ok), detail });
+            // One request from the page, so the browser's cookies and the proxy are used.
+            const call = (method, path, { csrf, body } = {}) =>
+                page.run(`fetch("/api${path}", {
+                    method: ${JSON.stringify(method)},
+                    headers: {
+                        ${body ? '"Content-Type": "application/json",' : ""}
+                        ${csrf ? `"X-CSRF-Token": ${JSON.stringify(csrf)},` : ""}
+                    },
+                    ${body ? `body: JSON.stringify(${JSON.stringify(body)}),` : ""}
+                }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
+            const text = (selector) =>
+                page.run(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? null`);
+            const signedOut = async () => {
+                if (await whoAmI(page)) await page.run(`${AUTH}.signOut().then(() => true)`);
+            };
+
+            const stamp = Date.now();
+            const typed = `Verify.Auth+${stamp}@Example.com`;
+            const email = typed.toLowerCase();
+            const password = "pässwörd-ñ1";
+
+            // 1. The server asks for the CSRF header on every write, sign-out included.
+            await go(page, "/");
+            await signedOut();
+            const csrf = await call("GET", "/auth/csrf");
+            check(
+                "GET /auth/csrf answers 200 with a token",
+                csrf.status === 200 && typeof csrf.body?.token === "string",
+            );
+            const noHeader = await call("POST", "/auth/sign-out");
+            check(
+                "POST /auth/sign-out without the header is 403",
+                noHeader.status === 403,
+                noHeader.body?.message,
+            );
+            const longApi = await call("POST", "/auth/register", {
+                csrf: csrf.body?.token,
+                body: {
+                    firstName: "Ana",
+                    lastName: "Reyes",
+                    email,
+                    password: "ñ".repeat(36) + "a",
+                },
+            });
+            check(
+                "register with a 73-byte password is 422 on password",
+                longApi.status === 422 && typeof longApi.body?.errors?.password === "string",
+                longApi.body?.errors,
+            );
+
+            // 2. The register form: too long first, then a good password.
+            await go(page, "/sign-in");
+            check(
+                "no demo line on /sign-in",
+                (await page.run(`document.querySelector(".signin-demo")`)) === null,
+            );
+            await submitField(page, "Continue", "input[type=email]", typed);
+            await page.until(`document.querySelector("#register-first-name")`, "the register step");
+            const hint = await page.run(
+                `document.querySelector("#register-password").closest(".field").innerText`,
+            );
+            check("password hint says 8–72 characters", hint.includes("8–72 characters"), hint);
+            await submitForm(page, "Create account", {
+                "#register-first-name": "Ana",
+                "#register-last-name": "Reyes",
+                "#register-password": "ñ".repeat(37),
+            });
+            await page.until(
+                `document.querySelector("#register-password.is-invalid")`,
+                "the password error",
+            );
+            const tooLong = await page.run(
+                `document.querySelector("#register-password").closest(".field").querySelector(".field-error").innerText`,
+            );
+            const main = await text("main");
+            check(
+                '37 × ñ reads exactly "Password is too long."',
+                tooLong.trim() === "Password is too long.",
+                tooLong,
+            );
+            check('no "bytes" on the page', !/bytes/i.test(main));
+            const registerShot = await shot("real-auth-too-long");
+
+            await submitForm(page, "Create account", { "#register-password": password });
+            await page.until(`${AUTH}.user`, "the sign-up to finish");
+            await settle(page);
+            const link = await text('header a[href="/account"]');
+            check("header shows the first name", link?.trim().toLowerCase() === "ana", {
+                header: link,
+            });
+            const me = await call("GET", "/auth/me");
+            check(
+                'GET /auth/me: name "Ana Reyes", email lowercased',
+                me.status === 200 &&
+                    me.body?.user?.name === "Ana Reyes" &&
+                    me.body?.user?.email === email,
+                { status: me.status, name: me.body?.user?.name, email: me.body?.user?.email },
+            );
+            check(
+                "session cookie is not readable by the page (httpOnly)",
+                (await page.run("document.cookie")) === "",
+            );
+            check(
+                "nothing in web storage",
+                (await page.run(
+                    `[...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((k) => k !== "vue-router:scroll").length`,
+                )) === 0,
+            );
+            const signedUp = await shot("real-auth-signed-up");
+
+            // 3. Reload keeps the session; Sign out ends it on the server.
+            await page.navigate(await page.run(`location.origin + "/account"`));
+            await page.until(ROUTER, "Vue app after reload");
+            await settle(page);
+            const restored = await whoAmI(page);
+            check(
+                "reload restores the session",
+                restored?.startsWith(email) && (await call("GET", "/auth/me")).status === 200,
+                restored,
+            );
+            await click(page, button("sign out"), "the Sign out button");
+            await page.until(`!${AUTH}.user`, "the sign-out to finish");
+            await settle(page);
+            const after = await call("GET", "/auth/me");
+            check("after Sign out /auth/me is 401", after.status === 401);
+            check(
+                "header shows Sign in",
+                (await page.run(`Boolean(document.querySelector('header a[href="/sign-in"]'))`)) ===
+                    true,
+            );
+
+            // 4. Sign in again; a wrong password stays on the page.
+            await go(page, "/sign-in");
+            await submitField(page, "Continue", "input[type=email]", typed);
+            await submitField(page, "Continue", "input[type=password]", password);
+            await page.until(`${AUTH}.user`, "the sign-in to finish");
+            const again = await whoAmI(page);
+            check("sign in again with the same password", again?.startsWith(email), again);
+            await page.run(`${AUTH}.signOut().then(() => true)`);
+            await go(page, "/");
+            await go(page, "/sign-in");
+            await submitField(page, "Continue", "input[type=email]", email);
+            await page.until(`document.querySelector("#signin-password")`, "the password step");
+            const history = await page.run("history.length");
+            await submitField(page, "Continue", "input[type=password]", "wrong-password-1");
+            await page.until(
+                `document.querySelector("#signin-password.is-invalid")`,
+                "the wrong-password error",
+            );
+            const wrong = await page.run(
+                `document.querySelector("#signin-password").closest(".field").querySelector(".field-error").innerText`,
+            );
+            check("wrong password: error under the field", /Wrong password/.test(wrong), wrong);
+            check(
+                "wrong password: still on /sign-in, one history entry",
+                (await page.run("location.pathname")) === "/sign-in" &&
+                    (await page.run("history.length")) === history,
+                { before: history, after: await page.run("history.length") },
+            );
+            check("wrong password: not signed in", !(await whoAmI(page)));
+            const wrongShot = await shot("real-auth-wrong-password");
+
+            // 5. No demo links in real mode, also for the organiser.
+            await go(page, "/"); // leave /sign-in so the sign-in page mounts fresh
+            const admin = await signIn(page, "admin", users);
+            await go(page, "/");
+            await go(page, "/admin/bookings");
+            await page.until(`document.querySelector("main h1")`, "the bookings page");
+            await settle(page);
+            const bookings = await text("main");
+            check(
+                'admin bookings page has no "Demo:" text',
+                !bookings.includes("Demo:") &&
+                    (await page.run(`document.querySelector("[data-test=demo-no-results]")`)) ===
+                        null,
+            );
+            const bookingsShot = await shot("real-auth-admin-bookings");
+            await signedOut();
+
+            return {
+                ok: checks.every((c) => c.ok),
+                email,
+                admin,
+                checks,
+                files: [...registerShot, ...signedUp, ...wrongShot, ...bookingsShot],
             };
         },
     },
