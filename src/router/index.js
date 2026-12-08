@@ -9,15 +9,13 @@ import ErrorPage from "../pages/public/ErrorPage.vue";
 import NoAccessPage from "../pages/public/NoAccessPage.vue";
 import PaymentPage from "../pages/PaymentPage.vue";
 import PlaceholderPage from "../pages/public/PlaceholderPage.vue";
-import VipIndexPage from "../pages/VipIndexPage.vue";
-import VipPage from "../pages/VipPage.vue";
-import VipTicketsPage from "../pages/VipTicketsPage.vue";
 import { accountRoutes } from "../mods/account/account.routes.js";
 import { authRoutes } from "../mods/auth/auth.routes.js";
 import { bookingsRoutes } from "../mods/bookings/bookings.routes.js";
 import { checkoutRoutes } from "../mods/checkout/checkout.routes.js";
 import { enquiriesRoutes } from "../mods/enquiries/enquiries.routes.js";
 import { eventsRoutes } from "../mods/events/events.routes.js";
+import { vipRoutes } from "../mods/vip/vip.routes.js";
 import { installAuthGuard } from "./guards.js";
 
 // Route `meta` marks who may open a page: requiresAuth (signed in) or requiresAdmin (admin
@@ -40,14 +38,7 @@ const devRoutes = import.meta.env.DEV
 // placeholder pages) live. They stay here until each module card adds its own <area>.routes.js.
 export const routes = [
     ...eventsRoutes,
-    { path: "/vip", name: "VIP", component: VipIndexPage, meta: { title: "VIP" } },
-    { path: "/events/:id/vip", name: "VipEvent", component: VipPage, meta: { title: "VIP" } },
-    {
-        path: "/events/:id/vip/tickets",
-        name: "VipTickets",
-        component: VipTicketsPage,
-        meta: { title: "VIP tickets", noFooter: true },
-    },
+    ...vipRoutes,
     ...accountRoutes,
     // Account pages with no content yet (EBS-38). They show the "coming soon" page.
     // TODO(EBS-38): replace each placeholder when its page and backend exist.

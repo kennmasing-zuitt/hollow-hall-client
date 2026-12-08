@@ -2,9 +2,9 @@ import { flushPromises } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { mockEvents } from "../src/mocks/events.js";
-import VipPage from "../src/pages/VipPage.vue";
+import VipPage from "../src/pages/public/VipPage.vue";
 import { formatDate, formatPrice } from "../src/lib/format.js";
-import { vipTiers } from "../src/utils/vip.js";
+import { vipTiers } from "../src/mods/vip/lib/vip.js";
 import { mountAt } from "./helpers.js";
 import { useVipPageTest } from "./vipHelpers.js";
 

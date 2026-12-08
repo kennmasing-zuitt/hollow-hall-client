@@ -18,7 +18,7 @@ import {
     tierLine,
     tierNumber,
     vipTiers,
-} from "../src/utils/vip.js";
+} from "../src/mods/vip/lib/vip.js";
 
 const now = new Date("2026-12-01T00:00:00+08:00");
 const byId = (id) => mockEvents.find((e) => e.id === id);

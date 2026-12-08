@@ -1,19 +1,19 @@
 <script setup>
     import { computed, ref } from "vue";
     import { useRoute, useRouter } from "vue-router";
-    import QtyStepper from "../mods/events/components/QtyStepper.vue";
-    import PriceText from "../components/ui/Price.vue";
-    import VipGate from "../components/vip/VipGate.vue";
-    import VipPerkThumbs from "../components/vip/VipPerkThumbs.vue";
-    import VipSummary from "../components/vip/VipSummary.vue";
+    import QtyStepper from "../../mods/events/components/QtyStepper.vue";
+    import PriceText from "../../components/ui/Price.vue";
+    import VipGate from "../../mods/vip/components/VipGate.vue";
+    import VipPerkThumbs from "../../mods/vip/components/VipPerkThumbs.vue";
+    import VipSummary from "../../mods/vip/components/VipSummary.vue";
     import {
         clampQty,
         isSelectable,
         maxQtyFor,
         tierAvailability,
-    } from "../mods/bookings/lib/booking.js";
-    import { useVipEvent } from "../utils/useVipEvent.js";
-    import { resolveVipTierId, stripLine, tierNumber, vipTiers } from "../utils/vip.js";
+    } from "../../mods/bookings/lib/booking.js";
+    import { useVipEvent } from "../../mods/vip/composables/useVipEvent.js";
+    import { resolveVipTierId, stripLine, tierNumber, vipTiers } from "../../mods/vip/lib/vip.js";
 
     const route = useRoute();
     const router = useRouter();

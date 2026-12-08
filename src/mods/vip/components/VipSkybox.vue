@@ -1,7 +1,7 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import EventPhoto from "../ui/EventPhoto.vue";
+    import EventPhoto from "../../../components/ui/EventPhoto.vue";
 
     // The Skybox block under "Three ways in": photo, a short pitch and the way to enquire.
     // The Skybox is sold by enquiry only, so there is no price and no Book button.

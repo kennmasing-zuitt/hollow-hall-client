@@ -1,11 +1,11 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { isCancelled } from "../../mods/events/lib/events.js";
-    import { hasVip } from "../../utils/vip.js";
-    import EmptyState from "../ui/EmptyState.vue";
-    import ErrorState from "../ui/ErrorState.vue";
-    import LoadingState from "../ui/LoadingState.vue";
+    import { isCancelled } from "../../events/lib/events.js";
+    import { hasVip } from "../lib/vip.js";
+    import EmptyState from "../../../components/ui/EmptyState.vue";
+    import ErrorState from "../../../components/ui/ErrorState.vue";
+    import LoadingState from "../../../components/ui/LoadingState.vue";
 
     // The states every VIP page shares: loading, error, cancelled, and no VIP tiers.
     // The slot shows only when the event can be shown.

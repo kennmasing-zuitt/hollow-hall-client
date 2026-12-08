@@ -3,9 +3,9 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { mockEvents } from "../src/mocks/events.js";
 import { getPhoto } from "../src/mocks/photos.js";
-import VipCompare from "../src/components/vip/VipCompare.vue";
+import VipCompare from "../src/mods/vip/components/VipCompare.vue";
 import { formatPrice } from "../src/lib/format.js";
-import { vipTiers } from "../src/utils/vip.js";
+import { vipTiers } from "../src/mods/vip/lib/vip.js";
 import { createTestApp } from "./helpers.js";
 
 const toasts = vi.hoisted(() => ({ open: vi.fn() }));
@@ -69,7 +69,7 @@ describe("VipCompare rows", () => {
     });
 
     it("the selected row is a brass line on the left and at the bottom, no top or right edge", () => {
-        const source = readFileSync("src/components/vip/VipCompare.vue", "utf8");
+        const source = readFileSync("src/mods/vip/components/VipCompare.vue", "utf8");
         const rule = source.match(/\.vip-row\.is-selected \{([^}]*)\}/)[1];
         expect(rule).toContain("border-top: 0");
         expect(rule).toContain("border-right: 0");

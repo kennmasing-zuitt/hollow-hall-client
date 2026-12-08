@@ -1,7 +1,7 @@
 <script setup>
     import { RouterLink } from "vue-router";
-    import { backLabel } from "../../utils/vip.js";
-    import EventPhoto from "../ui/EventPhoto.vue";
+    import { backLabel } from "../lib/vip.js";
+    import EventPhoto from "../../../components/ui/EventPhoto.vue";
 
     // "VIP EXPERIENCES" in hollow type over the event poster (red duotone), with the back link
     // to the event on the image. No photo credit here (Figma).

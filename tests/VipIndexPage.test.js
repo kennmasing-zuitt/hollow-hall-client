@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import EventDetailPage from "../src/pages/public/EventDetailPage.vue";
-import VipIndexPage from "../src/pages/VipIndexPage.vue";
+import VipIndexPage from "../src/pages/public/VipIndexPage.vue";
 import { formatPrice } from "../src/lib/format.js";
 import { useVipPageTest } from "./vipHelpers.js";
 

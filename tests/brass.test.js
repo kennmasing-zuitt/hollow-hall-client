@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import VipPage from "../src/pages/VipPage.vue";
-import VipTicketsPage from "../src/pages/VipTicketsPage.vue";
+import VipPage from "../src/pages/public/VipPage.vue";
+import VipTicketsPage from "../src/pages/public/VipTicketsPage.vue";
 import { useVipPageTest } from "./vipHelpers.js";
 
 const BRASS_CLASSES = [".vip-label", ".vip-line"];
