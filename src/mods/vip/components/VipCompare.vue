@@ -50,9 +50,8 @@
                     <span class="vip-row-name">{{ row.name }}</span>
                 </div>
                 <div class="vip-row-price">
-                    <span v-if="row.price === 0" class="vip-row-amount">Free</span>
                     <PriceText
-                        v-else-if="row.price !== null"
+                        v-if="row.price !== null"
                         class="vip-row-amount"
                         :amount="row.price"
                     />

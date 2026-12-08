@@ -30,12 +30,7 @@
     // The line in the cancelled band: where the refund is now.
     const refundLine = computed(() => {
         const refund = booking.value?.refund;
-        if (!refund) {
-            if (booking.value?.status !== "cancelled") return "";
-            const qty = booking.value.qty;
-            const tickets = qty === 1 ? "free ticket was" : "free tickets were";
-            return `Your ${qty === 1 ? "" : `${qty} `}${tickets} released. Nothing was charged.`;
-        }
+        if (!refund) return "";
         const amount = formatPrice(refund.amount);
         if (refund.status === "pending") return `Your refund of ${amount} is being processed.`;
         if (refund.status === "refunded")

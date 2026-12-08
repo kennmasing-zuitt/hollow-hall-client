@@ -343,13 +343,20 @@ const flows = {
             check("sold-out detail: Sold out", /sold out/i.test(await main()));
 
             await open(`/events/${ID.past}`, "real-events-past");
-            const pastWhere = await page.run(
-                `(() => { const b = document.querySelector(".bookbar button"); return b ? b.disabled : null })()`,
+            const pastPanel = await page.run(
+                `(() => ({
+                    state: document.querySelector("#tickets")?.innerText ?? "",
+                    book: [...document.querySelectorAll("button")].filter((b) => /book tickets/i.test(b.textContent)).length,
+                    stepper: document.querySelectorAll("#tickets .booking, .bookbar").length,
+                }))()`,
             );
             check(
-                "past detail opens and its phone Book button is disabled",
-                (await main()).includes("verify past show") && pastWhere !== false,
-                { disabled: pastWhere },
+                "past detail: ended state, no stepper, total, Book or phone bar",
+                (await main()).includes("verify past show") &&
+                    /this event has ended/i.test(pastPanel.state) &&
+                    pastPanel.book === 0 &&
+                    pastPanel.stepper === 0,
+                { book: pastPanel.book, panelBlocks: pastPanel.stepper },
             );
 
             return { ok: checks.every((c) => c.ok), signin, checks, files };

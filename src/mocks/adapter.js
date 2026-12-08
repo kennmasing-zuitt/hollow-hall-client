@@ -90,6 +90,12 @@ const withPhoto = (event) => ({
 });
 
 // The pick is the team's choice, made in the organiser pages (EBS-19), not a flag on the event.
+// Like the server (publicEvent.dto.ts): a show that has started reads as "past" on its own link.
+const withServerStatus = (event) =>
+    event.status !== "cancelled" && new Date(event.startsAt).getTime() < Date.now()
+        ? { ...event, status: "past" }
+        : event;
+
 const withPick = (event) => ({ ...event, pick: event.id === pickedPublicId() });
 
 // Listings, search and Home leave out events the organiser set to Unlisted (EBS-21). Their own
@@ -506,7 +512,7 @@ const routes = [
             // Events that only exist for a booking (EBS-42) are found by their link too.
             const event = [...mockEvents, ...bookingOnlyEvents].find((e) => e.id === id);
             return event
-                ? [200, withPhoto(withPick(event))]
+                ? [200, withPhoto(withPick(withServerStatus(event)))]
                 : [404, { message: "Event not found." }];
         },
     },

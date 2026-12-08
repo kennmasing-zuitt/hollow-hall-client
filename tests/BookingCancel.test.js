@@ -253,7 +253,7 @@ describe("BookingCancel: after cancelling", () => {
         expect(wrapper.text()).not.toContain("Refund pending");
     });
 
-    it("shows no refund for a free booking and says nothing was charged", async () => {
+    it("shows no refund line for a booking that was not paid", async () => {
         // The free test event starts in 24 days, so it can be cancelled.
         const free = createBooking({
             hold: { event: { id: FREE_EVENT.id }, tier: { id: "ga" }, qty: 3 },
@@ -263,9 +263,7 @@ describe("BookingCancel: after cancelling", () => {
         const wrapper = await open(free.ref);
         await confirmCancel(wrapper);
 
-        expect(wrapper.get("[data-test=booking-cancelled-band]").text()).toContain(
-            "Your 3 free tickets were released. Nothing was charged.",
-        );
+        expect(wrapper.get("[data-test=booking-cancelled-band]").text()).toBe("Booking cancelled");
         expect(wrapper.find("[data-test=booking-refund]").exists()).toBe(false);
         expect(wrapper.find("[data-test=refund-status]").exists()).toBe(false);
         // The only ₱0 left is the existing "Paid" row of the order.

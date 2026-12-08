@@ -58,7 +58,8 @@ export function bookFor(refs, user = mockUsers[0]) {
 }
 
 // A zero-price event that exists for a test only. The mock data has no free event (the server has
-// no zero-price tier), but the free-booking screens (cancel in the app) still have to be proven.
+// no zero-price tier), but the in-app cancel (offered only when nothing was paid) is still tested.
+// TODO(EBS-90): Kenneth confirms whether in-app cancel goes: no real booking can have a total of 0.
 // It is added to the mock events of the calling test file only (each file has its own modules).
 export function addFreeBookingEvent() {
     const event = {

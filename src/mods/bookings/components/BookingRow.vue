@@ -17,9 +17,7 @@
         const { venue, startsAt, doorsAt, doorsLabel } = props.booking.event;
         return `${venue} · ${doorsLabel || "Doors"} ${formatTime(doorsAt || startsAt)}`;
     });
-    const price = computed(() =>
-        props.booking.total > 0 ? formatPrice(props.booking.total) : "Free",
-    );
+    const price = computed(() => formatPrice(props.booking.total));
 </script>
 
 <template>

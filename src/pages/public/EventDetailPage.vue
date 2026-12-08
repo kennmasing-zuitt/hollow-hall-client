@@ -84,11 +84,11 @@
             Boolean(event.value) &&
             (Boolean(event.value.soldOut) || selectableTiers(event.value).length === 0),
     );
-    // The server returns a past event by its link, but holds on it are refused.
+    // The server returns a past event by its link, but holds on it are refused: the ticket
+    // panel and the phone bar give way to an ended state, as for a cancelled event.
     const past = computed(() => event.value?.status === "past");
     const canBook = computed(
-        () =>
-            !cancelled.value && !past.value && !soldOut.value && ticketCount(quantities.value) > 0,
+        () => !cancelled.value && !past.value && !soldOut.value && ticketCount(quantities.value) > 0,
     );
     const barAmount = computed(() => lowestPrice(event.value ?? {}) ?? 0);
 
@@ -196,9 +196,13 @@
                 <div class="event-side-col">
                     <div id="tickets" class="event-side" tabindex="-1">
                         <EmptyState
-                            v-if="cancelled"
-                            title="This event was cancelled"
-                            message="Tickets are no longer on sale. Check the events list for new dates."
+                            v-if="cancelled || past"
+                            :title="cancelled ? 'This event was cancelled' : 'This event has ended'"
+                            :message="
+                                cancelled
+                                    ? 'Tickets are no longer on sale. Check the events list for new dates.'
+                                    : ''
+                            "
                         >
                             <RouterLink class="ghost" :to="{ name: 'Events' }"
                                 >All events</RouterLink
@@ -210,7 +214,6 @@
                             v-model:quantities="quantities"
                             :event="event"
                             :sold-out="soldOut"
-                            :closed="past"
                             @book="book"
                         />
                     </div>
@@ -229,7 +232,7 @@
                         <h2 class="label event-heading">About /</h2>
                         <p class="event-about">{{ event.description }}</p>
                         <TextLink
-                            v-if="!cancelled && hasVip(event)"
+                            v-if="!cancelled && !past && hasVip(event)"
                             class="event-compare"
                             :to="{ name: 'VipEvent', params: { id: event.id } }"
                         >
@@ -260,7 +263,7 @@
             />
 
             <MobileBookBar
-                v-if="!cancelled"
+                v-if="!cancelled && !past"
                 label="From"
                 :amount="barAmount"
                 :visible="barVisible"

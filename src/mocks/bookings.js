@@ -413,7 +413,7 @@ function build({
         confirmAt,
         // Cancel and refund (EBS-22). `refundAt` and `failRefund` are server-only.
         cancelledAt: cancelled ? createdAt : null,
-        // A free booking has nothing to refund, so it has no refund at all.
+        // A booking with nothing paid has nothing to refund, so it has no refund record.
         refund:
             cancelled && total > 0
                 ? {
@@ -594,7 +594,7 @@ export function cancelBooking(ref, user) {
     const at = new Date(now).toISOString();
     booking.status = "cancelled";
     booking.cancelledAt = at;
-    // Nothing was paid for a free booking, so there is nothing to refund.
+    // A booking with nothing paid has nothing to refund.
     booking.refund =
         booking.total > 0
             ? {

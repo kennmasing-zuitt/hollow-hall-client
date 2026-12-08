@@ -55,4 +55,12 @@ describe("mock GET /events/:id", () => {
         expect(response.status).toBe(404);
         expect(response.data).toEqual({ message: "Event not found." });
     });
+
+    it("sends status past once the show has started, like the server", async () => {
+        const past = await get("/events/past-1");
+        expect(past.status).toBe(200);
+        expect(past.data.status).toBe("past");
+        const upcoming = await get(`/events/${mockEvents[0].id}`);
+        expect(upcoming.data.status).toBe("scheduled");
+    });
 });

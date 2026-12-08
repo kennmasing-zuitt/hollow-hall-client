@@ -76,9 +76,7 @@ describe("AdminBookingRow", () => {
         expect(wrapper.get("a").attributes("href")).toBe("/admin/enquiries/ENQ-260418-0093");
     });
 
-    it("says Free for a free booking, and one guest for a party of one", async () => {
-        const free = await show(booking({ total: 0, tier: { name: "Free", vip: false } }));
-        expect(text(free, "total")).toBe("Free");
+    it("says one guest for a party of one", async () => {
         const one = await show(booking({ status: "enquiry", qty: 1 }));
         expect(text(one, "tickets")).toBe("1 guest");
     });

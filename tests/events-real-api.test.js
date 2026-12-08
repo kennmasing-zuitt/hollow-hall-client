@@ -555,16 +555,13 @@ describe("Event detail over the real transport", () => {
         const { wrapper, router } = await open(pages.detail, `/events/${PAST.id}`);
         expect(wrapper.get("h1").text()).toBe("Last Year");
         await router.isReady();
-        const book = wrapper.findAll("button").filter((b) => /book tickets/i.test(b.text()));
-        expect(book.length).toBeGreaterThan(0);
-        // The panel's own Book button is off too.
-        expect(book.every((button) => button.attributes("disabled") !== undefined)).toBe(true);
-        for (const button of book) await button.trigger("click");
-        await flushPromises();
+        // Like a cancelled event: an ended state, no stepper, total, LEFT label or Book button.
+        expect(wrapper.get("#tickets").text()).toContain("This event has ended");
+        expect(wrapper.find(".booking").exists()).toBe(false);
+        expect(wrapper.find(".bookbar").exists()).toBe(false);
+        expect(wrapper.text()).not.toMatch(/left|total/i);
+        expect(wrapper.findAll("button").some((b) => /book tickets/i.test(b.text()))).toBe(false);
         expect(router.currentRoute.value.name).not.toBe("Checkout");
-        // The pinned phone bar is disabled for a past event.
-        const bar = wrapper.get(".bookbar button");
-        expect(bar.attributes("disabled")).toBeDefined();
     });
 
     it("a cancelled event shows the cancelled state with no booking panel", async () => {
