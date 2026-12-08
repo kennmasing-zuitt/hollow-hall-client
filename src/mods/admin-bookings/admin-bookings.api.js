@@ -1,7 +1,7 @@
 // Organiser requests for the Bookings page (EBS-15). Everything goes through the single API
 // client. Only administrators may call these: the server answers 403 to anyone else.
 // TODO(EBS-15): paths and shapes are guesses until the backend exists.
-import { api } from "../api.js";
+import { api } from "../../api.js";
 
 // One page of bookings: { items, page, pageSize, total, totalPages, events: [{ id, title }],
 // allTotal, needsReply: { message, enquiry } } (EBS-46). `allTotal` is every booking ever made;

@@ -3,7 +3,7 @@
     // Read only. Used in the drawer on wide screens and full screen on narrow ones.
     import { computed } from "vue";
     import BookingStatusLabel from "./BookingStatusLabel.vue";
-    import { formatDateTime, formatPrice } from "../../lib/format.js";
+    import { formatDateTime, formatPrice } from "../../../lib/format.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },

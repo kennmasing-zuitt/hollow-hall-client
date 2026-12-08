@@ -5,7 +5,7 @@
 // message and Skybox enquiry rows that need a reply, and an all-time total.
 //
 // TODO(EBS-15): paths, query names and shapes are guesses until the backend exists.
-import { bookingDateRange, toBookingsCsv } from "../utils/adminBookings.js";
+import { bookingDateRange, toBookingsCsv } from "../mods/admin-bookings/lib/adminBookings.js";
 import { normalize, paginate } from "../mods/events/lib/eventSearch.js";
 import { allBookings } from "./bookings.js";
 

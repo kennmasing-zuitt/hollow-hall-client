@@ -14,7 +14,7 @@ import {
     toBookingsCsv,
     toBookingsParams,
     toBookingsQuery,
-} from "../src/utils/adminBookings.js";
+} from "../src/mods/admin-bookings/lib/adminBookings.js";
 
 describe("parseBookingsQuery / toBookingsQuery", () => {
     it("gives defaults for an empty or junk address", () => {

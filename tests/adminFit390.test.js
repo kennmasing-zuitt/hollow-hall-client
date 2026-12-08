@@ -49,7 +49,7 @@ describe("admin pages at 390 px", () => {
     });
 
     it("chip rows scroll inside their own container", () => {
-        const filters = admin("AdminBookingFilters");
+        const filters = admin("AdminBookingFilters", "mods/admin-bookings/components");
         expect(mobileRule(filters, ".chip-row")).toMatch(/overflow-x: auto/);
         expect(mobileRule(filters, ".filters-actions")).toMatch(/overflow-x: auto/);
         expect(mobileRule(filters, ".filters-chips")).toMatch(/min-width: 0/);

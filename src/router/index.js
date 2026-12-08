@@ -1,10 +1,10 @@
 import { createRouter, createWebHistory } from "vue-router";
-import AdminBookingsPage from "../pages/AdminBookingsPage.vue";
 import AdminEnquiriesPage from "../pages/AdminEnquiriesPage.vue";
 import AdminRefundsPage from "../pages/AdminRefundsPage.vue";
 import ErrorPage from "../pages/public/ErrorPage.vue";
 import NoAccessPage from "../pages/public/NoAccessPage.vue";
 import PlaceholderPage from "../pages/public/PlaceholderPage.vue";
+import { adminBookingsRoutes } from "../mods/admin-bookings/admin-bookings.routes.js";
 import { adminEventsRoutes } from "../mods/admin-events/admin-events.routes.js";
 import { accountRoutes } from "../mods/account/account.routes.js";
 import { authRoutes } from "../mods/auth/auth.routes.js";
@@ -62,20 +62,7 @@ export const routes = [
     // Organiser pages (EBS-14). Only administrators may open them.
     { path: "/admin", name: "Admin", redirect: { name: "AdminEvents" } },
     ...adminEventsRoutes,
-    // Bookings of every buyer (EBS-15). Both routes use one page: the list, and with a ref the
-    // details (a drawer on wide screens, full screen on narrow ones). The query is kept.
-    {
-        path: "/admin/bookings",
-        name: "AdminBookings",
-        component: AdminBookingsPage,
-        meta: adminMeta("Bookings"),
-    },
-    {
-        path: "/admin/bookings/:ref",
-        name: "AdminBookingDetail",
-        component: AdminBookingsPage,
-        meta: adminMeta("Booking"),
-    },
+    ...adminBookingsRoutes,
     // The Skybox enquiry inbox (EBS-18). Same pattern: one page, details with a ref.
     {
         path: "/admin/enquiries",

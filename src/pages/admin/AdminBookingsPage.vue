@@ -9,20 +9,20 @@
     // A `page` in an old link is still read, and dropped on the next change.
     import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import AdminBookingDetails from "../components/admin/AdminBookingDetails.vue";
-    import AdminBookingDrawer from "../components/ui/AdminBookingDrawer.vue";
-    import AdminBookingFilters from "../components/admin/AdminBookingFilters.vue";
-    import AdminBookingRow from "../components/admin/AdminBookingRow.vue";
-    import AdminBookingsNote from "../components/admin/AdminBookingsNote.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { notify } from "../lib/notify.js";
+    import AdminBookingDetails from "../../mods/admin-bookings/components/AdminBookingDetails.vue";
+    import AdminBookingDrawer from "../../components/ui/AdminBookingDrawer.vue";
+    import AdminBookingFilters from "../../mods/admin-bookings/components/AdminBookingFilters.vue";
+    import AdminBookingRow from "../../mods/admin-bookings/components/AdminBookingRow.vue";
+    import AdminBookingsNote from "../../mods/admin-bookings/components/AdminBookingsNote.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { notify } from "../../lib/notify.js";
     import {
         exportAdminBookings,
         fetchAdminBooking,
         listAdminBookings,
-    } from "../services/adminBookings.js";
+    } from "../../mods/admin-bookings/admin-bookings.api.js";
     import {
         bookingsCsvFilename,
         countLabel,
@@ -30,9 +30,9 @@
         parseBookingsQuery,
         toBookingsParams,
         toBookingsQuery,
-    } from "../utils/adminBookings.js";
-    import { downloadText } from "../lib/download.js";
-    import { useMediaQuery } from "../lib/useMediaQuery.js";
+    } from "../../mods/admin-bookings/lib/adminBookings.js";
+    import { downloadText } from "../../lib/download.js";
+    import { useMediaQuery } from "../../lib/useMediaQuery.js";
 
     const SEARCH_DELAY_MS = 300;
 

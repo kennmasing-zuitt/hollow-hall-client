@@ -3,10 +3,10 @@
     // default slot (the page puts Export CSV there). Row 2: the Event, date and Status chips and
     // the `count` slot. The page owns the state: this only shows it and reports what changed.
     import { computed } from "vue";
-    import AdminFilterChip from "../ui/AdminFilterChip.vue";
-    import AdminSegmentToggle from "../ui/AdminSegmentToggle.vue";
-    import { DATE_FILTERS, STATUS_FILTERS } from "../../utils/adminBookings.js";
-    import { useMediaQuery } from "../../lib/useMediaQuery.js";
+    import AdminFilterChip from "../../../components/ui/AdminFilterChip.vue";
+    import AdminSegmentToggle from "../../../components/ui/AdminSegmentToggle.vue";
+    import { DATE_FILTERS, STATUS_FILTERS } from "../lib/adminBookings.js";
+    import { useMediaQuery } from "../../../lib/useMediaQuery.js";
 
     const props = defineProps({
         // The text in the search box (v-model:search).

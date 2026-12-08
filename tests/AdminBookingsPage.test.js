@@ -2,8 +2,8 @@ import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import AdminBookingsPage from "../src/pages/AdminBookingsPage.vue";
-import * as service from "../src/services/adminBookings.js";
+import AdminBookingsPage from "../src/pages/admin/AdminBookingsPage.vue";
+import * as service from "../src/mods/admin-bookings/admin-bookings.api.js";
 import { createTestApp, mountInAdminLayout, resetEnvironment } from "./helpers.js";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
