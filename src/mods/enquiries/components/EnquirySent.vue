@@ -1,7 +1,7 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { formatDate } from "../../lib/format.js";
+    import { formatDate } from "../../../lib/format.js";
 
     // The page after a send: the reference and what happens next. Nothing is paid or reserved.
     const props = defineProps({

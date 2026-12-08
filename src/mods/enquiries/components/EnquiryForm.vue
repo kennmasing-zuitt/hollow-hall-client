@@ -1,14 +1,9 @@
 <script setup>
     import { computed, reactive, ref, watch } from "vue";
-    import {
-        COMPANY_MAX,
-        NOTES_MAX,
-        OCCASION_OPTIONS,
-        validateEnquiry,
-    } from "../../utils/enquiry.js";
-    import QtyStepper from "../../mods/events/components/QtyStepper.vue";
-    import CheckField from "../ui/CheckField.vue";
-    import FormField from "../ui/FormField.vue";
+    import { COMPANY_MAX, NOTES_MAX, OCCASION_OPTIONS, validateEnquiry } from "../lib/enquiry.js";
+    import QtyStepper from "../../events/components/QtyStepper.vue";
+    import CheckField from "../../../components/ui/CheckField.vue";
+    import FormField from "../../../components/ui/FormField.vue";
 
     // The enquiry fields. The page owns the send; this form checks the fields and emits
     // submit(payload). `errors` holds the server's messages per field.

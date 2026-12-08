@@ -1,18 +1,18 @@
 <script setup>
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import EnquiryForm from "../components/enquiry/EnquiryForm.vue";
-    import EnquirySent from "../components/enquiry/EnquirySent.vue";
-    import EnquirySummary from "../components/enquiry/EnquirySummary.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { notify } from "../lib/notify.js";
-    import { sendEnquiry } from "../services/enquiries.js";
-    import { fetchEvent } from "../mods/events/events.api.js";
-    import { getProfile } from "../mods/account/account.api.js";
-    import { useAuthStore } from "../mods/auth/auth.store.js";
-    import { formatSubBarDate } from "../lib/format.js";
+    import EnquiryForm from "../../mods/enquiries/components/EnquiryForm.vue";
+    import EnquirySent from "../../mods/enquiries/components/EnquirySent.vue";
+    import EnquirySummary from "../../mods/enquiries/components/EnquirySummary.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { notify } from "../../lib/notify.js";
+    import { sendEnquiry } from "../../mods/enquiries/enquiries.api.js";
+    import { fetchEvent } from "../../mods/events/events.api.js";
+    import { getProfile } from "../../mods/account/account.api.js";
+    import { useAuthStore } from "../../mods/auth/auth.store.js";
+    import { formatSubBarDate } from "../../lib/format.js";
 
     const route = useRoute();
     const router = useRouter();

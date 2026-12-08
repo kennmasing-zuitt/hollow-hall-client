@@ -5,7 +5,6 @@ import AdminBookingsPage from "../pages/AdminBookingsPage.vue";
 import AdminEnquiriesPage from "../pages/AdminEnquiriesPage.vue";
 import AdminEventsPage from "../pages/AdminEventsPage.vue";
 import AdminRefundsPage from "../pages/AdminRefundsPage.vue";
-import EnquiryPage from "../pages/EnquiryPage.vue";
 import ErrorPage from "../pages/public/ErrorPage.vue";
 import NoAccessPage from "../pages/public/NoAccessPage.vue";
 import PaymentPage from "../pages/PaymentPage.vue";
@@ -17,6 +16,7 @@ import { accountRoutes } from "../mods/account/account.routes.js";
 import { authRoutes } from "../mods/auth/auth.routes.js";
 import { bookingsRoutes } from "../mods/bookings/bookings.routes.js";
 import { checkoutRoutes } from "../mods/checkout/checkout.routes.js";
+import { enquiriesRoutes } from "../mods/enquiries/enquiries.routes.js";
 import { eventsRoutes } from "../mods/events/events.routes.js";
 import { installAuthGuard } from "./guards.js";
 
@@ -175,13 +175,7 @@ export const routes = [
         component: PaymentPage,
         meta: { title: "Payment", requiresAuth: true, noFooter: true },
     },
-    {
-        // The Skybox enquiry form. Guests sign in first, then come back here.
-        path: "/events/:id/enquire/:tierId",
-        name: "Enquire",
-        component: EnquiryPage,
-        meta: { title: "Enquiry", requiresAuth: true },
-    },
+    ...enquiriesRoutes,
     ...devRoutes,
     { path: "/:pathMatch(.*)*", name: "Error", component: ErrorPage },
 ];

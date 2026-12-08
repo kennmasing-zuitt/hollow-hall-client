@@ -6,7 +6,7 @@ import { api } from "../src/api.js";
 import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { formatDateYear, formatSubBarDate } from "../src/lib/format.js";
-import EnquiryPage from "../src/pages/EnquiryPage.vue";
+import EnquiryPage from "../src/pages/account/EnquiryPage.vue";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
 const PATH = "/events/1/enquire/skybox";
@@ -135,7 +135,7 @@ describe("EnquiryPage form", () => {
         const { wrapper } = await open();
         expect(wrapper.get("textarea").classes()).toContain("enquiry-notes");
         const css = readFileSync(
-            join(import.meta.dirname, "../src/components/enquiry/EnquiryForm.vue"),
+            join(import.meta.dirname, "../src/mods/enquiries/components/EnquiryForm.vue"),
             "utf8",
         );
         const rule = css.match(/\.enquiry-notes \{[^}]*\}/)[0];
