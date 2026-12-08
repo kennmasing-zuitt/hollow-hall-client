@@ -3,7 +3,8 @@
     import { initialsOf } from "../lib/profile.js";
 
     // Round avatar: the photo preview when there is one, otherwise initials.
-    // TODO(EBS-38): a saved photo needs file storage; the preview lasts for the session only.
+    // The server keeps the photo but no route serves it yet, so only the preview of a photo sent
+    // in this visit shows here (see ProfilePage.vue).
     const props = defineProps({
         profile: { type: Object, required: true },
         size: { type: Number, default: 88 },

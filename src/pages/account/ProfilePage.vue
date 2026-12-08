@@ -7,6 +7,7 @@
     import ProfileForm from "../../mods/account/components/ProfileForm.vue";
     import ErrorState from "../../components/ui/ErrorState.vue";
     import LoadingState from "../../components/ui/LoadingState.vue";
+    import { currentEpoch } from "../../api.js";
     import { updateProfile, uploadPhoto } from "../../mods/account/account.api.js";
     import { useAuthStore } from "../../mods/auth/auth.store.js";
     import { mapServerErrors } from "../../mods/auth/lib/authForm.js";
@@ -14,11 +15,14 @@
         formatMemberSince,
         fullNameOf,
         isProfileDirty,
+        PROFILE_FIELDS,
         normalizeProfile,
         validateProfile,
     } from "../../mods/account/lib/profile.js";
     import { useProfileData } from "../../mods/account/composables/useProfileData.js";
     import { useUnsavedGuard } from "../../lib/useUnsavedGuard.js";
+
+    const PHOTO_FAILED = "We could not upload that photo. Try again.";
 
     const auth = useAuthStore();
     const { profile: saved, loading, failed, load } = useProfileData();
@@ -46,25 +50,52 @@
 
     useUnsavedGuard(isDirty);
 
-    // The chosen photo. It is not part of the form's dirty state. The preview lasts for this
-    // visit only: the mock server keeps no image.
-    // TODO(EBS-38): photo storage; show the saved photo here once the backend has one.
+    // The chosen photo. It is not part of the form's dirty state. The server stores the photo
+    // but has no route that serves it and the profile has no photo field, so the preview is
+    // the file the user just sent, shown after the server said 200, for this visit only.
+    // TODO(EBS-89): Kenneth confirms whether the preview should stay until a serving route exists.
     const photoUrl = ref("");
-    const photoFailed = ref(false);
+    const photoError = ref("");
+    const uploading = ref(false);
+    const progress = ref(0);
+    let uploadAbort = null;
 
     function revokePhoto() {
         if (photoUrl.value) URL.revokeObjectURL(photoUrl.value);
     }
-    onBeforeUnmount(revokePhoto);
+    onBeforeUnmount(() => {
+        uploadAbort?.abort();
+        revokePhoto();
+    });
+
+    // The server's own words for a photo it refused (too big, not a JPG or PNG).
+    function photoMessage(e) {
+        const text = e?.response?.data?.errors?.photo;
+        return e?.response?.status === 422 && typeof text === "string" ? text : PHOTO_FAILED;
+    }
 
     async function onPhoto(file) {
-        photoFailed.value = false;
+        if (uploading.value) return;
+        const epoch = currentEpoch();
+        uploadAbort = new AbortController();
+        const { signal } = uploadAbort;
+        photoError.value = "";
+        progress.value = 0;
+        uploading.value = true;
         try {
-            await uploadPhoto(file);
+            await uploadPhoto(file, {
+                signal,
+                onProgress: (fraction) => (progress.value = fraction),
+            });
+            // The session changed while the file went up: nothing here belongs to this user.
+            if (epoch !== currentEpoch() || signal.aborted) return;
             revokePhoto();
             photoUrl.value = URL.createObjectURL(file);
-        } catch {
-            photoFailed.value = true;
+        } catch (e) {
+            if (epoch !== currentEpoch() || signal.aborted) return;
+            photoError.value = photoMessage(e);
+        } finally {
+            if (!signal.aborted) uploading.value = false;
         }
     }
 
@@ -89,15 +120,24 @@
         }
         saving.value = true;
         saveFailed.value = false;
+        const epoch = currentEpoch();
+        const sent = normalizeProfile(draft.value);
         try {
-            const result = await updateProfile(normalizeProfile(draft.value));
+            const result = await updateProfile(sent);
+            // The session changed while saving: this answer is for someone else's page.
+            if (epoch !== currentEpoch()) return;
             saved.value = result.profile;
             draft.value = normalizeProfile(result.profile);
             errors.value = {};
             justSaved.value = true;
             if (result.user) auth.setUser(result.user);
         } catch (e) {
-            const fields = mapServerErrors(e);
+            if (epoch !== currentEpoch()) return;
+            // Only fields the form shows can carry an error; anything else is a failed save.
+            const known = new Set(PROFILE_FIELDS.map(({ key }) => key));
+            const fields = Object.fromEntries(
+                Object.entries(mapServerErrors(e, sent)).filter(([key]) => known.has(key)),
+            );
             if (Object.keys(fields).length) errors.value = fields;
             else saveFailed.value = true;
         } finally {
@@ -128,11 +168,9 @@
             <h1 class="display page-title account-title">Profile</h1>
             <div class="account-photo-row">
                 <AccountAvatar :profile="saved" :photo-url="photoUrl" />
-                <PhotoDropZone @select="onPhoto" />
+                <PhotoDropZone :uploading="uploading" :progress="progress" @select="onPhoto" />
             </div>
-            <p v-if="photoFailed" class="signin-error mono" role="alert">
-                We could not upload that photo. Try again.
-            </p>
+            <p v-if="photoError" class="signin-error mono" role="alert">{{ photoError }}</p>
             <ProfileForm
                 :model-value="draft"
                 :errors="errors"

@@ -1,8 +1,16 @@
 // Profile fields, checks and small helpers for the Account pages.
-// The mock server runs the same checks, so the real API can replace it later.
-//
-// TODO(EBS-9): the field list is a placeholder until FR-02 is decided. It follows the
-// Figma frame. Change the fields here and the form, the checks and the mock follow.
+// The limits and the mobile rule are the server's (hollow-hall-server updateProfile.dto.ts,
+// users/db/mobile.ts); the mock server runs the same checks, so mock mode matches the real contract.
+// Change the fields here and the form, the checks and the mock follow.
+
+// The profile photo: the server reads the type from the file's own bytes and stops at 5 MB
+// (photoUpload.ts, replacePhoto.ts). The drop zone checks the same limits and the same words.
+export const PHOTO_LIMITS = {
+    maxBytes: 5 * 1024 * 1024,
+    types: ["image/jpeg", "image/png"],
+    tooBig: "That photo is over 5 MB.",
+    wrongType: "Use a JPG or PNG photo.",
+};
 export const PROFILE_FIELDS = [
     {
         key: "firstName",
@@ -51,7 +59,14 @@ export const ACCOUNT_LINKS = [
 const TIME_ZONE = "Asia/Manila";
 
 // Philippine mobile: +63 9xx xxx xxxx or 09xxxxxxxxx (spaces and dashes are ignored).
-const MOBILE_PATTERN = /^(\+63|0)9\d{9}$/;
+// The server stores +639XXXXXXXXX. Returns that form, or "" when the number is not one.
+export function normalizeMobile(value) {
+    const compact = String(value ?? "")
+        .trim()
+        .replace(/[\s-]/g, "");
+    const stored = /^09\d{9}$/.test(compact) ? `+63${compact.slice(1)}` : compact;
+    return /^\+639\d{9}$/.test(stored) ? stored : "";
+}
 
 const text = (value) => String(value ?? "").trim();
 
@@ -68,7 +83,7 @@ export function validateProfile(profile) {
     else if (values.firstName.length > 50) errors.firstName = "Use 50 characters or fewer.";
     if (!values.lastName) errors.lastName = "Enter your last name.";
     else if (values.lastName.length > 50) errors.lastName = "Use 50 characters or fewer.";
-    if (values.mobile && !MOBILE_PATTERN.test(values.mobile.replace(/[\s-]/g, ""))) {
+    if (values.mobile && !normalizeMobile(values.mobile)) {
         errors.mobile = "Use a Philippine mobile number, like +63 917 555 0142 or 0917 555 0142.";
     }
     if (values.city.length > 60) errors.city = "Use 60 characters or fewer.";

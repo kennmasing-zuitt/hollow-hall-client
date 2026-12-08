@@ -9,7 +9,7 @@ export const mockUsers = [
         firstName: "Kenneth",
         lastName: "Masing",
         email: "kenneth@example.com",
-        mobile: "+63 917 555 0142",
+        mobile: "+639175550142",
         city: "Makati City",
         createdAt: "2026-11-04T10:00:00+08:00",
         role: "customer",

@@ -38,7 +38,7 @@ import { createPayment, getPayment, getPaymentOptions, resetPayments } from "./p
 import { listAdminRefunds, retryAdminRefund } from "./refunds.js";
 import { NAME_MAX, EMAIL_MAX, PASSWORD_BYTES, utf8Bytes } from "../mods/auth/lib/authForm.js";
 import { paginate, searchEvents, searchProblems } from "../mods/events/lib/eventSearch.js";
-import { fullNameOf, normalizeProfile, validateProfile } from "../mods/account/lib/profile.js";
+import { PHOTO_LIMITS, fullNameOf, normalizeMobile } from "../mods/account/lib/profile.js";
 import { getPhoto } from "./photos.js";
 import { mockUsers, toMeUser, toPublicUser } from "./users.js";
 
@@ -145,6 +145,57 @@ const validPasswordBytes = (password) =>
     utf8Bytes(password) >= PASSWORD_BYTES.min &&
     utf8Bytes(password) <= PASSWORD_BYTES.max;
 
+// PATCH /account/profile (hollow-hall-server updateProfile.dto.ts): first and last name are
+// required (trimmed, 1 to 50); mobile and city are optional, "" clears them, an omitted key
+// stays as it is; a Philippine mobile is stored as +639XXXXXXXXX; any other key is refused.
+const FORBIDDEN_KEYS = new Set([
+    "email",
+    "role",
+    "password",
+    "passwordHash",
+    "id",
+    "_id",
+    "name",
+    "memberSince",
+    "createdAt",
+    "updatedAt",
+    "photoUrl",
+    "address",
+    "userId",
+]);
+function checkProfileUpdate(body) {
+    const errors = {};
+    const values = {};
+    const input = body && typeof body === "object" ? body : {};
+    for (const [key, label] of [
+        ["firstName", "first"],
+        ["lastName", "last"],
+    ]) {
+        const value = typeof input[key] === "string" ? input[key].trim() : "";
+        if (!value) errors[key] = `Enter your ${label} name.`;
+        else if (value.length > NAME_MAX) errors[key] = `Use ${NAME_MAX} characters or fewer.`;
+        else values[key] = value;
+    }
+    if (input.mobile !== undefined) {
+        if (typeof input.mobile !== "string") errors.mobile = "Enter a mobile number as text.";
+        else if (!input.mobile.trim()) values.mobile = "";
+        else if (!normalizeMobile(input.mobile)) {
+            errors.mobile = "Enter a Philippine mobile number, for example 0917 555 0142.";
+        } else values.mobile = normalizeMobile(input.mobile);
+    }
+    if (input.city !== undefined) {
+        const city = typeof input.city === "string" ? input.city.trim() : null;
+        if (city === null) errors.city = "Enter a city as text.";
+        else if (city.length > 60) errors.city = "Use 60 characters or fewer.";
+        else values.city = city;
+    }
+    for (const key of Object.keys(input)) {
+        if (["firstName", "lastName", "mobile", "city"].includes(key)) continue;
+        errors[key] = FORBIDDEN_KEYS.has(key) ? "This field cannot be changed." : "Unknown field.";
+    }
+    return { errors, values };
+}
+
 // Each route returns [status, data]. `auth: true` means a session is required;
 // `admin: true` also needs the admin role (403 for anyone else).
 const routes = [
@@ -235,8 +286,7 @@ const routes = [
             return [201, { user: toPublicUser(user) }];
         },
     },
-    // The signed-in user's profile (Account pages).
-    // TODO(EBS-9): paths and shapes are guesses until the backend exists.
+    // The signed-in user's profile (Account pages): hollow-hall-server account module.
     {
         method: "get",
         path: /^\/account\/profile$/,
@@ -248,20 +298,28 @@ const routes = [
         path: /^\/account\/profile$/,
         auth: true,
         handle: ({ body }) => {
-            const errors = validateProfile(body);
-            if (Object.keys(errors).length) return [422, { errors }];
+            const { errors, values } = checkProfileUpdate(body);
+            if (Object.keys(errors).length) return [422, { message: VALIDATION_MESSAGE, errors }];
             const user = currentUser();
-            Object.assign(user, normalizeProfile(body));
+            Object.assign(user, values);
             user.name = fullNameOf(user);
             return [200, { profile: toProfile(user), user: toPublicUser(user) }];
         },
     },
-    // TODO(EBS-38): photo storage. The mock says yes and stores no image.
+    // The server keeps the file on disk and sets the user's photo; no route serves it and the
+    // profile has no photo field. The mock answers like the server and keeps no image.
     {
         method: "post",
         path: /^\/account\/profile\/photo$/,
         auth: true,
-        handle: () => [200, { ok: true }],
+        handle: ({ body }) => {
+            const file = typeof body?.get === "function" ? body.get("photo") : null;
+            const refuse = (text) => [422, { message: text, errors: { photo: text } }];
+            if (!file || typeof file === "string") return refuse("Choose a photo to upload.");
+            if (file.size > PHOTO_LIMITS.maxBytes) return refuse(PHOTO_LIMITS.tooBig);
+            if (!PHOTO_LIMITS.types.includes(file.type)) return refuse(PHOTO_LIMITS.wrongType);
+            return [200, { ok: true }];
+        },
     },
     // Checkout holds (EBS-10). The deadline and the total are worked out in mocks/holds.js.
     // TODO(EBS-10): paths and shapes are guesses until the backend exists.

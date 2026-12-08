@@ -2,7 +2,7 @@
 // The shared half is core.mjs + cli.mjs. This file says how to build, serve, sign in, move
 // around and run whole journeys. Keep selectors here, not in the skill text.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import {
     checkBuild,
     fingerprint,
@@ -556,6 +556,371 @@ const flows = {
                 admin,
                 checks,
                 files: [...registerShot, ...signedUp, ...wrongShot, ...bookingsShot],
+            };
+        },
+    },
+    "real-account": {
+        about: "Real API only: profile loads the server's values, saves (names trimmed, mobile stored as +639), survives reload, shows server errors, uploads a photo (progress, file on the server's disk, replaced by the next one), refuses bad photos, asks before leaving a dirty form, and shows the next user their own data.",
+        async run(page, shot, state) {
+            const users = realUsers(state.runtime.serverDir);
+            const serverRoot = state.runtime.serverDir;
+            const photoDir = join(serverRoot, ".verify", "photos");
+            const fixtures = join(serverRoot, "scripts", "verify", "fixtures");
+            const checks = [];
+            const evidence = [];
+            const check = (name, ok, detail) =>
+                checks.push({ check: name, ok: Boolean(ok), detail });
+            const text = (selector) =>
+                page.run(
+                    `document.querySelector(${JSON.stringify(selector)})?.textContent.trim() ?? null`,
+                );
+            // One request from the page, so the browser's cookies and the proxy are used.
+            const call = (method, path, { json, form } = {}) =>
+                page.run(`(async () => {
+                    const token = (await (await fetch("/api/auth/csrf")).json()).token;
+                    const headers = { "X-CSRF-Token": token };
+                    let body;
+                    ${json ? `headers["Content-Type"] = "application/json"; body = JSON.stringify(${JSON.stringify(json)});` : ""}
+                    ${
+                        form
+                            ? `const f = new FormData();
+                    f.append("photo", new Blob([Uint8Array.from(atob(${JSON.stringify(form.base64)}), (c) => c.charCodeAt(0))], { type: ${JSON.stringify(form.type)} }), ${JSON.stringify(form.name)});
+                    body = f;`
+                            : ""
+                    }
+                    const r = await fetch("/api${path}", { method: ${JSON.stringify(method)}, headers, body });
+                    return { status: r.status, body: await r.json().catch(() => null) };
+                })()`);
+            const profile = async () => (await call("GET", "/account/profile")).body?.profile;
+            const values = () =>
+                page.run(`Object.fromEntries(["firstName", "lastName", "mobile", "city"].map((k) =>
+                    [k, document.querySelector('input[name="' + k + '"]')?.value ?? null]))`);
+            // One field per evaluation, like typing: the form merges each change into the draft it was
+            // last given, so Vue must re-render between two fields (a single loop would keep only the last).
+            const setFields = async (fields) => {
+                for (const [name, value] of Object.entries(fields)) {
+                    await page.run(`(() => {
+                        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+                        const input = document.querySelector('input[name=${JSON.stringify(name)}]');
+                        set.call(input, ${JSON.stringify(value)});
+                        input.dispatchEvent(new Event("input", { bubbles: true }));
+                        return true;
+                    })()`);
+                }
+            };
+            const save = () =>
+                click(page, `document.querySelector("button[form=profile-form]")`, "Save changes");
+            const profileStatus = () =>
+                page.run(
+                    `[...document.querySelectorAll(".account-actions [role=status]")].pop()?.textContent.trim() ?? null`,
+                );
+            const openProfile = async () => {
+                await go(page, "/");
+                await go(page, "/account/profile");
+                await page.until(
+                    `document.querySelector('input[name="firstName"]')`,
+                    "the profile form",
+                );
+                await settle(page);
+            };
+            const files = () => (existsSync(photoDir) ? readdirSync(photoDir).sort() : []);
+            const b64 = (buffer) => buffer.toString("base64");
+            const png = readFileSync(join(fixtures, "photo.png"));
+            const jpg = readFileSync(join(fixtures, "photo.jpg"));
+            // Choose a file in the photo drop zone like BROWSE does (the hidden file input).
+            const choose = (name, type, source) =>
+                page.run(`(() => {
+                    const bytes = ${source};
+                    const input = document.querySelector("input[type=file]");
+                    const data = new DataTransfer();
+                    data.items.add(new File([bytes], ${JSON.stringify(name)}, { type: ${JSON.stringify(type)} }));
+                    input.files = data.files;
+                    input.dispatchEvent(new Event("change", { bubbles: true }));
+                    return true;
+                })()`);
+            const bytesOf = (buffer) =>
+                `Uint8Array.from(atob(${JSON.stringify(b64(buffer))}), (c) => c.charCodeAt(0))`;
+
+            const customer = await signIn(page, "customer", users);
+            check(
+                "signed in as the seeded customer",
+                customer.user?.startsWith(users.customer.email),
+                customer.user,
+            );
+            const original = await profile();
+            let restored = null;
+            try {
+                // 1. Load: the form shows what the server sent. No email field.
+                await openProfile();
+                const loaded = await values();
+                check(
+                    "load: the four inputs equal GET /account/profile",
+                    ["firstName", "lastName", "mobile", "city"].every(
+                        (k) => loaded[k] === (original?.[k] ?? ""),
+                    ),
+                    { form: loaded, server: original },
+                );
+                check(
+                    "no email input",
+                    (await page.run(`document.querySelector('main input[name="email"]')`)) === null,
+                );
+                evidence.push(...(await shot("real-account-load")));
+
+                // 2. Save through the form: names with spaces are trimmed, 0917 becomes +639.
+                await setFields({
+                    firstName: "  Regina  ",
+                    lastName: " Santos ",
+                    mobile: "0917 555 0142",
+                    city: " Quezon City ",
+                });
+                check(
+                    "dirty form says Unsaved changes",
+                    (await profileStatus()) === "Unsaved changes",
+                );
+                await save();
+                await page.until(
+                    `[...document.querySelectorAll(".account-actions [role=status]")].pop()?.textContent.trim() === "Saved"`,
+                    "Saved",
+                );
+                const after = await values();
+                const saved = await profile();
+                check(
+                    "save: input shows the server's stored form (+639...)",
+                    after.mobile === "+639175550142" && saved?.mobile === "+639175550142",
+                    { form: after.mobile, server: saved?.mobile },
+                );
+                check(
+                    "save: names and city trimmed by the server and shown",
+                    after.firstName === "Regina" &&
+                        after.lastName === "Santos" &&
+                        after.city === "Quezon City" &&
+                        saved?.firstName === "Regina",
+                    { form: after, server: saved },
+                );
+                check(
+                    "save: the header follows the new first name",
+                    (await text('header a[href="/account"]'))?.trim().toLowerCase() === "regina",
+                );
+                evidence.push(...(await shot("real-account-saved")));
+
+                // 3. Reload: same values from a fresh GET.
+                await page.navigate(await page.run("location.origin + '/account/profile'"));
+                await page.until(
+                    `document.querySelector('input[name="firstName"]')`,
+                    "the profile after reload",
+                );
+                await settle(page);
+                const reloaded = await values();
+                const fresh = await profile();
+                check(
+                    "reload: form and fresh GET show the saved values",
+                    reloaded.firstName === "Regina" &&
+                        reloaded.mobile === "+639175550142" &&
+                        reloaded.city === "Quezon City" &&
+                        fresh?.lastName === "Santos",
+                    { form: reloaded, server: fresh },
+                );
+
+                // 4. Errors: the form's own check (51 characters), then the server's 422 envelope.
+                await setFields({ firstName: "a".repeat(51) });
+                await save();
+                await page.until(
+                    `document.querySelector("#profile-firstName-error")`,
+                    "the name error",
+                );
+                check(
+                    "51-character name: field error, nothing sent",
+                    ((await text("#profile-firstName-error")) ?? "").includes("50 characters") &&
+                        (await profile())?.firstName === "Regina",
+                );
+                evidence.push(...(await shot("real-account-field-error")));
+                await setFields({ firstName: "Regina" });
+                const tooLong = await call("PATCH", "/account/profile", {
+                    json: { firstName: "a".repeat(51), lastName: "Santos", mobile: "", city: "" },
+                });
+                check(
+                    "server: 51-character name is 422 with errors.firstName",
+                    tooLong.status === 422 && typeof tooLong.body?.errors?.firstName === "string",
+                    tooLong.body,
+                );
+                const overpost = await call("PATCH", "/account/profile", {
+                    json: { firstName: "Regina", lastName: "Santos", email: "x@example.com" },
+                });
+                check(
+                    "server: an email key is 422 and nothing changed",
+                    overpost.status === 422 &&
+                        typeof overpost.body?.errors?.email === "string" &&
+                        (await profile())?.email === users.customer.email,
+                    overpost.body,
+                );
+
+                // 5. Photo: upload, progress text, file on the server's disk, replaced by the next one.
+                const before = files();
+                await page.run(`(() => {
+                    window.__seen = [];
+                    new MutationObserver(() => {
+                        const line = document.querySelector(".photo-drop [role=status]")?.textContent.trim();
+                        if (line) window.__seen.push(line);
+                    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+                    return true;
+                })()`);
+                await choose("me.png", "image/png", bytesOf(png));
+                await page.until(
+                    `document.querySelector(".account-avatar img")`,
+                    "the photo preview",
+                );
+                await settle(page);
+                const seen = await page.run("window.__seen");
+                check(
+                    "photo: the progress line showed while uploading",
+                    seen.some((line) => /^Uploading photo \d+%$/.test(line)),
+                    seen.slice(0, 3),
+                );
+                const afterFirst = files();
+                const first = afterFirst.filter((f) => !before.includes(f));
+                check(
+                    "photo: one new <32 hex>.png on the server, same bytes as the upload",
+                    first.length === 1 &&
+                        /^[a-f0-9]{32}\.png$/.test(first[0]) &&
+                        readFileSync(join(photoDir, first[0])).equals(png),
+                    { before: before.length, now: files() },
+                );
+                evidence.push(...(await shot("real-account-photo")));
+                await choose("me.jpg", "image/jpeg", bytesOf(jpg));
+                const deadline = Date.now() + 15000;
+                while (Date.now() < deadline && !files().some((f) => f.endsWith(".jpg")))
+                    await sleep(200);
+                const second = files();
+                check(
+                    "photo: a second upload leaves exactly one file (the JPG), the PNG is gone",
+                    second.length === afterFirst.length &&
+                        second.some((f) => /^[a-f0-9]{32}\.jpg$/.test(f)) &&
+                        !second.includes(first[0]) &&
+                        readFileSync(
+                            join(
+                                photoDir,
+                                second.find((f) => f.endsWith(".jpg")),
+                            ),
+                        ).equals(jpg),
+                    second,
+                );
+
+                // 6. Photo refusals: the drop zone's text, then the server's own 422.
+                const kept = files();
+                await choose("big.png", "image/png", `new Uint8Array(6 * 1024 * 1024)`);
+                await page.until(`document.querySelector(".photo-drop-error")`, "the size line");
+                check(
+                    "a 6 MB file: UI line, no request",
+                    (await text(".photo-drop-error")) === "That photo is over 5 MB." &&
+                        files().length === kept.length,
+                );
+                evidence.push(...(await shot("real-account-photo-too-big")));
+                await choose("notes.txt", "text/plain", `new TextEncoder().encode("hello")`);
+                await page.until(
+                    `document.querySelector(".photo-drop-error")?.textContent.trim() === "Use a JPG or PNG photo."`,
+                    "the type line",
+                );
+                check("a text file: UI line", true);
+                const bigApi = await call("POST", "/account/profile/photo", {
+                    form: {
+                        base64: b64(Buffer.alloc(5 * 1024 * 1024 + 1, 1)),
+                        type: "image/png",
+                        name: "big.png",
+                    },
+                });
+                check(
+                    "server: a 5 MB + 1 file is 422 errors.photo",
+                    bigApi.status === 422 &&
+                        bigApi.body?.errors?.photo === "That photo is over 5 MB.",
+                    bigApi.body,
+                );
+                const textApi = await call("POST", "/account/profile/photo", {
+                    form: {
+                        base64: b64(Buffer.from("hello")),
+                        type: "image/png",
+                        name: "fake.png",
+                    },
+                });
+                check(
+                    "server: text sent as image/png is 422 errors.photo (type from the bytes)",
+                    textApi.status === 422 &&
+                        textApi.body?.errors?.photo === "Use a JPG or PNG photo.",
+                    textApi.body,
+                );
+                check(
+                    "refused uploads left the files alone",
+                    files().join() === kept.join(),
+                    files(),
+                );
+
+                // 7. After a reload the avatar shows initials: nothing on the server serves the photo.
+                await openProfile();
+                check(
+                    "reload: avatar shows initials, no photo (no read route on the server)",
+                    (await page.run(`document.querySelector(".account-avatar img")`)) === null &&
+                        (await text(".account-avatar")) === "RS",
+                    await text(".account-avatar"),
+                );
+
+                // 8. Leaving a dirty form asks first (dismiss stays, accept leaves).
+                await page.run(`(() => {
+                    window.__confirms = [];
+                    window.__answer = false;
+                    window.confirm = (message) => { window.__confirms.push(message); return window.__answer; };
+                    return true;
+                })()`);
+                await setFields({ city: "Pasig" });
+                await page.run(`${ROUTER}.push("/events").catch(() => null).then(() => true)`);
+                await sleep(500);
+                check(
+                    "dirty form: dismissed confirm keeps the page",
+                    (await page.run("location.pathname")) === "/account/profile" &&
+                        (await page.run("window.__confirms.length")) === 1,
+                );
+                await page.run("window.__answer = true");
+                await page.run(`${ROUTER}.push("/events").then(() => true)`);
+                await sleep(500);
+                check(
+                    "dirty form: accepted confirm leaves, with the message",
+                    (await page.run("location.pathname")) === "/events" &&
+                        (await page.run("window.__confirms.at(-1)")) ===
+                            "You have unsaved changes. Leave this page?",
+                );
+                check("the unsaved city was not saved", (await profile())?.city === "Quezon City");
+
+                // 9. Another account on the same tab sees its own data, not the previous user's.
+                const admin = await signIn(page, "admin", users);
+                await openProfile();
+                const adminForm = await values();
+                const adminServer = await profile();
+                check(
+                    "next user (admin): the form shows the admin's data, nothing of the customer's",
+                    admin.user?.startsWith(users.admin.email) &&
+                        adminForm.firstName === (adminServer?.firstName ?? null) &&
+                        adminForm.firstName !== "Regina" &&
+                        adminForm.mobile !== "+639175550142",
+                    { form: adminForm, signedIn: admin.user },
+                );
+                evidence.push(...(await shot("real-account-admin")));
+                await signIn(page, "customer", users);
+            } finally {
+                // Put the seeded customer back so the flow can run again.
+                if (original) {
+                    restored = await call("PATCH", "/account/profile", {
+                        json: {
+                            firstName: original.firstName,
+                            lastName: original.lastName,
+                            mobile: original.mobile ?? "",
+                            city: original.city ?? "",
+                        },
+                    }).catch((e) => ({ status: 0, error: String(e) }));
+                }
+            }
+            check("seeded profile restored", restored?.status === 200, restored?.status);
+            return {
+                ok: checks.every((c) => c.ok),
+                checks,
+                files: evidence,
             };
         },
     },

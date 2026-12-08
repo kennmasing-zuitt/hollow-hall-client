@@ -5,7 +5,9 @@ import {
     formatMemberSince,
     fullNameOf,
     initialsOf,
+    PHOTO_LIMITS,
     isProfileDirty,
+    normalizeMobile,
     normalizeProfile,
     validateProfile,
 } from "../src/mods/account/lib/profile.js";
@@ -22,6 +24,13 @@ describe("validateProfile", () => {
         expect(validateProfile(ana)).toEqual({});
         expect(validateProfile({ firstName: "A", lastName: "B", mobile: "", city: "" })).toEqual(
             {},
+        );
+    });
+
+    it("trims names before counting: 50 characters plus spaces is fine, 51 is not", () => {
+        expect(validateProfile({ ...ana, firstName: ` ${"a".repeat(50)} ` })).toEqual({});
+        expect(validateProfile({ ...ana, firstName: ` ${"a".repeat(51)} ` }).firstName).toBe(
+            "Use 50 characters or fewer.",
         );
     });
 
@@ -51,6 +60,46 @@ describe("validateProfile", () => {
         for (const mobile of ["12345", "+1 202 555 0142", "0817 555 0142", "09175550142 ext 2"]) {
             expect(validateProfile({ ...ana, mobile }).mobile).toBeTruthy();
         }
+    });
+});
+
+describe("normalizeMobile", () => {
+    it("gives the server's stored form for 09 and +639 numbers, spaces and dashes ignored", () => {
+        for (const input of [
+            "09175550142",
+            "0917 555 0142",
+            "0917-555-0142",
+            " +63 917 555 0142 ",
+            "+639175550142",
+        ]) {
+            expect(normalizeMobile(input)).toBe("+639175550142");
+        }
+    });
+
+    it("gives an empty string for anything else", () => {
+        for (const input of [
+            "",
+            "12345",
+            "(02) 8123 4567",
+            "+1 202 555 0142",
+            "0817 555 0142",
+            "+63 817 555 0142",
+            "0917 555 014a",
+            "09175550142 ext 2",
+            "091755501423",
+            null,
+        ]) {
+            expect(normalizeMobile(input)).toBe("");
+        }
+    });
+});
+
+describe("PHOTO_LIMITS", () => {
+    it("are the server's: 5 MB, JPG or PNG, with its words", () => {
+        expect(PHOTO_LIMITS.maxBytes).toBe(5 * 1024 * 1024);
+        expect(PHOTO_LIMITS.types).toEqual(["image/jpeg", "image/png"]);
+        expect(PHOTO_LIMITS.tooBig).toBe("That photo is over 5 MB.");
+        expect(PHOTO_LIMITS.wrongType).toBe("Use a JPG or PNG photo.");
     });
 });
 
