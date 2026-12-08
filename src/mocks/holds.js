@@ -7,7 +7,7 @@
 //
 // TODO(EBS-10): paths, field names and the hold shape are guesses until the backend exists.
 import { isSelectable, MIN_QTY, ORDER_MAX, tierType } from "../mods/bookings/lib/booking.js";
-import { holdMinutesFor } from "../utils/hold.js";
+import { holdMinutesFor } from "../mods/checkout/lib/hold.js";
 import { mockEvents } from "./events.js";
 
 const STORAGE_KEY = "hh-mock-holds";

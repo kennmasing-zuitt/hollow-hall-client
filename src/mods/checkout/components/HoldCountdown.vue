@@ -1,6 +1,6 @@
 <script setup>
     import { computed, onBeforeUnmount, ref, watch } from "vue";
-    import { formatCountdown, remainingMs } from "../../utils/hold.js";
+    import { formatCountdown, remainingMs } from "../lib/hold.js";
 
     // Counts down to the deadline the server sent. It keeps no deadline of its own, so a
     // reload shows the same time. `offset` is the server clock minus the browser clock (ms).

@@ -6,7 +6,6 @@ import AdminBookingsPage from "../pages/AdminBookingsPage.vue";
 import AdminEnquiriesPage from "../pages/AdminEnquiriesPage.vue";
 import AdminEventsPage from "../pages/AdminEventsPage.vue";
 import AdminRefundsPage from "../pages/AdminRefundsPage.vue";
-import CheckoutPage from "../pages/CheckoutPage.vue";
 import EnquiryPage from "../pages/EnquiryPage.vue";
 import ErrorPage from "../pages/public/ErrorPage.vue";
 import NoAccessPage from "../pages/public/NoAccessPage.vue";
@@ -18,6 +17,7 @@ import VipPage from "../pages/VipPage.vue";
 import VipTicketsPage from "../pages/VipTicketsPage.vue";
 import { authRoutes } from "../mods/auth/auth.routes.js";
 import { bookingsRoutes } from "../mods/bookings/bookings.routes.js";
+import { checkoutRoutes } from "../mods/checkout/checkout.routes.js";
 import { eventsRoutes } from "../mods/events/events.routes.js";
 import { installAuthGuard } from "./guards.js";
 
@@ -180,14 +180,7 @@ export const routes = [
     },
     ...authRoutes,
     { path: "/no-access", name: "NoAccess", component: NoAccessPage, meta: { title: "No access" } },
-    {
-        // Book goes here with ?lines=<tier>:<n>,... (older links: ?tier=<id>&qty=<n>).
-        // The page holds the tickets and adds &hold=<id>.
-        path: "/events/:id/checkout",
-        name: "Checkout",
-        component: CheckoutPage,
-        meta: { title: "Checkout", requiresAuth: true, noFooter: true },
-    },
+    ...checkoutRoutes,
     {
         path: "/events/:id/checkout/payment",
         name: "CheckoutPayment",

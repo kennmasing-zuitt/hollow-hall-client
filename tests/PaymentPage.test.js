@@ -6,7 +6,7 @@ import { api } from "../src/api.js";
 import { setMockPaymentProvider } from "../src/mocks/payments.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import PaymentPage from "../src/pages/PaymentPage.vue";
-import { createHold } from "../src/services/checkout.js";
+import { createHold } from "../src/mods/checkout/checkout.api.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
 const START = new Date("2026-12-01T10:00:00.000Z");

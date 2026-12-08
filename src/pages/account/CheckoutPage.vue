@@ -1,15 +1,15 @@
 <script setup>
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import CheckoutPicker from "../components/checkout/CheckoutPicker.vue";
-    import CheckoutStrip from "../components/checkout/CheckoutStrip.vue";
-    import CheckoutSummary from "../components/checkout/CheckoutSummary.vue";
-    import TimesUpDialog from "../components/checkout/TimesUpDialog.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { notify } from "../lib/notify.js";
-    import { createHold, fetchHold, updateHold } from "../services/checkout.js";
+    import CheckoutPicker from "../../mods/checkout/components/CheckoutPicker.vue";
+    import CheckoutStrip from "../../mods/checkout/components/CheckoutStrip.vue";
+    import CheckoutSummary from "../../mods/checkout/components/CheckoutSummary.vue";
+    import TimesUpDialog from "../../mods/checkout/components/TimesUpDialog.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { notify } from "../../lib/notify.js";
+    import { createHold, fetchHold, updateHold } from "../../mods/checkout/checkout.api.js";
     import {
         clampLines,
         clampQty,
@@ -17,8 +17,8 @@
         ORDER_MAX,
         parseLines,
         ticketCount,
-    } from "../mods/bookings/lib/booking.js";
-    import { clockOffset } from "../utils/hold.js";
+    } from "../../mods/bookings/lib/booking.js";
+    import { clockOffset } from "../../mods/checkout/lib/hold.js";
 
     const route = useRoute();
     const router = useRouter();

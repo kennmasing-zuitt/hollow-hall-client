@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import CheckoutPage from "../src/pages/CheckoutPage.vue";
-import { createHold } from "../src/services/checkout.js";
+import CheckoutPage from "../src/pages/account/CheckoutPage.vue";
+import { createHold } from "../src/mods/checkout/checkout.api.js";
 import { formatPrice } from "../src/lib/format.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
@@ -103,7 +103,10 @@ describe("CheckoutPage review", () => {
         const grid = wrapper.get(".checkout-grid");
         expect(grid.element.children).toHaveLength(2);
         expect(grid.element.children[1]).toBe(panel.element);
-        const source = readFileSync(resolve("src/components/checkout/CheckoutSummary.vue"), "utf8");
+        const source = readFileSync(
+            resolve("src/mods/checkout/components/CheckoutSummary.vue"),
+            "utf8",
+        );
         expect(source).toMatch(/position:\s*sticky/);
     });
 
@@ -148,9 +151,9 @@ describe("CheckoutPage review", () => {
 
     it("does no price arithmetic in the page or the summary", () => {
         for (const file of [
-            "pages/CheckoutPage.vue",
-            "components/checkout/ReviewSummary.vue",
-            "components/checkout/CheckoutSummary.vue",
+            "pages/account/CheckoutPage.vue",
+            "mods/checkout/components/ReviewSummary.vue",
+            "mods/checkout/components/CheckoutSummary.vue",
         ]) {
             const source = readFileSync(resolve("src", file), "utf8");
             expect(source).not.toContain("totalFor");
