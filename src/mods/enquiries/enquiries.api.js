@@ -1,5 +1,5 @@
 // Skybox enquiry requests. Everything goes through the single API client.
-import { api } from "../api.js";
+import { api } from "../../api.js";
 
 // Sends an enquiry. It takes no payment and holds no tickets. Returns the enquiry
 // ({ ref, eventId, tierId, tierName, partySize, occasion, company, status, createdAt, email }).

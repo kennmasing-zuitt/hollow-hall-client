@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { COMPANY_MAX, enquiryRef, NOTES_MAX, validateEnquiry } from "../src/utils/enquiry.js";
+import {
+    COMPANY_MAX,
+    enquiryRef,
+    NOTES_MAX,
+    validateEnquiry,
+} from "../src/mods/enquiries/lib/enquiry.js";
 
 const good = {
     partySize: 6,

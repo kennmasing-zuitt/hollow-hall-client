@@ -3,7 +3,7 @@
     // far and the reply box. Used in the drawer on wide screens and full screen on narrow ones.
     import { computed } from "vue";
     import DateTime from "../ui/DateTime.vue";
-    import { occasionLabel } from "../../utils/enquiry.js";
+    import { occasionLabel } from "../../mods/enquiries/lib/enquiry.js";
     import { formatDateTime } from "../../lib/format.js";
     import EnquiryReplyForm from "./EnquiryReplyForm.vue";
     import EnquiryStatusLabel from "./EnquiryStatusLabel.vue";
