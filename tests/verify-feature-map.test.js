@@ -1,10 +1,21 @@
 // The verify feature map and `flow tour` must cover every route in the router.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { TOUR } from "../scripts/verify/project.mjs";
 
-const router = readFileSync(resolve("src/router/index.js"), "utf8");
+// The router plus every module's route fragment (src/mods/<area>/<area>.routes.js).
+const routeFiles = [
+    "src/router/index.js",
+    ...readdirSync(resolve("src/mods"), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .flatMap((dir) =>
+            readdirSync(resolve("src/mods", dir.name))
+                .filter((file) => file.endsWith(".routes.js"))
+                .map((file) => `src/mods/${dir.name}/${file}`),
+        ),
+];
+const router = routeFiles.map((file) => readFileSync(resolve(file), "utf8")).join("\n");
 const map = readFileSync(resolve(".agents/skills/verify-hh/features/README.md"), "utf8");
 const routes = [...router.matchAll(/path: "([^"]+)"/g)].map((m) => m[1]);
 

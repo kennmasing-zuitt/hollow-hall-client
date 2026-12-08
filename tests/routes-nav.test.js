@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { RouterView } from "vue-router";
 import App from "../src/App.vue";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import { useAuthStore } from "../src/stores/auth.js";
+import { useAuthStore } from "../src/mods/auth/auth.store.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
 beforeEach(resetEnvironment);

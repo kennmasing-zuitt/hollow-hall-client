@@ -15,7 +15,7 @@
     import { DEMO_TOKEN } from "../payments/provider.js";
     import { fetchHold } from "../services/checkout.js";
     import { fetchPayment, fetchPaymentOptions, startPayment } from "../services/payments.js";
-    import { useAuthStore } from "../stores/auth.js";
+    import { useAuthStore } from "../mods/auth/auth.store.js";
     import { clockOffset, remainingMs } from "../utils/hold.js";
     import { failureReasonText, PAYMENT_POLL_MS, payButtonText } from "../utils/payment.js";
 

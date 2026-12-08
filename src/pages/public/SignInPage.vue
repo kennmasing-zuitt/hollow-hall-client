@@ -1,22 +1,22 @@
 <script setup>
     import { computed, nextTick, onMounted, ref } from "vue";
     import { useRoute, useRouter } from "vue-router";
-    import AuthAlt from "../components/auth/AuthAlt.vue";
-    import EmailStep from "../components/auth/EmailStep.vue";
-    import PasswordStep from "../components/auth/PasswordStep.vue";
-    import RegisterStep from "../components/auth/RegisterStep.vue";
-    import EventPhoto from "../components/ui/EventPhoto.vue";
-    import TicketSummary from "../components/ui/TicketSummary.vue";
-    import { useMocks } from "../api.js";
-    import { getPhoto } from "../mocks/photos.js";
-    import { useAuthStore } from "../stores/auth.js";
+    import AuthAlt from "../../mods/auth/components/AuthAlt.vue";
+    import EmailStep from "../../mods/auth/components/EmailStep.vue";
+    import PasswordStep from "../../mods/auth/components/PasswordStep.vue";
+    import RegisterStep from "../../mods/auth/components/RegisterStep.vue";
+    import EventPhoto from "../../components/ui/EventPhoto.vue";
+    import TicketSummary from "../../components/ui/TicketSummary.vue";
+    import { useMocks } from "../../api.js";
+    import { getPhoto } from "../../mocks/photos.js";
+    import { useAuthStore } from "../../mods/auth/auth.store.js";
     import {
         mapServerErrors,
         validateEmail,
         validateName,
         validatePassword,
-    } from "../utils/authForm.js";
-    import { safeRedirect } from "../utils/redirect.js";
+    } from "../../mods/auth/lib/authForm.js";
+    import { safeRedirect } from "../../mods/auth/lib/redirect.js";
 
     const route = useRoute();
     const router = useRouter();

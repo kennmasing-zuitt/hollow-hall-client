@@ -1,8 +1,8 @@
 import { flushPromises } from "@vue/test-utils";
 import { beforeEach, describe, expect, it } from "vitest";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import { useAuthStore } from "../src/stores/auth.js";
-import { safeRedirect } from "../src/utils/redirect.js";
+import { useAuthStore } from "../src/mods/auth/auth.store.js";
+import { safeRedirect } from "../src/mods/auth/lib/redirect.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
 const customer = { email: mockUsers[0].email, password: MOCK_PASSWORD };

@@ -2,7 +2,7 @@
     // The organiser frame: top bar, side navigation (a tab strip on small screens) and the page.
     import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import { useAuthStore } from "../stores/auth.js";
+    import { useAuthStore } from "../mods/auth/auth.store.js";
     import { ADMIN_CREATE } from "./adminChrome.js";
 
     const props = defineProps({

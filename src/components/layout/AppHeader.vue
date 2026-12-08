@@ -10,7 +10,7 @@
     } from "vue";
     import { RouterLink, useRoute } from "vue-router";
     import { CART_COUNT } from "../../mocks/cart.js";
-    import { useAuthStore } from "../../stores/auth.js";
+    import { useAuthStore } from "../../mods/auth/auth.store.js";
     import SearchBand from "./SearchBand.vue";
 
     const route = useRoute();

@@ -8,8 +8,8 @@
     import ErrorState from "../components/ui/ErrorState.vue";
     import LoadingState from "../components/ui/LoadingState.vue";
     import { updateProfile, uploadPhoto } from "../services/profile.js";
-    import { useAuthStore } from "../stores/auth.js";
-    import { mapServerErrors } from "../utils/authForm.js";
+    import { useAuthStore } from "../mods/auth/auth.store.js";
+    import { mapServerErrors } from "../mods/auth/lib/authForm.js";
     import {
         formatMemberSince,
         fullNameOf,

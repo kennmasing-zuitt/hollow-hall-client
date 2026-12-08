@@ -36,7 +36,7 @@ import { mockEvents } from "./events.js";
 import { createHold, getHold, releaseHold, resetHolds, updateHold } from "./holds.js";
 import { createPayment, getPayment, getPaymentOptions, resetPayments } from "./payments.js";
 import { listAdminRefunds, retryAdminRefund } from "./refunds.js";
-import { validateEmail, validateName, validatePassword } from "../utils/authForm.js";
+import { validateEmail, validateName, validatePassword } from "../mods/auth/lib/authForm.js";
 import { paginate, searchEvents } from "../utils/eventSearch.js";
 import { fullNameOf, normalizeProfile, validateProfile } from "../utils/profile.js";
 import { getPhoto } from "./photos.js";

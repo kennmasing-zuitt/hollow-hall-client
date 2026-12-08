@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
-import { api } from "../api.js";
+import { api } from "../../api.js";
 
 // Old builds saved these in localStorage. Clean them up on sign-out.
 const LEGACY_KEYS = ["token", "user"];

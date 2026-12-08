@@ -1,8 +1,8 @@
 <script setup>
     import AuthSubmit from "./AuthSubmit.vue";
     import EmailChip from "./EmailChip.vue";
-    import FormField from "../ui/FormField.vue";
-    import { MIN_PASSWORD_LENGTH } from "../../utils/authForm.js";
+    import FormField from "../../../components/ui/FormField.vue";
+    import { MIN_PASSWORD_LENGTH } from "../lib/authForm.js";
 
     // Step 2 for a new email: create the account.
     const name = defineModel("name", { type: String, required: true });

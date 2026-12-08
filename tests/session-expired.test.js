@@ -4,7 +4,7 @@ import { api, setUnauthorizedHandler } from "../src/api.js";
 import { expireMockSession } from "../src/mocks/adapter.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { createUnauthorizedHandler } from "../src/router/guards.js";
-import { useAuthStore } from "../src/stores/auth.js";
+import { useAuthStore } from "../src/mods/auth/auth.store.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
 const customer = { email: mockUsers[0].email, password: MOCK_PASSWORD };

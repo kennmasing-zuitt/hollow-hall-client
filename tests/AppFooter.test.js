@@ -2,7 +2,7 @@ import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it } from "vitest";
 import AppFooter from "../src/components/layout/AppFooter.vue";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import { useAuthStore } from "../src/stores/auth.js";
+import { useAuthStore } from "../src/mods/auth/auth.store.js";
 import { createTestApp, mountAt, resetEnvironment } from "./helpers.js";
 
 beforeEach(resetEnvironment);

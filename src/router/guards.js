@@ -1,4 +1,4 @@
-import { useAuthStore } from "../stores/auth.js";
+import { useAuthStore } from "../mods/auth/auth.store.js";
 
 // Route meta: `requiresAuth` needs a signed-in user, `requiresAdmin` needs the admin role.
 // Public routes have no meta. This only decides what the screen shows: the server
