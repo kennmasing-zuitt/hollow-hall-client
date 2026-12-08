@@ -6,7 +6,7 @@ import {
     reasonLabel,
     refundFilterLabel,
     toRefundsQuery,
-} from "../src/utils/adminRefunds.js";
+} from "../src/mods/admin-refunds/lib/adminRefunds.js";
 
 describe("reasonLabel", () => {
     it("names each reason", () => {

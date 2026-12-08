@@ -1,7 +1,7 @@
 // Organiser refunds (EBS-23). Everything goes through the single API client. Only
 // administrators may call these: the server answers 403 to anyone else.
 // TODO(EBS-23): paths and shapes are guesses until the backend exists.
-import { api } from "../api.js";
+import { api } from "../../api.js";
 
 // One page: { items, page, pageSize, total, totalPages, counts: { all, pending, refunded, failed } }.
 export async function listAdminRefunds(params = {}) {

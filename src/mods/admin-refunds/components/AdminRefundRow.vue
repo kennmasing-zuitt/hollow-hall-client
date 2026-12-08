@@ -4,10 +4,10 @@
     // changes the status by itself.
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import DateTime from "../ui/DateTime.vue";
-    import RefundStatus from "../../mods/refunds/components/RefundStatus.vue";
-    import { formatPrice } from "../../lib/format.js";
-    import { canRetry, reasonLabel } from "../../utils/adminRefunds.js";
+    import DateTime from "../../../components/ui/DateTime.vue";
+    import RefundStatus from "../../refunds/components/RefundStatus.vue";
+    import { formatPrice } from "../../../lib/format.js";
+    import { canRetry, reasonLabel } from "../lib/adminRefunds.js";
 
     const props = defineProps({
         refund: { type: Object, required: true },

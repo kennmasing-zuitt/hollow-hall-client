@@ -3,7 +3,7 @@
 // Nothing here ever writes "refunded": only the mock provider clock does (settleRefund).
 //
 // TODO(EBS-23): paths, query names and shapes are guesses until the backend exists.
-import { REFUND_STATUSES } from "../utils/adminRefunds.js";
+import { REFUND_STATUSES } from "../mods/admin-refunds/lib/adminRefunds.js";
 import { paginate } from "../mods/events/lib/eventSearch.js";
 import { allBookings, retryRefund } from "./bookings.js";
 

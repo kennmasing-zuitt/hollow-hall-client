@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { failNextRefund } from "../src/mocks/bookings.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import AdminRefundsPage from "../src/pages/AdminRefundsPage.vue";
-import * as service from "../src/services/adminRefunds.js";
+import AdminRefundsPage from "../src/pages/admin/AdminRefundsPage.vue";
+import * as service from "../src/mods/admin-refunds/admin-refunds.api.js";
 import { formatDateTime } from "../src/lib/format.js";
 import { createTestApp, mountInAdminLayout, resetEnvironment } from "./helpers.js";
 
