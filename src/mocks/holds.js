@@ -100,10 +100,11 @@ function linesOf(body) {
     return [{ tierId: body?.tierId, qty: body?.qty }];
 }
 
-const tooMany = (most) => ({
-    message: `Choose between ${MIN_QTY} and ${most} tickets.`,
-    errors: { qty: "Invalid quantity." },
-});
+// The server sends the same sentence as the message and as `errors.qty`.
+const tooMany = (most) => {
+    const message = `Choose between ${MIN_QTY} and ${most} tickets.`;
+    return { message, errors: { qty: message } };
+};
 
 // Checks the lines against the event and works out the hold's items and total. The same tier
 // twice is added together. Quantity 0 drops a line (and with `allowEmpty` all of them may go).
@@ -136,15 +137,7 @@ function priceLines(event, rawLines, { allowEmpty }) {
         tiers.push(tier);
         items.push({ tierId: tier.id, name: tier.name, qty });
     }
-    if (count > ORDER_MAX) {
-        return [
-            422,
-            {
-                message: `You can hold up to ${ORDER_MAX} tickets per order.`,
-                errors: { qty: "Too many tickets." },
-            },
-        ];
-    }
+    if (count > ORDER_MAX) return [422, tooMany(ORDER_MAX)];
     if (count === 0 && !allowEmpty) return [422, tooMany(ORDER_MAX)];
     return { items, total, tiers, count };
 }

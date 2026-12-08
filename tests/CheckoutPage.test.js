@@ -119,16 +119,16 @@ describe("CheckoutPage review", () => {
         expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(2500));
     });
 
-    it("starts from ?lines with the steppers set, and keeps the first 4 tickets", async () => {
-        const { wrapper } = await open("/events/1/checkout?lines=vip:2,ga:4");
-        expect(valueOf(stepperOf(wrapper, "VIP standing"))).toBe("2");
+    it("starts from ?lines with the steppers set, and keeps the first 6 tickets", async () => {
+        const { wrapper } = await open("/events/1/checkout?lines=vip:4,ga:4");
+        expect(valueOf(stepperOf(wrapper, "VIP standing"))).toBe("4");
         expect(valueOf(stepperOf(wrapper, "General admission"))).toBe("2");
-        expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(12500 * 2 + 5000));
+        expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(12500 * 4 + 5000));
     });
 
-    it("clamps a bad quantity in an older link to 1 to 4", async () => {
+    it("clamps a bad quantity in an older link to 1 to 6", async () => {
         const { wrapper } = await open("/events/1/checkout?tier=ga&qty=99");
-        expect(valueOf(stepperOf(wrapper, "General admission"))).toBe("4");
+        expect(valueOf(stepperOf(wrapper, "General admission"))).toBe("6");
     });
 
     it("shows the total the server sent, not price times quantity", async () => {
@@ -193,16 +193,16 @@ describe("CheckoutPage changing the tickets", () => {
         expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(15000));
     });
 
-    it("stops at 4 tickets in all: the plus buttons go off, the minus buttons stay", async () => {
-        const four = await open("/events/1/checkout?lines=ga:4");
-        const gaRow = stepperOf(four.wrapper, "General admission");
-        const vipRow = stepperOf(four.wrapper, "VIP standing");
+    it("stops at 6 tickets in all: the plus buttons go off, the minus buttons stay", async () => {
+        const six = await open("/events/1/checkout?lines=ga:6");
+        const gaRow = stepperOf(six.wrapper, "General admission");
+        const vipRow = stepperOf(six.wrapper, "VIP standing");
         expect(gaRow.get("[aria-label^='More']").attributes("disabled")).toBeDefined();
         expect(vipRow.get("[aria-label^='More']").attributes("disabled")).toBeDefined();
         expect(gaRow.get("[aria-label^='Fewer']").attributes("disabled")).toBeUndefined();
-        four.wrapper.unmount();
+        six.wrapper.unmount();
 
-        const mixed = await open("/events/1/checkout?lines=vip:2,ga:2");
+        const mixed = await open("/events/1/checkout?lines=vip:3,ga:3");
         const vip = stepperOf(mixed.wrapper, "VIP standing");
         expect(vip.get("[aria-label^='More']").attributes("disabled")).toBeDefined();
         expect(vip.get("[aria-label^='Fewer']").attributes("disabled")).toBeUndefined();

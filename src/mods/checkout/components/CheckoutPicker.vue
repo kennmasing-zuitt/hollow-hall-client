@@ -51,7 +51,7 @@
             @update:model-value="$emit('update:modelValue', $event)"
         />
         <p class="picker-note" data-test="picker-note">
-            Max {{ ORDER_MAX }} tickets per account. VIP holders enter at Gate 1.
+            Max {{ ORDER_MAX }} tickets per order. VIP holders enter at Gate 1.
         </p>
     </div>
 </template>

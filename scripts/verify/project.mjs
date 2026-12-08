@@ -339,6 +339,310 @@ const flows = {
             };
         },
     },
+    "checkout-limit": {
+        about: "Mock: checkout takes 6 tickets per order across tiers (note, every plus off, minus works, ?lines=ga:9 clamps to 6).",
+        async run(page, shot) {
+            await signIn(page, "customer");
+            const checks = [];
+            const check = (name, ok, detail) =>
+                checks.push({ check: name, ok: Boolean(ok), detail });
+            const read = () =>
+                page.run(`(() => ({
+                    note: document.querySelector("[data-test=picker-note]")?.innerText ?? null,
+                    summary: document.querySelector("[data-test=summary-panel]")?.innerText ?? "",
+                    values: Object.fromEntries([...document.querySelectorAll(".tier")].map((row) => [
+                        row.querySelector(".tier-name")?.innerText,
+                        row.querySelector(".stepper-value")?.innerText ?? null,
+                    ])),
+                    plus: [...document.querySelectorAll("[aria-label^='More']")].map((b) => b.disabled),
+                    minus: [...document.querySelectorAll("[aria-label^='Fewer']")].map((b) => b.disabled),
+                }))()`);
+
+            // Home first, so the checkout page mounts fresh for each link.
+            await go(page, "/");
+            await go(page, "/events/1/checkout?lines=vip:3,ga:3");
+            await page.waitFor('[data-test="hold-time"]', 15000);
+            const full = await read();
+            const fullShot = await shot("checkout-limit-full");
+            check(
+                "note reads Max 6 tickets per order",
+                full.note === "Max 6 tickets per order. VIP holders enter at Gate 1.",
+                full.note,
+            );
+            check(
+                "summary shows 3 × VIP and 3 × General admission",
+                full.summary.includes("3 × VIP standing") &&
+                    full.summary.includes("3 × General admission"),
+            );
+            check(
+                "every plus is off at 6 tickets",
+                full.plus.length > 0 && full.plus.every(Boolean),
+            );
+            check(
+                "a minus still works",
+                full.minus.some((disabled) => !disabled),
+            );
+
+            await click(
+                page,
+                `document.querySelector(".tier [aria-label^='Fewer']:not(:disabled)")`,
+                "a minus",
+            );
+            await page.until(
+                `document.querySelector("[data-test=summary-panel]")?.innerText.includes("2 ×")`,
+                "the summary to follow the minus",
+            );
+            const after = await read();
+            check(
+                "one ticket out leaves a plus on",
+                after.plus.some((disabled) => !disabled),
+                after.values,
+            );
+
+            await go(page, "/");
+            await go(page, "/events/1/checkout?lines=ga:9");
+            await page.waitFor('[data-test="hold-time"]', 15000);
+            const clamped = await read();
+            const clampedShot = await shot("checkout-limit-clamped");
+            check(
+                "lines=ga:9 is clamped to 6",
+                clamped.values["General admission"] === "6" &&
+                    clamped.summary.includes("6 × General admission"),
+                clamped.values,
+            );
+            return {
+                ok: checks.every((c) => c.ok),
+                checks,
+                files: [...fullShot, ...clampedShot],
+            };
+        },
+    },
+    "real-checkout": {
+        about: "Real API only: 1 to 6 tickets per order on the local server (201/422, mixed tiers, PUT edit, stock), then the checkout page with 6 held.",
+        async run(page, shot, state) {
+            const users = realUsers(state.runtime.serverDir);
+            await signIn(page, "customer", users);
+            const checks = [];
+            const check = (name, ok, detail) =>
+                checks.push({ check: name, ok: Boolean(ok), detail });
+            // One request from the page, so the browser's cookies and the proxy are used.
+            const call = (method, path, { csrf, body } = {}) =>
+                page.run(`fetch("/api${path}", {
+                    method: ${JSON.stringify(method)},
+                    credentials: "include",
+                    headers: {
+                        ${body ? '"Content-Type": "application/json",' : ""}
+                        ${csrf ? `"X-CSRF-Token": ${JSON.stringify(csrf)},` : ""}
+                    },
+                    ${body ? `body: JSON.stringify(${JSON.stringify(body)}),` : ""}
+                }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
+            await go(page, "/");
+            const token = (await call("GET", "/auth/csrf")).body?.token;
+            const events = (await call("GET", "/events")).body ?? [];
+            // A tier the server will hold now: priced, not sold out, inside its sales window.
+            const now = Date.now();
+            const usable = (tier) =>
+                !tier.onRequest &&
+                !tier.soldOut &&
+                typeof tier.price === "number" &&
+                (!tier.salesStartAt || Date.parse(tier.salesStartAt) <= now) &&
+                (!tier.salesEndAt || Date.parse(tier.salesEndAt) > now);
+            const onSale = (e) => (e.tiers ?? []).filter(usable);
+            // An event with two tiers on sale lets the mixed cases run; the seed may have none.
+            const pick =
+                events.find((e) => onSale(e).length > 1) ?? events.find((e) => onSale(e).length);
+            check("a seeded event has a tier on sale", pick, pick?.title);
+            if (!pick) return { ok: false, checks };
+            const [ga, other] = onSale(pick);
+            const stock = {
+                [ga.id]: ga.remaining,
+                ...(other ? { [other.id]: other.remaining } : {}),
+            };
+            const room = (tier, qty) => tier.remaining == null || tier.remaining >= qty;
+
+            const held = [];
+            const hold = async (lines) => {
+                const res = await call("POST", "/holds", {
+                    csrf: token,
+                    body: { eventId: pick.id, lines },
+                });
+                if (res.status === 201) held.push(res.body.hold.id);
+                return res;
+            };
+            const release = async (id) => {
+                const res = await call("DELETE", `/holds/${id}`, { csrf: token });
+                held.splice(held.indexOf(id), 1);
+                return res;
+            };
+            const line = (tier, qty) => ({ tierId: tier.id, qty });
+            const SAME = "Choose between 1 and 6 tickets.";
+            try {
+                // 1. Totals that are allowed. Each hold is given back, so stock stays as seeded.
+                const one = await hold([line(ga, 1)]);
+                check(
+                    "1 ticket is 201",
+                    one.status === 201 && one.body?.hold?.qty === 1,
+                    one.status,
+                );
+                if (one.status === 201)
+                    check(
+                        "hold is given back (204)",
+                        (await release(one.body.hold.id)).status === 204,
+                    );
+
+                if (room(ga, 6)) {
+                    const six = await hold([line(ga, 6)]);
+                    check(
+                        "6 tickets in one tier is 201",
+                        six.status === 201 && six.body?.hold?.qty === 6,
+                        six.status,
+                    );
+                    if (six.status === 201) await release(six.body.hold.id);
+                } else check("6 in one tier (skipped: fewer than 6 left)", true, stock);
+
+                if (other && room(other, 2) && room(ga, 4)) {
+                    const mixed = await hold([line(other, 2), line(ga, 4)]);
+                    check(
+                        "two tiers, 2 + 4 is 201 with 6 tickets",
+                        mixed.status === 201 && mixed.body?.hold?.qty === 6,
+                        mixed.status,
+                    );
+                    if (mixed.status === 201) await release(mixed.body.hold.id);
+                } else
+                    check(
+                        "two tiers, 2 + 4 (skipped: the seed has no event with two tiers on sale)",
+                        true,
+                        stock,
+                    );
+
+                // 2. Totals that are refused.
+                const zero = await hold([line(ga, 0)]);
+                check(
+                    "0 tickets is 422",
+                    zero.status === 422 && zero.body?.errors?.qty === SAME,
+                    zero.body,
+                );
+                const seven = await hold(other ? [line(other, 3), line(ga, 4)] : [line(ga, 7)]);
+                check(
+                    "7 tickets in total is 422 with errors.qty",
+                    seven.status === 422 &&
+                        seven.body?.errors?.qty === SAME &&
+                        seven.body?.message === SAME,
+                    seven.body,
+                );
+                const dup = await hold([line(ga, 3), line(ga, 4)]);
+                check(
+                    "duplicate lines are added up: ga 3 + ga 4 is 422",
+                    dup.status === 422,
+                    dup.status,
+                );
+
+                // 3. Stock is not bypassed by the limit.
+                const scarce = [ga, other]
+                    .filter(Boolean)
+                    .find((t) => t.remaining != null && t.remaining < 6);
+                if (scarce) {
+                    const over = await hold([line(scarce, scarce.remaining + 1)]);
+                    check(
+                        `a tier with ${scarce.remaining} left refuses ${scarce.remaining + 1} (total under 6)`,
+                        over.status === 422,
+                        over.body,
+                    );
+                } else
+                    check(
+                        "stock over remaining (skipped: no seeded tier has fewer than 6 left)",
+                        true,
+                        stock,
+                    );
+
+                // 4. Edit by PUT: 2 -> 6 is 200, 6 -> 7 is 422 and the 6 stay.
+                if (room(ga, 6)) {
+                    const base = await hold([line(ga, 2)]);
+                    const id = base.body?.hold?.id;
+                    check("hold of 2 is 201", base.status === 201, base.status);
+                    if (id) {
+                        const up = await call("PUT", `/holds/${id}`, {
+                            csrf: token,
+                            body: { lines: [line(ga, 6)] },
+                        });
+                        check(
+                            "PUT 2 -> 6 is 200",
+                            up.status === 200 && up.body?.hold?.qty === 6,
+                            up.status,
+                        );
+                        const over = await call("PUT", `/holds/${id}`, {
+                            csrf: token,
+                            body: { lines: [line(ga, 7)] },
+                        });
+                        check(
+                            "PUT 6 -> 7 is 422 with errors.qty",
+                            over.status === 422 && over.body?.errors?.qty === SAME,
+                            over.body,
+                        );
+                        const again = await call("GET", `/holds/${id}`);
+                        check(
+                            "the 6 tickets are unchanged on a GET",
+                            again.status === 200 && again.body?.hold?.qty === 6,
+                            again.body?.hold?.qty,
+                        );
+                        check("hold is given back (204)", (await release(id)).status === 204);
+                    }
+                } else check("PUT edit (skipped: fewer than 6 GA left)", true, stock);
+
+                // 5. The page: 6 tickets from the link (two tiers when the event has them).
+                await go(page, "/");
+                const lines =
+                    other && room(other, 3) && room(ga, 3)
+                        ? `${other.id}:3,${ga.id}:3`
+                        : `${ga.id}:6`;
+                await go(page, `/events/${pick.id}/checkout?lines=${lines}`);
+                await page.waitFor('[data-test="hold-time"]', 20000);
+                await page.until(`new URLSearchParams(location.search).get("hold")`, "the hold id");
+                const holdId = await page.run(`new URLSearchParams(location.search).get("hold")`);
+                held.push(holdId);
+                const ui = await page.run(`(() => ({
+                    note: document.querySelector("[data-test=picker-note]")?.innerText ?? null,
+                    summary: document.querySelector("[data-test=summary-panel]")?.innerText ?? "",
+                    total: document.querySelector("[data-test=review-total]")?.innerText ?? null,
+                    plus: [...document.querySelectorAll("[aria-label^='More']")].map((b) => b.disabled),
+                }))()`);
+                const server = await call("GET", `/holds/${holdId}`);
+                const uiShot = await shot("real-checkout-six");
+                check(
+                    "page shows the Max 6 note",
+                    ui.note === "Max 6 tickets per order. VIP holders enter at Gate 1.",
+                    ui.note,
+                );
+                check(
+                    "server holds 6 tickets for the link",
+                    server.status === 200 && server.body?.hold?.qty === 6,
+                    server.body?.hold?.qty,
+                );
+                check("every plus is off", ui.plus.length > 0 && ui.plus.every(Boolean));
+                check(
+                    "page total is the server total",
+                    ui.total != null &&
+                        ui.total.replace(/[^0-9.]/g, "").replace(/\.00$/, "") ===
+                            String(server.body?.hold?.total),
+                    {
+                        page: ui.total,
+                        server: server.body?.hold?.total,
+                    },
+                );
+                check("hold is given back (204)", (await release(holdId)).status === 204);
+                return {
+                    ok: checks.every((c) => c.ok),
+                    event: pick.title,
+                    stock,
+                    checks,
+                    files: uiShot,
+                };
+            } finally {
+                // Anything still held goes back, so the next run starts from the seed.
+                for (const id of [...held]) await release(id);
+            }
+        },
+    },
     tour: {
         about: "Opens every route of the feature map as the right user; flags wrong landings and error states.",
         async run(page, shot) {
