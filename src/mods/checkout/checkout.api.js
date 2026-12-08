@@ -2,7 +2,7 @@
 import { api } from "../../api.js";
 
 // Holds the tickets for a while. Send `lines: [{ tierId, qty }]` (or one `tierId` and `qty`).
-// The server checks the tiers and the quantities (4 tickets per order), sets `expiresAt` and
+// The server checks the tiers and the quantities (6 tickets per order), sets `expiresAt` and
 // works out the total. Rejects with 404 (no event), 409 (tier not available) or 422 (bad
 // quantity); the body has a `message`.
 // TODO(EBS-10): the paths and the hold shape are guesses until the backend exists.

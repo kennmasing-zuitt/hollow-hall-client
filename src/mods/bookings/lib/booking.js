@@ -3,8 +3,8 @@ import { formatDate, formatMonthDay } from "../../../lib/format.js";
 
 export const MIN_QTY = 1;
 export const MAX_QTY = 6;
-// Checkout takes at most 4 tickets per order, all tiers together (Figma 42-827 footnote).
-export const ORDER_MAX = 4;
+// Checkout takes at most 6 tickets per order, all tiers together (the server rule).
+export const ORDER_MAX = 6;
 
 // A whole number from `min` (1 unless told otherwise) to `max`. Anything that is not a number
 // becomes `min`.
@@ -143,7 +143,7 @@ export function totalForQuantities(event, quantities) {
 }
 
 // The most one tier's stepper may reach: the tickets left in the tier, and `cap` tickets per
-// order (6 on the event page, 4 at checkout) minus those already chosen in the other tiers.
+// order (6 on the event page and at checkout) minus those already chosen in the other tiers.
 export function lineMax(tier, quantities, cap = MAX_QTY) {
     const others = ticketCount(quantities) - Math.max(0, Number(quantities?.[tier.id]) || 0);
     const room = Math.max(0, cap - others);

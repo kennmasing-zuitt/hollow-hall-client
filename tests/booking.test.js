@@ -237,13 +237,15 @@ describe("quantities per tier", () => {
         expect(lineMax({ id: "none", remaining: 0 }, {})).toBe(0);
     });
 
-    it("caps a line at 4 across all tiers when checkout asks for it", () => {
-        expect(ORDER_MAX).toBe(4);
-        expect(lineMax(ev.tiers[0], { vip: 0, ga: 1 }, ORDER_MAX)).toBe(3);
-        expect(lineMax(ev.tiers[1], { vip: 2, ga: 2 }, ORDER_MAX)).toBe(2);
-        expect(lineMax(ev.tiers[0], { vip: 2, ga: 2 }, ORDER_MAX)).toBe(2);
-        expect(lineMax(ev.tiers[1], { vip: 4, ga: 0 }, ORDER_MAX)).toBe(0);
-        expect(lineMax(ev.tiers[1], { vip: 0, ga: 4 }, ORDER_MAX)).toBe(4);
+    it("caps a line at 6 across all tiers when checkout asks for it", () => {
+        expect(ORDER_MAX).toBe(6);
+        expect(lineMax(ev.tiers[0], { vip: 0, ga: 1 }, ORDER_MAX)).toBe(5);
+        expect(lineMax(ev.tiers[1], { vip: 2, ga: 2 }, ORDER_MAX)).toBe(4);
+        expect(lineMax(ev.tiers[0], { vip: 3, ga: 3 }, ORDER_MAX)).toBe(3);
+        expect(lineMax(ev.tiers[1], { vip: 3, ga: 3 }, ORDER_MAX)).toBe(3);
+        expect(lineMax(ev.tiers[1], { vip: 6, ga: 0 }, ORDER_MAX)).toBe(0);
+        expect(lineMax(ev.tiers[0], { vip: 0, ga: 6 }, ORDER_MAX)).toBe(0);
+        expect(lineMax(ev.tiers[1], { vip: 0, ga: 6 }, ORDER_MAX)).toBe(6);
         expect(lineMax({ id: "few", remaining: 2 }, {}, ORDER_MAX)).toBe(2);
     });
 });
@@ -259,22 +261,22 @@ describe("parseLines and clampLines", () => {
         expect(parseLines("")).toEqual([]);
     });
 
-    it("keeps the first 4 tickets, in the order given", () => {
+    it("keeps the first 6 tickets, in the order given", () => {
         const lines = [
-            { tierId: "vip", qty: 3 },
-            { tierId: "ga", qty: 3 },
+            { tierId: "vip", qty: 4 },
+            { tierId: "ga", qty: 4 },
         ];
         expect(clampLines(lines)).toEqual([
-            { tierId: "vip", qty: 3 },
-            { tierId: "ga", qty: 1 },
+            { tierId: "vip", qty: 4 },
+            { tierId: "ga", qty: 2 },
         ]);
-        expect(clampLines([{ tierId: "ga", qty: 6 }], 4)).toEqual([{ tierId: "ga", qty: 4 }]);
+        expect(clampLines([{ tierId: "ga", qty: 9 }], 6)).toEqual([{ tierId: "ga", qty: 6 }]);
         expect(
             clampLines([
-                { tierId: "vip", qty: 4 },
+                { tierId: "vip", qty: 6 },
                 { tierId: "ga", qty: 2 },
             ]),
-        ).toEqual([{ tierId: "vip", qty: 4 }]);
+        ).toEqual([{ tierId: "vip", qty: 6 }]);
         expect(clampLines([{ tierId: "ga", qty: 0 }])).toEqual([]);
         expect(clampLines(undefined)).toEqual([]);
     });

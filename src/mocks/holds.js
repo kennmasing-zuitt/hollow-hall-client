@@ -100,15 +100,17 @@ function linesOf(body) {
     return [{ tierId: body?.tierId, qty: body?.qty }];
 }
 
-const tooMany = (most) => ({
-    message: `Choose between ${MIN_QTY} and ${most} tickets.`,
-    errors: { qty: "Invalid quantity." },
-});
+// The server sends the same sentence as the message and as `errors.qty`.
+const tooMany = (most) => {
+    const message = `Choose between ${MIN_QTY} and ${most} tickets.`;
+    return { message, errors: { qty: message } };
+};
 
 // Checks the lines against the event and works out the hold's items and total. The same tier
-// twice is added together. Quantity 0 drops a line (and with `allowEmpty` all of them may go).
+// twice is added together. Quantity 0 drops a line, but at least one ticket must stay (the
+// server answers 422 and the client DELETEs the hold to give everything back).
 // Returns [status, body] on a problem, else { items, total, tiers }.
-function priceLines(event, rawLines, { allowEmpty }) {
+function priceLines(event, rawLines) {
     const wanted = new Map();
     for (const raw of rawLines) {
         const tierId = String(raw?.tierId ?? "");
@@ -136,16 +138,8 @@ function priceLines(event, rawLines, { allowEmpty }) {
         tiers.push(tier);
         items.push({ tierId: tier.id, name: tier.name, qty });
     }
-    if (count > ORDER_MAX) {
-        return [
-            422,
-            {
-                message: `You can hold up to ${ORDER_MAX} tickets per order.`,
-                errors: { qty: "Too many tickets." },
-            },
-        ];
-    }
-    if (count === 0 && !allowEmpty) return [422, tooMany(ORDER_MAX)];
+    if (count > ORDER_MAX) return [422, tooMany(ORDER_MAX)];
+    if (count === 0) return [422, tooMany(ORDER_MAX)];
     return { items, total, tiers, count };
 }
 
@@ -180,7 +174,7 @@ export function createHold(body, user) {
     const event = mockEvents.find((e) => e.id === String(body?.eventId ?? ""));
     if (!event) return [404, { message: "Event not found." }];
 
-    const priced = priceLines(event, linesOf(body), { allowEmpty: false });
+    const priced = priceLines(event, linesOf(body));
     if (Array.isArray(priced)) return priced;
 
     // The hold runs for the longest time any chosen tier needs (VIP 30 minutes).
@@ -203,7 +197,7 @@ export function createHold(body, user) {
 
 // PUT /holds/:id { lines: [{ tierId, qty }] }
 // Changes the tickets and works out the total again. The deadline stays: changing the number of
-// tickets does not give more time. An empty list is allowed (the page shows a total of 0).
+// tickets does not give more time. At least one ticket must stay (422 otherwise, as the server).
 export function updateHold(id, body, user) {
     const hold = find(id, user);
     if (!hold) return [404, { message: "Hold not found." }];
@@ -211,7 +205,7 @@ export function updateHold(id, body, user) {
         return [410, { message: "This hold has ended." }];
     }
     const event = mockEvents.find((e) => e.id === hold.eventId);
-    const priced = priceLines(event, linesOf(body), { allowEmpty: true });
+    const priced = priceLines(event, linesOf(body));
     if (Array.isArray(priced)) return priced;
     fill(hold, priced, event);
     save();

@@ -333,15 +333,6 @@ describe("PaymentPage other states", () => {
         expect(wrapper.find("button.btn-primary").exists()).toBe(false);
     });
 
-    it("sends an empty hold back to Checkout instead of showing Pay", async () => {
-        const hold = await makeHold();
-        await api.put(`/holds/${hold.id}`, { lines: [] });
-        const { wrapper, router } = await openHold(hold);
-        expect(router.currentRoute.value.name).toBe("Checkout");
-        expect(router.currentRoute.value.query.hold).toBe(hold.id);
-        expect(wrapper.find("button.btn-primary").exists()).toBe(false);
-    });
-
     it("shows an error with Try again, then loads", async () => {
         const hold = await makeHold();
         const spy = vi

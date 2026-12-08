@@ -91,10 +91,10 @@ describe("CheckoutPicker", () => {
         expect(enquire.attributes("href")).toBe("/events/1/enquire/skybox");
     });
 
-    it("says max 4 under the list, and stops every plus at 4 tickets", async () => {
-        const wrapper = await mountPicker({ vip: 0, ga: 4 });
+    it("says max 6 under the list, and stops every plus at 6 tickets", async () => {
+        const wrapper = await mountPicker({ vip: 0, ga: 6 });
         expect(wrapper.get("[data-test=picker-note]").text()).toBe(
-            "Max 4 tickets per account. VIP holders enter at Gate 1.",
+            "Max 6 tickets per order. VIP holders enter at Gate 1.",
         );
         for (const name of ["VIP standing", "General admission"]) {
             expect(
@@ -104,7 +104,7 @@ describe("CheckoutPicker", () => {
     });
 
     it("lets a minus work and a plus stop when the order is full across tiers", async () => {
-        const wrapper = await mountPicker({ vip: 2, ga: 2 });
+        const wrapper = await mountPicker({ vip: 3, ga: 3 });
         const vip = rowOf(wrapper, "VIP standing");
         expect(vip.get("[aria-label^='More']").attributes("disabled")).toBeDefined();
         expect(vip.get("[aria-label^='Fewer']").attributes("disabled")).toBeUndefined();

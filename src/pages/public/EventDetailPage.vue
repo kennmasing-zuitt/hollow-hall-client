@@ -121,7 +121,7 @@
     onBeforeUnmount(stopWatching);
 
     // Book goes to checkout; the sign-in guard sends guests to Sign in first.
-    // `lines` carries every chosen tier (checkout step 01 reads it and keeps the first 4 tickets);
+    // `lines` carries every chosen tier (checkout step 01 reads it and keeps the first 6 tickets);
     // `tier` and `qty` (the first chosen tier) stay for links made before.
     function book() {
         if (!canBook.value) return;

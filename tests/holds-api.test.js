@@ -81,9 +81,12 @@ describe("POST /holds", () => {
         for (const qty of [0, 7, 1.5, "x"]) {
             expect((await post({ eventId: "1", tierId: "ga", qty })).status).toBe(422);
         }
-        // Checkout takes 4 tickets per order: 4 is fine, 5 is not.
-        expect((await post({ eventId: "1", tierId: "vip", qty: 4 })).status).toBe(201);
-        expect((await post({ eventId: "1", tierId: "vip", qty: 5 })).status).toBe(422);
+        // Checkout takes 6 tickets per order: 6 is fine, 7 is not.
+        expect((await post({ eventId: "1", tierId: "vip", qty: 6 })).status).toBe(201);
+        const seven = await post({ eventId: "1", tierId: "vip", qty: 7 });
+        expect(seven.status).toBe(422);
+        expect(seven.data.message).toBe("Choose between 1 and 6 tickets.");
+        expect(seven.data.errors.qty).toBe("Choose between 1 and 6 tickets.");
     });
 
     it("answers 409 for a sold-out tier and for an unknown tier", async () => {
@@ -133,16 +136,26 @@ describe("POST /holds with several lines", () => {
         expect(hold.event.doorsAt).toBeTruthy();
     });
 
-    it("answers 422 for more than 4 tickets in all, and 409 for a sold-out or on-request tier", async () => {
+    it("answers 422 for more than 6 tickets in all, and 409 for a sold-out or on-request tier", async () => {
         await signIn();
-        const five = await post({
+        const three = {
             eventId: "1",
             lines: [
-                { tierId: "vip", qty: 2 },
+                { tierId: "vip", qty: 3 },
                 { tierId: "ga", qty: 3 },
             ],
+        };
+        expect((await post(three)).status).toBe(201);
+        const seven = await post({
+            eventId: "1",
+            lines: [
+                { tierId: "vip", qty: 3 },
+                { tierId: "ga", qty: 4 },
+            ],
         });
-        expect(five.status).toBe(422);
+        expect(seven.status).toBe(422);
+        expect(seven.data.message).toBe("Choose between 1 and 6 tickets.");
+        expect(seven.data.errors.qty).toBe("Choose between 1 and 6 tickets.");
         expect((await post({ eventId: "1", lines: [{ tierId: "gold", qty: 1 }] })).status).toBe(
             409,
         );
@@ -176,27 +189,50 @@ describe("PUT /holds/:id", () => {
         expect(again.data.hold.total).toBe(2 * 2500 + 12500);
     });
 
-    it("allows an empty list: no lines and a total of 0", async () => {
+    it("refuses an edit that leaves no tickets, as the server does, and keeps the hold", async () => {
         const hold = await makeHold();
-        const { status, data } = await put(hold.id, []);
-        expect(status).toBe(200);
-        expect(data.hold.items).toEqual([]);
-        expect(data.hold.lines).toEqual([]);
-        expect(data.hold.total).toBe(0);
-        expect(data.hold.qty).toBe(0);
+        for (const lines of [[], [{ tierId: "ga", qty: 0 }]]) {
+            const { status, data } = await put(hold.id, lines);
+            expect(status).toBe(422);
+            expect(data.message).toBe("Choose between 1 and 6 tickets.");
+            expect(data.errors.qty).toBe("Choose between 1 and 6 tickets.");
+        }
+        const again = await api.get(`/holds/${hold.id}`);
+        expect(again.data.hold.qty).toBe(1);
+        expect(again.data.hold.total).toBe(2500);
     });
 
-    it("answers 422 for a fifth ticket", async () => {
+    it("edits 1 to 6 tickets, and answers 422 for a seventh", async () => {
         const hold = await makeHold();
-        expect((await put(hold.id, [{ tierId: "ga", qty: 5 }])).status).toBe(422);
+        expect((await put(hold.id, [{ tierId: "ga", qty: 6 }])).status).toBe(200);
+        const seven = await put(hold.id, [{ tierId: "ga", qty: 7 }]);
+        expect(seven.status).toBe(422);
+        expect(seven.data.errors.qty).toBe("Choose between 1 and 6 tickets.");
         expect(
             (
                 await put(hold.id, [
-                    { tierId: "ga", qty: 2 },
-                    { tierId: "vip", qty: 3 },
+                    { tierId: "ga", qty: 3 },
+                    { tierId: "vip", qty: 4 },
                 ])
             ).status,
         ).toBe(422);
+        // The refused edit left the six tickets as they were.
+        expect((await api.get(`/holds/${hold.id}`)).data.hold.qty).toBe(6);
+    });
+
+    it("answers 422 for a tier above what is left even when the total is under 6", async () => {
+        const hold = await makeHold();
+        const vip = mockEvents.find((e) => e.id === "1").tiers.find((t) => t.id === "vip");
+        const left = vip.remaining;
+        vip.remaining = 2;
+        try {
+            const over = await put(hold.id, [{ tierId: "vip", qty: 3 }]);
+            expect(over.status).toBe(422);
+            expect(over.data.message).toBe("Choose between 1 and 2 tickets.");
+            expect((await put(hold.id, [{ tierId: "vip", qty: 2 }])).status).toBe(200);
+        } finally {
+            vip.remaining = left;
+        }
     });
 
     it("answers 410 after the deadline, and 404 for another user or an unknown hold", async () => {

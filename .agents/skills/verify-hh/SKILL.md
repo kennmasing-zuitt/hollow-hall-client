@@ -54,7 +54,7 @@ npm run verify -- go /events/1                  # moves inside the app, no reloa
 npm run verify -- shot /events/1 --width 390,1440 --full
 npm run verify -- text h1                       # what a user reads
 npm run verify -- eval 'document.title'
-npm run verify -- flow --list                   # book, guards, admin, tour
+npm run verify -- flow --list                   # book, guards, admin, tour, checkout-limit, real-*
 npm run verify -- flow book --width 1440,390    # whole journey, a screenshot per step
 npm run verify -- fit admin                     # admin pages fit 390 px (scripts/check-admin-390.mjs)
 npm run verify -- fit wide                      # public content stays in the 1920 px column (scripts/check-wide.mjs)

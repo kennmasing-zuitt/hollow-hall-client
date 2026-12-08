@@ -111,7 +111,7 @@
     }
 
     // The tickets in the address: ?lines=vip:1,ga:2 from the event page, or the older
-    // ?tier=ga&qty=2. The event page allows 6 tickets, checkout 4: the first 4 are kept.
+    // ?tier=ga&qty=2. Checkout takes 6 tickets in all: the first 6 are kept.
     function linesFromAddress() {
         const lines = parseLines(route.query.lines);
         if (lines.length) return clampLines(lines, ORDER_MAX);
