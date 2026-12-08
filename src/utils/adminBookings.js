@@ -1,7 +1,7 @@
 // Pure helpers for the organiser Bookings page (EBS-15): filters, the list address and labels.
 // The mock "server" uses bookingDateRange today; the real API will do the same work later.
 // All days are Manila days (PHT, UTC+8, no daylight saving).
-import { manilaDay } from "./events.js";
+import { manilaDay } from "../mods/events/lib/events.js";
 
 // Figma (EBS-46) lists Message and Enquiry next to the booking statuses: they are things that
 // need a reply, shown in the same list. Order is the order of the Status chip menu.

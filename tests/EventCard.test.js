@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import EventCard from "../src/components/events/EventCard.vue";
+import EventCard from "../src/mods/events/components/EventCard.vue";
 import { createTestApp } from "./helpers.js";
 
 const base = {

@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import EventDetailPage from "../src/pages/EventDetailPage.vue";
+import EventDetailPage from "../src/pages/public/EventDetailPage.vue";
 import { useAuthStore } from "../src/mods/auth/auth.store.js";
-import EventPoster from "../src/components/event/EventPoster.vue";
+import EventPoster from "../src/mods/events/components/EventPoster.vue";
 import { formatMonthDay, formatPrice, formatSubBarDate, formatTime } from "../src/lib/format.js";
 import { createTestApp, mountAt, resetEnvironment } from "./helpers.js";
 
@@ -376,10 +376,10 @@ describe("EventDetailPage hero (EBS-31)", () => {
     });
 
     it("CSS holds the Figma sizes: 616 / 96 / 600 columns and a 66px sub-bar", () => {
-        const page = source("pages/EventDetailPage.vue");
+        const page = source("pages/public/EventDetailPage.vue");
         expect(page).toMatch(/grid-template-columns: 616px 600px/);
         expect(page).toMatch(/column-gap: 96px/);
-        expect(source("components/event/EventPoster.vue")).toMatch(/height: 66px/);
+        expect(source("mods/events/components/EventPoster.vue")).toMatch(/height: 66px/);
     });
 });
 
@@ -414,7 +414,7 @@ describe("EventDetailPage ticket panel (EBS-32)", () => {
     });
 
     it("CSS holds the Figma sizes: padding 40 / 24, 59px rows, edge-to-edge divider, 56px date", () => {
-        const css = source("components/event/BookingPanel.vue");
+        const css = source("mods/events/components/BookingPanel.vue");
         expect(css).toMatch(/\.booking \{\s*padding: 40px;/);
         expect(css).toMatch(/\.booking \{\s*padding: 24px;/);
         expect(css).toMatch(/min-height: 59px/);
@@ -424,7 +424,7 @@ describe("EventDetailPage ticket panel (EBS-32)", () => {
     });
 
     it("CSS holds the pinned bar sizes: 270px button, 56px high, hairline top", () => {
-        const css = source("components/event/MobileBookBar.vue");
+        const css = source("mods/events/components/MobileBookBar.vue");
         expect(css).toMatch(/flex: 0 0 270px/);
         expect(css).toMatch(/height: 56px/);
         expect(css).toMatch(/border-top: 1px solid var\(--ah-rule\)/);
@@ -531,7 +531,7 @@ describe("EventDetailPage lower sections (EBS-33)", () => {
                 expect(fact.value.length, `${event.id} ${fact.label}`).toBeLessThanOrEqual(24);
             }
         }
-        const css = source("components/event/EventFacts.vue");
+        const css = source("mods/events/components/EventFacts.vue");
         expect(css.match(/\.facts-value \{[^}]*\}/)[0]).toContain("white-space: nowrap");
     });
 
@@ -550,7 +550,7 @@ describe("EventDetailPage lower sections (EBS-33)", () => {
         const { wrapper } = await mountEvent();
         expect(wrapper.text()).not.toContain("VIP experiences");
         expect(wrapper.find(".event-vip").exists()).toBe(false);
-        expect(source("pages/EventDetailPage.vue")).not.toContain("event-vip");
+        expect(source("pages/public/EventDetailPage.vue")).not.toContain("event-vip");
         const side = wrapper.get(".event-side").element;
         expect(side.children).toHaveLength(1);
         expect(side.children[0].tagName).not.toBe("A");
@@ -608,7 +608,7 @@ describe("EventDetailPage lower sections (EBS-33)", () => {
     });
 
     it("CSS: the lower sections sit on the footer with no space under the page", () => {
-        const css = source("pages/EventDetailPage.vue");
+        const css = source("pages/public/EventDetailPage.vue");
         expect(css).toMatch(/\.event-page \{\s*padding: 0;/);
         expect(css).toMatch(/\.event-here \{[^}]*margin-bottom: -1px/);
     });

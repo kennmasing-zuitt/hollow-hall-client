@@ -1,7 +1,7 @@
 <script setup>
     import { ref, useTemplateRef } from "vue";
     import { useRouter } from "vue-router";
-    import { toListingQuery, WHEN_OPTIONS } from "../../utils/listingQuery.js";
+    import { toListingQuery, WHEN_OPTIONS } from "../../mods/events/lib/listingQuery.js";
 
     // The slide-down panel under the sticky nav. AppHeader owns open/closed.
     defineProps({ open: { type: Boolean, default: false } });

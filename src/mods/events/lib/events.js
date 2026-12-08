@@ -1,5 +1,5 @@
 // Pure helpers for event data. Days are Manila (PHT) days, like every date on the site.
-import { formatPrice } from "../lib/format.js";
+import { formatPrice } from "../../../lib/format.js";
 
 const TIME_ZONE = "Asia/Manila";
 const DAY_MS = 24 * 60 * 60 * 1000;

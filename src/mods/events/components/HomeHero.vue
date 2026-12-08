@@ -1,11 +1,11 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { isSoldOut, lowestPrice } from "../../utils/events.js";
-    import { formatDate, formatPrice, formatTime } from "../../lib/format.js";
-    import { splitTitle } from "../../utils/heroTitle.js";
-    import EventPhoto from "../ui/EventPhoto.vue";
-    import StatBlock from "../ui/StatBlock.vue";
+    import { isSoldOut, lowestPrice } from "../lib/events.js";
+    import { formatDate, formatPrice, formatTime } from "../../../lib/format.js";
+    import { splitTitle } from "../lib/heroTitle.js";
+    import EventPhoto from "../../../components/ui/EventPhoto.vue";
+    import StatBlock from "../../../components/ui/StatBlock.vue";
 
     const props = defineProps({
         event: { type: Object, required: true },

@@ -1,10 +1,10 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { formatClock, formatShortDate, formatTime } from "../../lib/format.js";
-    import { isCancelled, isFewLeft, isSoldOut, lowestPrice } from "../../utils/events.js";
-    import DateTime from "../ui/DateTime.vue";
-    import PriceText from "../ui/Price.vue";
+    import { formatClock, formatShortDate, formatTime } from "../../../lib/format.js";
+    import { isCancelled, isFewLeft, isSoldOut, lowestPrice } from "../lib/events.js";
+    import DateTime from "../../../components/ui/DateTime.vue";
+    import PriceText from "../../../components/ui/Price.vue";
 
     const props = defineProps({
         event: { type: Object, required: true },

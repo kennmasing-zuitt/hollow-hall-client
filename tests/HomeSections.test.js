@@ -2,14 +2,14 @@ import { flushPromises } from "@vue/test-utils";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import HomePage from "../src/pages/HomePage.vue";
+import HomePage from "../src/pages/public/HomePage.vue";
 import { mountAt, resetEnvironment } from "./helpers.js";
 
 const source = (file) => readFileSync(join(import.meta.dirname, "../src", file), "utf8");
-const heroSource = source("components/home/HomeHero.vue");
-const homeSource = source("pages/HomePage.vue");
-const pickSource = source("components/home/PickOfWeek.vue");
-const rowSource = source("components/events/EventRow.vue");
+const heroSource = source("mods/events/components/HomeHero.vue");
+const homeSource = source("pages/public/HomePage.vue");
+const pickSource = source("mods/events/components/PickOfWeek.vue");
+const rowSource = source("mods/events/components/EventRow.vue");
 
 beforeEach(resetEnvironment);
 

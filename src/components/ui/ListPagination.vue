@@ -1,7 +1,7 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { toListingQuery } from "../../utils/listingQuery.js";
+    import { toListingQuery } from "../../mods/events/lib/listingQuery.js";
 
     const props = defineProps({
         page: { type: Number, required: true },

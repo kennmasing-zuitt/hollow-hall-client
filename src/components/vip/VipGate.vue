@@ -1,7 +1,7 @@
 <script setup>
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import { isCancelled } from "../../utils/events.js";
+    import { isCancelled } from "../../mods/events/lib/events.js";
     import { hasVip } from "../../utils/vip.js";
     import EmptyState from "../ui/EmptyState.vue";
     import ErrorState from "../ui/ErrorState.vue";

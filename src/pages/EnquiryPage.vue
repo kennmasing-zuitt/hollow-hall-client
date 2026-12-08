@@ -9,7 +9,7 @@
     import LoadingState from "../components/ui/LoadingState.vue";
     import { notify } from "../lib/notify.js";
     import { sendEnquiry } from "../services/enquiries.js";
-    import { fetchEvent } from "../services/events.js";
+    import { fetchEvent } from "../mods/events/events.api.js";
     import { getProfile } from "../services/profile.js";
     import { useAuthStore } from "../mods/auth/auth.store.js";
     import { formatSubBarDate } from "../lib/format.js";

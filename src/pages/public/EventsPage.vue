@@ -1,25 +1,25 @@
 <script setup>
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { useRoute, useRouter } from "vue-router";
-    import ActiveChips from "../components/events/ActiveChips.vue";
-    import CancelledBlock from "../components/events/CancelledBlock.vue";
-    import ChipSelect from "../components/events/ChipSelect.vue";
-    import EventCard from "../components/events/EventCard.vue";
-    import EventCardSkeleton from "../components/events/EventCardSkeleton.vue";
-    import FeaturedPick from "../components/events/FeaturedPick.vue";
-    import FilterBar from "../components/events/FilterBar.vue";
-    import FilterSheet from "../components/events/FilterSheet.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import { searchEvents } from "../services/events.js";
-    import { isCancelled } from "../utils/events.js";
+    import ActiveChips from "../../mods/events/components/ActiveChips.vue";
+    import CancelledBlock from "../../mods/events/components/CancelledBlock.vue";
+    import ChipSelect from "../../mods/events/components/ChipSelect.vue";
+    import EventCard from "../../mods/events/components/EventCard.vue";
+    import EventCardSkeleton from "../../mods/events/components/EventCardSkeleton.vue";
+    import FeaturedPick from "../../mods/events/components/FeaturedPick.vue";
+    import FilterBar from "../../mods/events/components/FilterBar.vue";
+    import FilterSheet from "../../mods/events/components/FilterSheet.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import { searchEvents } from "../../mods/events/events.api.js";
+    import { isCancelled } from "../../mods/events/lib/events.js";
     import {
         activeFilterCount,
         parseListingQuery,
         SORT_OPTIONS,
         toListingQuery,
         toSearchParams,
-    } from "../utils/listingQuery.js";
+    } from "../../mods/events/lib/listingQuery.js";
 
     const route = useRoute();
     const router = useRouter();

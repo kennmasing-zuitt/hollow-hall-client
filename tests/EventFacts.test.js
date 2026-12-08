@@ -2,10 +2,10 @@ import { mount } from "@vue/test-utils";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import EventFacts from "../src/components/event/EventFacts.vue";
+import EventFacts from "../src/mods/events/components/EventFacts.vue";
 
 const css = readFileSync(
-    join(import.meta.dirname, "../src/components/event/EventFacts.vue"),
+    join(import.meta.dirname, "../src/mods/events/components/EventFacts.vue"),
     "utf8",
 );
 

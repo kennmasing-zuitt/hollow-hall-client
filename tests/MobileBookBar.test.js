@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import MobileBookBar from "../src/components/event/MobileBookBar.vue";
-import source from "../src/components/event/MobileBookBar.vue?raw";
+import MobileBookBar from "../src/mods/events/components/MobileBookBar.vue";
+import source from "../src/mods/events/components/MobileBookBar.vue?raw";
 import { formatPrice } from "../src/lib/format.js";
 
 describe("MobileBookBar", () => {

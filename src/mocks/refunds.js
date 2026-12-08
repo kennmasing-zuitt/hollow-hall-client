@@ -4,7 +4,7 @@
 //
 // TODO(EBS-23): paths, query names and shapes are guesses until the backend exists.
 import { REFUND_STATUSES } from "../utils/adminRefunds.js";
-import { paginate } from "../utils/eventSearch.js";
+import { paginate } from "../mods/events/lib/eventSearch.js";
 import { allBookings, retryRefund } from "./bookings.js";
 
 const updatedAt = (row) => Date.parse(row.updatedAt);

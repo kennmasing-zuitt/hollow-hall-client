@@ -1,9 +1,9 @@
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
-import HomePage from "../src/pages/HomePage.vue";
-import { fetchUpcomingEvents } from "../src/services/events.js";
-import { pickHero } from "../src/utils/events.js";
+import HomePage from "../src/pages/public/HomePage.vue";
+import { fetchUpcomingEvents } from "../src/mods/events/events.api.js";
+import { pickHero } from "../src/mods/events/lib/events.js";
 import { mountAt, resetEnvironment } from "./helpers.js";
 
 beforeEach(resetEnvironment);

@@ -6,7 +6,7 @@
 //
 // TODO(EBS-15): paths, query names and shapes are guesses until the backend exists.
 import { bookingDateRange, toBookingsCsv } from "../utils/adminBookings.js";
-import { normalize, paginate } from "../utils/eventSearch.js";
+import { normalize, paginate } from "../mods/events/lib/eventSearch.js";
 import { allBookings } from "./bookings.js";
 
 const createdAt = (booking) => Date.parse(booking.createdAt);

@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { mockEvents } from "../src/mocks/events.js";
-import EventsPage from "../src/pages/EventsPage.vue";
-import { searchEvents as searchMock } from "../src/utils/eventSearch.js";
+import EventsPage from "../src/pages/public/EventsPage.vue";
+import { searchEvents as searchMock } from "../src/mods/events/lib/eventSearch.js";
 import { mountAt, resetEnvironment } from "./helpers.js";
 
 beforeEach(resetEnvironment);
@@ -125,7 +125,7 @@ describe("EventsPage head (EBS-30)", () => {
 
     it("closes the head with a full-width 1 px rule about 33 px under the filter row", () => {
         const source = readFileSync(
-            join(import.meta.dirname, "../src/pages/EventsPage.vue"),
+            join(import.meta.dirname, "../src/pages/public/EventsPage.vue"),
             "utf8",
         );
         const head = /\.events-head \{([^}]*)\}/.exec(source)[1];

@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import BookingActions from "../src/mods/bookings/components/BookingActions.vue";
-import EventDetailPage from "../src/pages/EventDetailPage.vue";
+import EventDetailPage from "../src/pages/public/EventDetailPage.vue";
 import { downloadText } from "../src/lib/download.js";
 import { createTestApp, mountAt, resetEnvironment } from "./helpers.js";
 

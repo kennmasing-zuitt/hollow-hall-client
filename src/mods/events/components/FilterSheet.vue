@@ -1,6 +1,6 @@
 <script setup>
     import { nextTick, onBeforeUnmount, ref, watch } from "vue";
-    import { DEFAULT_AREA, DEFAULT_WHEN } from "../../utils/listingQuery.js";
+    import { DEFAULT_AREA, DEFAULT_WHEN } from "../lib/listingQuery.js";
     import FilterBar from "./FilterBar.vue";
 
     const props = defineProps({

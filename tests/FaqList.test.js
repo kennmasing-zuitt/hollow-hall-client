@@ -2,7 +2,7 @@ import { mount } from "@vue/test-utils";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import FaqList from "../src/components/event/FaqList.vue";
+import FaqList from "../src/mods/events/components/FaqList.vue";
 
 const items = [
     { q: "Is the venue outdoors?", a: "Partly." },
@@ -50,7 +50,7 @@ describe("FaqList", () => {
 
 describe("FaqList look (EBS-33)", () => {
     const css = readFileSync(
-        join(import.meta.dirname, "../src/components/event/FaqList.vue"),
+        join(import.meta.dirname, "../src/mods/events/components/FaqList.vue"),
         "utf8",
     );
 

@@ -1,6 +1,6 @@
 <script setup>
     import { computed } from "vue";
-    import { AREA_OPTIONS, DEFAULT_AREA, WHEN_OPTIONS } from "../../utils/listingQuery.js";
+    import { AREA_OPTIONS, DEFAULT_AREA, WHEN_OPTIONS } from "../lib/listingQuery.js";
 
     // The filters that are on, as bone chips with a ×, for the phone (390 px).
     const props = defineProps({

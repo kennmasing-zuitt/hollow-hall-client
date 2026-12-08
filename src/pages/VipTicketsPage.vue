@@ -1,7 +1,7 @@
 <script setup>
     import { computed, ref } from "vue";
     import { useRoute, useRouter } from "vue-router";
-    import QtyStepper from "../components/event/QtyStepper.vue";
+    import QtyStepper from "../mods/events/components/QtyStepper.vue";
     import PriceText from "../components/ui/Price.vue";
     import VipGate from "../components/vip/VipGate.vue";
     import VipPerkThumbs from "../components/vip/VipPerkThumbs.vue";

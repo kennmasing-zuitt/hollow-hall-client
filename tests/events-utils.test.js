@@ -9,7 +9,7 @@ import {
     isSoldOut,
     lowestPrice,
     pickHero,
-} from "../src/utils/events.js";
+} from "../src/mods/events/lib/events.js";
 
 const event = (id, startsAt, extra = {}) => ({
     id,
