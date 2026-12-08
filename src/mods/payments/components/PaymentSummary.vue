@@ -1,5 +1,5 @@
 <script setup>
-    import ReviewSummary from "../../mods/checkout/components/ReviewSummary.vue";
+    import ReviewSummary from "../../checkout/components/ReviewSummary.vue";
 
     // The order summary with the pay button (Figma 46-1280, 43-1036). The lines and the
     // total come from the server. The button stays inside the panel on every screen size.

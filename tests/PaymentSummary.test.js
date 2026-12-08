@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import PaymentSummary from "../src/components/payment/PaymentSummary.vue";
-import source from "../src/components/payment/PaymentSummary.vue?raw";
+import PaymentSummary from "../src/mods/payments/components/PaymentSummary.vue";
+import source from "../src/mods/payments/components/PaymentSummary.vue?raw";
 
 const lines = [
     { label: "1 × General admission", amount: 2500 },

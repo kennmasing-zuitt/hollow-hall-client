@@ -7,7 +7,6 @@ import AdminEventsPage from "../pages/AdminEventsPage.vue";
 import AdminRefundsPage from "../pages/AdminRefundsPage.vue";
 import ErrorPage from "../pages/public/ErrorPage.vue";
 import NoAccessPage from "../pages/public/NoAccessPage.vue";
-import PaymentPage from "../pages/PaymentPage.vue";
 import PlaceholderPage from "../pages/public/PlaceholderPage.vue";
 import { accountRoutes } from "../mods/account/account.routes.js";
 import { authRoutes } from "../mods/auth/auth.routes.js";
@@ -15,6 +14,7 @@ import { bookingsRoutes } from "../mods/bookings/bookings.routes.js";
 import { checkoutRoutes } from "../mods/checkout/checkout.routes.js";
 import { enquiriesRoutes } from "../mods/enquiries/enquiries.routes.js";
 import { eventsRoutes } from "../mods/events/events.routes.js";
+import { paymentsRoutes } from "../mods/payments/payments.routes.js";
 import { vipRoutes } from "../mods/vip/vip.routes.js";
 import { installAuthGuard } from "./guards.js";
 
@@ -160,12 +160,7 @@ export const routes = [
     ...authRoutes,
     { path: "/no-access", name: "NoAccess", component: NoAccessPage, meta: { title: "No access" } },
     ...checkoutRoutes,
-    {
-        path: "/events/:id/checkout/payment",
-        name: "CheckoutPayment",
-        component: PaymentPage,
-        meta: { title: "Payment", requiresAuth: true, noFooter: true },
-    },
+    ...paymentsRoutes,
     ...enquiriesRoutes,
     ...devRoutes,
     { path: "/:pathMatch(.*)*", name: "Error", component: ErrorPage },

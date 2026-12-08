@@ -1,6 +1,6 @@
 <script setup>
     import { onBeforeUnmount, ref } from "vue";
-    import { createCardToken, validateCardFields } from "../../payments/provider.js";
+    import { createCardToken, validateCardFields } from "../lib/provider.js";
 
     // Stands in for the provider's hosted card fields. The card number, expiry, security code
     // and name live only in these refs. They are never sent to the parent, logged or stored:

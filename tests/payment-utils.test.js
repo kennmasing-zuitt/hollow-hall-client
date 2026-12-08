@@ -4,7 +4,7 @@ import {
     METHOD_LABELS,
     PAYMENT_POLL_MS,
     payButtonText,
-} from "../src/utils/payment.js";
+} from "../src/mods/payments/lib/payment.js";
 
 describe("payment helpers", () => {
     it("labels the three ways to pay", () => {

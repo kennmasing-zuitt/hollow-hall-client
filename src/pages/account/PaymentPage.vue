@@ -1,23 +1,31 @@
 <script setup>
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import CheckoutStrip from "../mods/checkout/components/CheckoutStrip.vue";
-    import TimesUpDialog from "../mods/checkout/components/TimesUpDialog.vue";
-    import CheckField from "../components/ui/CheckField.vue";
-    import PaymentFailed from "../components/payment/PaymentFailed.vue";
-    import PaymentMethods from "../components/payment/PaymentMethods.vue";
-    import PaymentProcessing from "../components/payment/PaymentProcessing.vue";
-    import PaymentSummary from "../components/payment/PaymentSummary.vue";
-    import ProviderCardFields from "../components/payment/ProviderCardFields.vue";
-    import EmptyState from "../components/ui/EmptyState.vue";
-    import ErrorState from "../components/ui/ErrorState.vue";
-    import LoadingState from "../components/ui/LoadingState.vue";
-    import { DEMO_TOKEN } from "../payments/provider.js";
-    import { fetchHold } from "../mods/checkout/checkout.api.js";
-    import { fetchPayment, fetchPaymentOptions, startPayment } from "../services/payments.js";
-    import { useAuthStore } from "../mods/auth/auth.store.js";
-    import { clockOffset, remainingMs } from "../mods/checkout/lib/hold.js";
-    import { failureReasonText, PAYMENT_POLL_MS, payButtonText } from "../utils/payment.js";
+    import CheckoutStrip from "../../mods/checkout/components/CheckoutStrip.vue";
+    import TimesUpDialog from "../../mods/checkout/components/TimesUpDialog.vue";
+    import CheckField from "../../components/ui/CheckField.vue";
+    import PaymentFailed from "../../mods/payments/components/PaymentFailed.vue";
+    import PaymentMethods from "../../mods/payments/components/PaymentMethods.vue";
+    import PaymentProcessing from "../../mods/payments/components/PaymentProcessing.vue";
+    import PaymentSummary from "../../mods/payments/components/PaymentSummary.vue";
+    import ProviderCardFields from "../../mods/payments/components/ProviderCardFields.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
+    import ErrorState from "../../components/ui/ErrorState.vue";
+    import LoadingState from "../../components/ui/LoadingState.vue";
+    import { DEMO_TOKEN } from "../../mods/payments/lib/provider.js";
+    import { fetchHold } from "../../mods/checkout/checkout.api.js";
+    import {
+        fetchPayment,
+        fetchPaymentOptions,
+        startPayment,
+    } from "../../mods/payments/payments.api.js";
+    import { useAuthStore } from "../../mods/auth/auth.store.js";
+    import { clockOffset, remainingMs } from "../../mods/checkout/lib/hold.js";
+    import {
+        failureReasonText,
+        PAYMENT_POLL_MS,
+        payButtonText,
+    } from "../../mods/payments/lib/payment.js";
 
     const route = useRoute();
     const router = useRouter();
