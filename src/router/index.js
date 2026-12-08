@@ -41,6 +41,8 @@ const devRoutes = import.meta.env.DEV
       ]
     : [];
 
+// TODO(EBS-74): Kenneth confirms where the shell routes (NoAccess, Error, PhotoLooks and the
+// placeholder pages) live. They stay here until each module card adds its own <area>.routes.js.
 export const routes = [
     { path: "/", name: "Home", component: HomePage },
     { path: "/events", name: "Events", component: EventsPage, meta: { title: "Events" } },

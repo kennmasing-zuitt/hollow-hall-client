@@ -3,7 +3,6 @@
     // This page holds the whole draft, so moving between steps loses nothing.
     import { computed, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import AdminLayout from "../layouts/AdminLayout.vue";
     import EditorFooterBar from "../components/admin/EditorFooterBar.vue";
     import EventDetailsForm from "../components/admin/EventDetailsForm.vue";
     import EventStepNav from "../components/admin/EventStepNav.vue";
@@ -253,113 +252,109 @@
 </script>
 
 <template>
-    <AdminLayout>
-        <LoadingState v-if="state === 'loading'" label="Loading the event" />
-        <EmptyState
-            v-else-if="state === 'missing'"
-            heading-tag="h1"
-            title="We could not find this event"
-            message="It may have been removed. Go back to the list of events."
-        >
-            <RouterLink class="btn btn-outline" :to="{ name: 'AdminEvents' }"
-                >All events</RouterLink
-            >
-        </EmptyState>
-        <ErrorState
-            v-else-if="state === 'error'"
-            title="We could not load this event"
-            message="Check your connection and try again."
-            retryable
-            @retry="load"
+    <LoadingState v-if="state === 'loading'" label="Loading the event" />
+    <EmptyState
+        v-else-if="state === 'missing'"
+        heading-tag="h1"
+        title="We could not find this event"
+        message="It may have been removed. Go back to the list of events."
+    >
+        <RouterLink class="btn btn-outline" :to="{ name: 'AdminEvents' }">All events</RouterLink>
+    </EmptyState>
+    <ErrorState
+        v-else-if="state === 'error'"
+        title="We could not load this event"
+        message="Check your connection and try again."
+        retryable
+        @retry="load"
+    />
+    <div v-else class="edit">
+        <EventStepNav
+            class="edit-side"
+            :event-id="eventId"
+            :step="step"
+            :title="draft.title"
+            :starts-at="event.startsAt"
+            :status="event.status"
+            :public-id="event.publicId ?? ''"
+            :done="done"
         />
-        <div v-else class="edit">
-            <EventStepNav
-                class="edit-side"
-                :event-id="eventId"
-                :step="step"
-                :title="draft.title"
-                :starts-at="event.startsAt"
-                :status="event.status"
-                :public-id="event.publicId ?? ''"
-                :done="done"
-            />
 
-            <div class="edit-main">
-                <div class="edit-titlerow">
-                    <h1 class="display page-title page-title--admin edit-title">
-                        {{ stepInfo.label }}
-                    </h1>
-                    <button
-                        v-if="step === 'tickets' && !isCancelled"
-                        type="button"
-                        class="label edit-add-tier"
-                        @click="tiersStep?.add()"
-                    >
-                        + Add tier
-                    </button>
-                </div>
-
-                <p v-if="isCancelled" class="mono edit-banner" role="status">
-                    This event is cancelled and every booking was refunded. It cannot be changed.
-                </p>
-
-                <fieldset class="edit-fields" :disabled="isCancelled">
-                    <EventDetailsForm
-                        v-if="step === 'details'"
-                        :model-value="draft"
-                        :errors="detailErrors"
-                        @update:model-value="onDetails"
-                    />
-                    <EventTiersStep
-                        v-else-if="step === 'tickets'"
-                        ref="tiersStep"
-                        :model-value="draft.tiers"
-                        :errors="tierErrors"
-                        @update:model-value="onTiers"
-                    />
-                    <template v-else>
-                        <PublishChecklist :items="readyItems" />
-                        <VisibilityChoice
-                            v-model:go-live="draft.goLive"
-                            v-model:sales-start="draft.salesStartAt"
-                            :model-value="draft.visibility"
-                            :link="publicLink"
-                            @update:model-value="onVisibility"
-                            @update:invalid="datesInvalid = $event"
-                        />
-                        <PickOfWeekToggle
-                            v-model="draft.pick"
-                            :unlisted="draft.visibility === 'unlisted'"
-                            :status="event.status"
-                            :photo="event.photo"
-                            :current-pick="currentPick"
-                            :pick-known="pickKnown"
-                            :event-id="eventId"
-                        />
-                        <div v-if="publishProblems.length" class="edit-problems" role="alert">
-                            <p class="label-lg">The server found problems</p>
-                            <ul>
-                                <li v-for="problem in publishProblems" :key="problem">
-                                    {{ problem }}
-                                </li>
-                            </ul>
-                        </div>
-                    </template>
-                </fieldset>
+        <div class="edit-main">
+            <div class="edit-titlerow">
+                <h1 class="display page-title page-title--admin edit-title">
+                    {{ stepInfo.label }}
+                </h1>
+                <button
+                    v-if="step === 'tickets' && !isCancelled"
+                    type="button"
+                    class="label edit-add-tier"
+                    @click="tiersStep?.add()"
+                >
+                    + Add tier
+                </button>
             </div>
 
-            <EditorFooterBar
-                v-if="!isCancelled"
-                :saved-at="event.updatedAt"
-                :dirty="dirty"
-                :saving="saving"
-                :primary-label="primaryLabel"
-                :primary-disabled="step === 'publish' && (!ready || datesInvalid)"
-                @save-draft="save()"
-                @primary="onPrimary"
-            />
+            <p v-if="isCancelled" class="mono edit-banner" role="status">
+                This event is cancelled and every booking was refunded. It cannot be changed.
+            </p>
+
+            <fieldset class="edit-fields" :disabled="isCancelled">
+                <EventDetailsForm
+                    v-if="step === 'details'"
+                    :model-value="draft"
+                    :errors="detailErrors"
+                    @update:model-value="onDetails"
+                />
+                <EventTiersStep
+                    v-else-if="step === 'tickets'"
+                    ref="tiersStep"
+                    :model-value="draft.tiers"
+                    :errors="tierErrors"
+                    @update:model-value="onTiers"
+                />
+                <template v-else>
+                    <PublishChecklist :items="readyItems" />
+                    <VisibilityChoice
+                        v-model:go-live="draft.goLive"
+                        v-model:sales-start="draft.salesStartAt"
+                        :model-value="draft.visibility"
+                        :link="publicLink"
+                        @update:model-value="onVisibility"
+                        @update:invalid="datesInvalid = $event"
+                    />
+                    <PickOfWeekToggle
+                        v-model="draft.pick"
+                        :unlisted="draft.visibility === 'unlisted'"
+                        :status="event.status"
+                        :photo="event.photo"
+                        :current-pick="currentPick"
+                        :pick-known="pickKnown"
+                        :event-id="eventId"
+                    />
+                    <div v-if="publishProblems.length" class="edit-problems" role="alert">
+                        <p class="label-lg">The server found problems</p>
+                        <ul>
+                            <li v-for="problem in publishProblems" :key="problem">
+                                {{ problem }}
+                            </li>
+                        </ul>
+                    </div>
+                </template>
+            </fieldset>
         </div>
-    </AdminLayout>
+
+        <EditorFooterBar
+            v-if="!isCancelled"
+            :saved-at="event.updatedAt"
+            :dirty="dirty"
+            :saving="saving"
+            :primary-label="primaryLabel"
+            :primary-disabled="step === 'publish' && (!ready || datesInvalid)"
+            @save-draft="save()"
+            @primary="onPrimary"
+        />
+    </div>
 </template>
 
 <style scoped>

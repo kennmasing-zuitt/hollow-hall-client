@@ -1,9 +1,11 @@
 import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
+import { h } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { clearCsrf } from "../src/api.js";
 import { resetMockServer } from "../src/mocks/adapter.js";
 import { giveBooking } from "../src/mocks/bookings.js";
+import AdminLayout from "../src/layouts/AdminLayout.vue";
 import { mockUsers } from "../src/mocks/users.js";
 import { routes } from "../src/router/index.js";
 import { installAuthGuard } from "../src/router/guards.js";
@@ -33,6 +35,12 @@ export async function mountAt(component, path = "/", options = {}) {
     await router.isReady();
     const wrapper = mount(component, { global: { plugins: [pinia, router] } });
     return { wrapper, router, pinia };
+}
+
+// Mount an organiser page inside the admin frame, as App.vue does: the top bar and the side
+// navigation belong to the layout, not to the page.
+export function mountInAdminLayout(page, options = {}) {
+    return mount({ render: () => h(AdminLayout, null, { default: () => h(page) }) }, options);
 }
 
 // Keys in web storage, ignoring vue-router's own scroll position entry.

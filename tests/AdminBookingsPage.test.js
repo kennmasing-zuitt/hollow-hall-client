@@ -1,10 +1,10 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import AdminBookingsPage from "../src/pages/AdminBookingsPage.vue";
 import * as service from "../src/services/adminBookings.js";
-import { createTestApp, resetEnvironment } from "./helpers.js";
+import { createTestApp, mountInAdminLayout, resetEnvironment } from "./helpers.js";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("../src/lib/notify.js", () => ({ notify: () => toasts }));
@@ -35,7 +35,7 @@ async function open(path = "/admin/bookings", { narrow = false } = {}) {
     const { pinia, router } = await createTestApp({ guard: true });
     router.push(path);
     await router.isReady();
-    const wrapper = mount(AdminBookingsPage, {
+    const wrapper = mountInAdminLayout(AdminBookingsPage, {
         global: { plugins: [pinia, router] },
         attachTo: document.body,
     });

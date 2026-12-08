@@ -3,13 +3,13 @@
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
     import AdminEventRow from "../components/admin/AdminEventRow.vue";
-    import AdminLayout from "../layouts/AdminLayout.vue";
     import AdminListToggle from "../components/admin/AdminListToggle.vue";
     import AdminStatusFilter from "../components/ui/AdminStatusFilter.vue";
     import ListPagination from "../components/ui/ListPagination.vue";
     import EmptyState from "../components/ui/EmptyState.vue";
     import ErrorState from "../components/ui/ErrorState.vue";
     import LoadingState from "../components/ui/LoadingState.vue";
+    import { useAdminCreate } from "../layouts/adminChrome.js";
     import { listAdminEvents } from "../services/adminEvents.js";
     import { parseAdminQuery, toAdminQuery } from "../utils/adminEvents.js";
 
@@ -107,6 +107,8 @@
     const isEmpty = computed(
         () => status.value === "ready" && !state.value.q && (result.value.counts.all ?? 0) === 0,
     );
+    // The top bar's Create button is red here, and gone when there are no events at all.
+    useAdminCreate(() => (isEmpty.value ? "none" : "primary"));
     const footnote = computed(() => {
         const n = result.value.counts.all ?? 0;
         return `${n} ${n === 1 ? "event" : "events"} · Gross includes fees · Refunds shown separately in reports`;
@@ -114,85 +116,80 @@
 </script>
 
 <template>
-    <AdminLayout :create="isEmpty ? 'none' : 'primary'">
-        <LoadingState v-if="status === 'loading' && !loaded" label="Loading events" />
-        <ErrorState
-            v-else-if="status === 'error'"
-            title="We could not load the events"
-            message="Check your connection and try again."
-            retryable
-            @retry="load"
-        />
-        <EmptyState
-            v-else-if="isEmpty"
-            heading-tag="h1"
-            title="Create your first event"
-            message="Add the details, set ticket tiers and VIP, then publish. You can save a draft at any step."
-        >
-            <RouterLink class="btn btn-primary" :to="{ name: 'AdminEventNew' }">
-                + Create event
-            </RouterLink>
-        </EmptyState>
-        <div v-else>
-            <div class="label events-crumb">Organiser / Events</div>
-            <h1 class="display page-title page-title--admin events-title">Events</h1>
-            <!-- On a phone the top bar has no room for Create event, so it sits under the title. -->
-            <RouterLink
-                class="btn btn-primary events-create-mobile"
-                :to="{ name: 'AdminEventNew' }"
-            >
-                + Create event
-            </RouterLink>
+    <LoadingState v-if="status === 'loading' && !loaded" label="Loading events" />
+    <ErrorState
+        v-else-if="status === 'error'"
+        title="We could not load the events"
+        message="Check your connection and try again."
+        retryable
+        @retry="load"
+    />
+    <EmptyState
+        v-else-if="isEmpty"
+        heading-tag="h1"
+        title="Create your first event"
+        message="Add the details, set ticket tiers and VIP, then publish. You can save a draft at any step."
+    >
+        <RouterLink class="btn btn-primary" :to="{ name: 'AdminEventNew' }">
+            + Create event
+        </RouterLink>
+    </EmptyState>
+    <div v-else>
+        <div class="label events-crumb">Organiser / Events</div>
+        <h1 class="display page-title page-title--admin events-title">Events</h1>
+        <!-- On a phone the top bar has no room for Create event, so it sits under the title. -->
+        <RouterLink class="btn btn-primary events-create-mobile" :to="{ name: 'AdminEventNew' }">
+            + Create event
+        </RouterLink>
 
-            <div class="events-tools">
-                <div class="events-search">
-                    <i class="bi bi-search events-search-icon" aria-hidden="true" />
-                    <label class="visually-hidden" for="admin-search">Search events</label>
-                    <input
-                        id="admin-search"
-                        v-model="searchText"
-                        class="form-control"
-                        type="search"
-                        placeholder="Search events"
-                        autocomplete="off"
-                    />
-                </div>
-                <AdminStatusFilter
-                    :model-value="state.status"
-                    :counts="result.counts"
-                    @update:model-value="setStatus"
-                />
-                <AdminListToggle class="events-toggle" />
-            </div>
-
-            <div v-if="result.items.length" :class="{ 'is-busy': status === 'loading' }">
-                <div class="events-columns label" aria-hidden="true">
-                    <span class="events-col-event">Event</span>
-                    <span>Date</span>
-                    <span>Status</span>
-                    <span>Sold</span>
-                    <span class="events-col-gross">Gross</span>
-                    <span />
-                </div>
-                <ul class="events-list" aria-label="Events">
-                    <AdminEventRow v-for="event in result.items" :key="event.id" :event="event" />
-                </ul>
-                <ListPagination
-                    :page="result.page"
-                    :total-pages="result.totalPages"
-                    :state="state"
-                    path="/admin/events"
-                    :make-query="toAdminQuery"
+        <div class="events-tools">
+            <div class="events-search">
+                <i class="bi bi-search events-search-icon" aria-hidden="true" />
+                <label class="visually-hidden" for="admin-search">Search events</label>
+                <input
+                    id="admin-search"
+                    v-model="searchText"
+                    class="form-control"
+                    type="search"
+                    placeholder="Search events"
+                    autocomplete="off"
                 />
             </div>
-            <EmptyState v-else title="No events match" message="Try another search or status.">
-                <button v-if="isFiltered" type="button" class="btn btn-outline" @click="clearAll">
-                    Clear search and filters
-                </button>
-            </EmptyState>
-            <p class="label events-note" data-test="events-note">{{ footnote }}</p>
+            <AdminStatusFilter
+                :model-value="state.status"
+                :counts="result.counts"
+                @update:model-value="setStatus"
+            />
+            <AdminListToggle class="events-toggle" />
         </div>
-    </AdminLayout>
+
+        <div v-if="result.items.length" :class="{ 'is-busy': status === 'loading' }">
+            <div class="events-columns label" aria-hidden="true">
+                <span class="events-col-event">Event</span>
+                <span>Date</span>
+                <span>Status</span>
+                <span>Sold</span>
+                <span class="events-col-gross">Gross</span>
+                <span />
+            </div>
+            <ul class="events-list" aria-label="Events">
+                <AdminEventRow v-for="event in result.items" :key="event.id" :event="event" />
+            </ul>
+            <ListPagination
+                :page="result.page"
+                :total-pages="result.totalPages"
+                :state="state"
+                path="/admin/events"
+                :make-query="toAdminQuery"
+            />
+        </div>
+        <EmptyState v-else title="No events match" message="Try another search or status.">
+            <button v-if="isFiltered" type="button" class="btn btn-outline" @click="clearAll">
+                Clear search and filters
+            </button>
+        </EmptyState>
+        <p class="label events-note" data-test="events-note">{{ footnote }}</p>
+    </div>
 </template>
 
 <style scoped>

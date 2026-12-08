@@ -5,7 +5,6 @@
     // so the page keeps asking quietly while any refund is pending.
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { useRoute, useRouter } from "vue-router";
-    import AdminLayout from "../layouts/AdminLayout.vue";
     import AdminRefundRow from "../components/admin/AdminRefundRow.vue";
     import AdminStatusFilter from "../components/ui/AdminStatusFilter.vue";
     import ListPagination from "../components/ui/ListPagination.vue";
@@ -154,73 +153,71 @@
 </script>
 
 <template>
-    <AdminLayout>
-        <LoadingState v-if="status === 'loading' && !loaded" label="Loading refunds" />
-        <ErrorState
-            v-else-if="status === 'error'"
-            title="We could not load the refunds"
-            message="Check your connection and try again."
-            retryable
-            @retry="load"
+    <LoadingState v-if="status === 'loading' && !loaded" label="Loading refunds" />
+    <ErrorState
+        v-else-if="status === 'error'"
+        title="We could not load the refunds"
+        message="Check your connection and try again."
+        retryable
+        @retry="load"
+    />
+    <EmptyState
+        v-else-if="isEmpty"
+        heading-tag="h1"
+        title="No refunds yet"
+        message="Refunds appear here when a booking is cancelled and paid money goes back to the buyer."
+    />
+    <div v-else>
+        <div class="label refunds-crumb">Organiser / Refunds</div>
+        <h1 class="display page-title page-title--admin refunds-title">Refunds</h1>
+
+        <AdminStatusFilter
+            :model-value="state.status"
+            :counts="result.counts"
+            :options="STATUS_FILTERS"
+            @update:model-value="setStatus"
         />
-        <EmptyState
-            v-else-if="isEmpty"
-            heading-tag="h1"
-            title="No refunds yet"
-            message="Refunds appear here when a booking is cancelled and paid money goes back to the buyer."
-        />
-        <div v-else>
-            <div class="label refunds-crumb">Organiser / Refunds</div>
-            <h1 class="display page-title page-title--admin refunds-title">Refunds</h1>
 
-            <AdminStatusFilter
-                :model-value="state.status"
-                :counts="result.counts"
-                :options="STATUS_FILTERS"
-                @update:model-value="setStatus"
-            />
+        <p class="mono refunds-count" data-test="refunds-count" aria-live="polite">
+            {{ count }}
+        </p>
 
-            <p class="mono refunds-count" data-test="refunds-count" aria-live="polite">
-                {{ count }}
-            </p>
-
-            <div v-if="result.items.length" :class="{ 'is-busy': status === 'loading' }">
-                <div class="refunds-columns label" aria-hidden="true">
-                    <span>Booking</span>
-                    <span>Buyer</span>
-                    <span>Amount</span>
-                    <span>Reason</span>
-                    <span>Status</span>
-                    <span>Date</span>
-                    <span></span>
-                </div>
-                <ul class="refunds-list" aria-label="Refunds">
-                    <AdminRefundRow
-                        v-for="refund in result.items"
-                        :key="refund.ref"
-                        :refund="refund"
-                        :busy="busyRefs.includes(refund.ref)"
-                        :error="errors[refund.ref] ?? ''"
-                        @retry="retry"
-                    />
-                </ul>
-                <ListPagination
-                    :page="result.page"
-                    :total-pages="result.totalPages"
-                    :state="state"
-                    path="/admin/refunds"
-                    :make-query="toRefundsQuery"
-                />
+        <div v-if="result.items.length" :class="{ 'is-busy': status === 'loading' }">
+            <div class="refunds-columns label" aria-hidden="true">
+                <span>Booking</span>
+                <span>Buyer</span>
+                <span>Amount</span>
+                <span>Reason</span>
+                <span>Status</span>
+                <span>Date</span>
+                <span></span>
             </div>
-            <EmptyState
-                v-else-if="status === 'ready'"
-                :title="noMatchTitle"
-                message="Try another status to see the rest."
-            >
-                <button type="button" class="btn btn-primary" @click="showAll">Show all</button>
-            </EmptyState>
+            <ul class="refunds-list" aria-label="Refunds">
+                <AdminRefundRow
+                    v-for="refund in result.items"
+                    :key="refund.ref"
+                    :refund="refund"
+                    :busy="busyRefs.includes(refund.ref)"
+                    :error="errors[refund.ref] ?? ''"
+                    @retry="retry"
+                />
+            </ul>
+            <ListPagination
+                :page="result.page"
+                :total-pages="result.totalPages"
+                :state="state"
+                path="/admin/refunds"
+                :make-query="toRefundsQuery"
+            />
         </div>
-    </AdminLayout>
+        <EmptyState
+            v-else-if="status === 'ready'"
+            :title="noMatchTitle"
+            message="Try another status to see the rest."
+        >
+            <button type="button" class="btn btn-primary" @click="showAll">Show all</button>
+        </EmptyState>
+    </div>
 </template>
 
 <style scoped>

@@ -14,7 +14,6 @@
     import AdminBookingFilters from "../components/admin/AdminBookingFilters.vue";
     import AdminBookingRow from "../components/admin/AdminBookingRow.vue";
     import AdminBookingsNote from "../components/admin/AdminBookingsNote.vue";
-    import AdminLayout from "../layouts/AdminLayout.vue";
     import EmptyState from "../components/ui/EmptyState.vue";
     import ErrorState from "../components/ui/ErrorState.vue";
     import LoadingState from "../components/ui/LoadingState.vue";
@@ -237,13 +236,106 @@
 </script>
 
 <template>
-    <AdminLayout create="outline">
-        <!-- Narrow screens: the details replace the list. -->
-        <div v-if="openRef && isNarrow" data-test="booking-screen">
-            <RouterLink class="label bookings-back" :to="listRoute">← Bookings</RouterLink>
-            <div class="screen-head">
-                <h1 class="mono screen-ref">{{ openRef }}</h1>
+    <!-- Narrow screens: the details replace the list. -->
+    <div v-if="openRef && isNarrow" data-test="booking-screen">
+        <RouterLink class="label bookings-back" :to="listRoute">← Bookings</RouterLink>
+        <div class="screen-head">
+            <h1 class="mono screen-ref">{{ openRef }}</h1>
+        </div>
+        <LoadingState v-if="detail.status === 'loading'" label="Loading booking" />
+        <ErrorState
+            v-else-if="detail.status === 'error'"
+            title="We could not load this booking"
+            message="Check your connection and try again."
+            retryable
+            @retry="loadDetail"
+        />
+        <EmptyState
+            v-else-if="detail.status === 'missing'"
+            title="Booking not found"
+            message="This booking number does not exist. It may have been typed wrong."
+        />
+        <AdminBookingDetails v-else :booking="detail.booking" />
+    </div>
+
+    <template v-else>
+        <LoadingState v-if="status === 'loading' && !loaded" label="Loading bookings" />
+        <ErrorState
+            v-else-if="status === 'error'"
+            title="We could not load the bookings"
+            message="Check your connection and try again."
+            retryable
+            @retry="load"
+        />
+        <EmptyState
+            v-else-if="isEmpty"
+            heading-tag="h1"
+            title="No bookings yet"
+            message="Bookings appear here as soon as someone buys a ticket."
+        />
+        <div v-else>
+            <div class="label bookings-crumb">Organiser / Bookings</div>
+            <h1 class="display page-title page-title--admin bookings-title">Bookings</h1>
+
+            <AdminBookingFilters
+                v-model:search="searchText"
+                v-model:mode="mode"
+                :filters="state"
+                :events="result.events"
+                @change="setFilter"
+            >
+                <button
+                    type="button"
+                    class="btn btn-outline"
+                    data-test="export-csv"
+                    :disabled="exporting || !canExport"
+                    :aria-busy="exporting ? 'true' : undefined"
+                    @click="exportCsv"
+                >
+                    {{ exporting ? "Exporting…" : "Export CSV" }}
+                </button>
+                <template #count>
+                    <span data-test="bookings-count" aria-live="polite">{{ count }}</span>
+                </template>
+            </AdminBookingFilters>
+            <!-- TODO(EBS-46): there is no attendees list yet. -->
+            <p v-if="mode === 'attendees'" class="visually-hidden" role="status">
+                Attendees are not available yet. The list shows buyers.
+            </p>
+
+            <div v-if="result.items.length" :class="{ 'is-busy': status === 'loading' }">
+                <div class="bookings-columns label" aria-hidden="true">
+                    <span>Booking</span>
+                    <span>Buyer</span>
+                    <span>Event</span>
+                    <span>Booked</span>
+                    <span>Tickets</span>
+                    <span class="col-total">Total</span>
+                    <span>Status</span>
+                </div>
+                <ul class="bookings-list" aria-label="Bookings">
+                    <AdminBookingRow
+                        v-for="booking in shownRows"
+                        :key="booking.ref"
+                        :booking="booking"
+                        :query="query"
+                    />
+                </ul>
+                <AdminBookingsNote :text="replyNote" @demo-no-results="showNoResults" />
             </div>
+            <EmptyState
+                v-else-if="status === 'ready'"
+                title="No bookings found"
+                :message="noMatchMessage"
+            >
+                <button type="button" class="btn btn-primary" @click="clearAll">
+                    Clear search and filters
+                </button>
+            </EmptyState>
+        </div>
+
+        <!-- Wide screens: the drawer opens over the list. -->
+        <AdminBookingDrawer v-if="openRef" :title="openRef" @close="closeDetail">
             <LoadingState v-if="detail.status === 'loading'" label="Loading booking" />
             <ErrorState
                 v-else-if="detail.status === 'error'"
@@ -258,103 +350,8 @@
                 message="This booking number does not exist. It may have been typed wrong."
             />
             <AdminBookingDetails v-else :booking="detail.booking" />
-        </div>
-
-        <template v-else>
-            <LoadingState v-if="status === 'loading' && !loaded" label="Loading bookings" />
-            <ErrorState
-                v-else-if="status === 'error'"
-                title="We could not load the bookings"
-                message="Check your connection and try again."
-                retryable
-                @retry="load"
-            />
-            <EmptyState
-                v-else-if="isEmpty"
-                heading-tag="h1"
-                title="No bookings yet"
-                message="Bookings appear here as soon as someone buys a ticket."
-            />
-            <div v-else>
-                <div class="label bookings-crumb">Organiser / Bookings</div>
-                <h1 class="display page-title page-title--admin bookings-title">Bookings</h1>
-
-                <AdminBookingFilters
-                    v-model:search="searchText"
-                    v-model:mode="mode"
-                    :filters="state"
-                    :events="result.events"
-                    @change="setFilter"
-                >
-                    <button
-                        type="button"
-                        class="btn btn-outline"
-                        data-test="export-csv"
-                        :disabled="exporting || !canExport"
-                        :aria-busy="exporting ? 'true' : undefined"
-                        @click="exportCsv"
-                    >
-                        {{ exporting ? "Exporting…" : "Export CSV" }}
-                    </button>
-                    <template #count>
-                        <span data-test="bookings-count" aria-live="polite">{{ count }}</span>
-                    </template>
-                </AdminBookingFilters>
-                <!-- TODO(EBS-46): there is no attendees list yet. -->
-                <p v-if="mode === 'attendees'" class="visually-hidden" role="status">
-                    Attendees are not available yet. The list shows buyers.
-                </p>
-
-                <div v-if="result.items.length" :class="{ 'is-busy': status === 'loading' }">
-                    <div class="bookings-columns label" aria-hidden="true">
-                        <span>Booking</span>
-                        <span>Buyer</span>
-                        <span>Event</span>
-                        <span>Booked</span>
-                        <span>Tickets</span>
-                        <span class="col-total">Total</span>
-                        <span>Status</span>
-                    </div>
-                    <ul class="bookings-list" aria-label="Bookings">
-                        <AdminBookingRow
-                            v-for="booking in shownRows"
-                            :key="booking.ref"
-                            :booking="booking"
-                            :query="query"
-                        />
-                    </ul>
-                    <AdminBookingsNote :text="replyNote" @demo-no-results="showNoResults" />
-                </div>
-                <EmptyState
-                    v-else-if="status === 'ready'"
-                    title="No bookings found"
-                    :message="noMatchMessage"
-                >
-                    <button type="button" class="btn btn-primary" @click="clearAll">
-                        Clear search and filters
-                    </button>
-                </EmptyState>
-            </div>
-
-            <!-- Wide screens: the drawer opens over the list. -->
-            <AdminBookingDrawer v-if="openRef" :title="openRef" @close="closeDetail">
-                <LoadingState v-if="detail.status === 'loading'" label="Loading booking" />
-                <ErrorState
-                    v-else-if="detail.status === 'error'"
-                    title="We could not load this booking"
-                    message="Check your connection and try again."
-                    retryable
-                    @retry="loadDetail"
-                />
-                <EmptyState
-                    v-else-if="detail.status === 'missing'"
-                    title="Booking not found"
-                    message="This booking number does not exist. It may have been typed wrong."
-                />
-                <AdminBookingDetails v-else :booking="detail.booking" />
-            </AdminBookingDrawer>
-        </template>
-    </AdminLayout>
+        </AdminBookingDrawer>
+    </template>
 </template>
 
 <style scoped>
