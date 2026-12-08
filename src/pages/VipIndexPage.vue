@@ -1,9 +1,9 @@
 <script setup>
     import { computed, onBeforeUnmount, ref } from "vue";
     import EventRow from "../components/events/EventRow.vue";
-    import EmptyState from "../components/state/EmptyState.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
+    import EmptyState from "../components/ui/EmptyState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
     import { fetchUpcomingEvents } from "../services/events.js";
     import { isCancelled } from "../utils/events.js";
     import { hasVip, vipTiers } from "../utils/vip.js";

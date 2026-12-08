@@ -1,21 +1,28 @@
 <script setup>
     import { computed } from "vue";
     import { RouterView, useRoute } from "vue-router";
-    import AppFooter from "./components/layout/AppFooter.vue";
-    import AppHeader from "./components/layout/AppHeader.vue";
+    import AccountLayout from "./layouts/AccountLayout.vue";
+    import AdminLayout from "./layouts/AdminLayout.vue";
+    import PublicLayout from "./layouts/PublicLayout.vue";
 
-    // The organiser pages (meta.layout "admin") bring their own header and navigation.
+    // Which frame a page gets. The organiser pages (meta.layout "admin") bring their own header
+    // and navigation. The account pages sit in the account section inside the public frame.
+    // A module card that adds an account page adds its route name to ACCOUNT_ROUTES.
+    const ACCOUNT_ROUTES = ["Account", "Profile"];
     const route = useRoute();
     const isAdmin = computed(() => route.meta.layout === "admin");
-    // A few checkout-flow pages (meta.noFooter) end without the footer.
-    const showFooter = computed(() => !isAdmin.value && !route.meta.noFooter);
+    const isAccount = computed(() => ACCOUNT_ROUTES.includes(route.name));
 </script>
 
 <template>
     <a class="skip-link" href="#main">Skip to content</a>
-    <AppHeader v-if="!isAdmin" />
-    <main id="main" class="page" :class="{ 'page-admin': isAdmin }" tabindex="-1">
+    <AdminLayout v-if="isAdmin">
         <RouterView />
-    </main>
-    <AppFooter v-if="showFooter" />
+    </AdminLayout>
+    <PublicLayout v-else>
+        <AccountLayout v-if="isAccount">
+            <RouterView />
+        </AccountLayout>
+        <RouterView v-else />
+    </PublicLayout>
 </template>

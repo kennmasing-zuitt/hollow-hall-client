@@ -1,15 +1,15 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { failNextRefund } from "../src/mocks/bookings.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import AdminRefundsPage from "../src/pages/AdminRefundsPage.vue";
 import * as service from "../src/services/adminRefunds.js";
-import { formatDateTime } from "../src/utils/format.js";
-import { createTestApp, resetEnvironment } from "./helpers.js";
+import { formatDateTime } from "../src/lib/format.js";
+import { createTestApp, mountInAdminLayout, resetEnvironment } from "./helpers.js";
 
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("../src/notify.js", () => ({ notify: () => toasts }));
+vi.mock("../src/lib/notify.js", () => ({ notify: () => toasts }));
 
 const signInAdmin = () =>
     api.post("/auth/sign-in", { email: mockUsers[1].email, password: MOCK_PASSWORD });
@@ -26,7 +26,7 @@ async function open(path = "/admin/refunds") {
     const { pinia, router } = await createTestApp({ guard: true });
     router.push(path);
     await router.isReady();
-    const wrapper = mount(AdminRefundsPage, {
+    const wrapper = mountInAdminLayout(AdminRefundsPage, {
         global: { plugins: [pinia, router] },
         attachTo: document.body,
     });

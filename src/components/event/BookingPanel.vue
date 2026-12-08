@@ -1,8 +1,8 @@
 <script setup>
     import { computed, ref } from "vue";
     import { ticketCount, totalForQuantities } from "../../utils/booking.js";
-    import { formatSubBarDate, formatTime } from "../../utils/format.js";
-    import PriceText from "../Price.vue";
+    import { formatSubBarDate, formatTime } from "../../lib/format.js";
+    import PriceText from "../ui/Price.vue";
     import EventFacts from "./EventFacts.vue";
     import TierPicker from "./TierPicker.vue";
 

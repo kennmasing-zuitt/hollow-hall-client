@@ -2,10 +2,10 @@
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
     import { isSoldOut, lowestPrice } from "../../utils/events.js";
-    import { formatDate, formatPrice, formatTime } from "../../utils/format.js";
+    import { formatDate, formatPrice, formatTime } from "../../lib/format.js";
     import { splitTitle } from "../../utils/heroTitle.js";
-    import EventPhoto from "../media/EventPhoto.vue";
-    import StatBlock from "../StatBlock.vue";
+    import EventPhoto from "../ui/EventPhoto.vue";
+    import StatBlock from "../ui/StatBlock.vue";
 
     const props = defineProps({
         event: { type: Object, required: true },

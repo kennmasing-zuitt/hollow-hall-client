@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "../src/App.vue";
-import { routes } from "../src/router.js";
+import { routes } from "../src/router/index.js";
 import { mountAt } from "./helpers.js";
 
 beforeEach(() => localStorage.clear());

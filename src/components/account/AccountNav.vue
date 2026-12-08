@@ -2,7 +2,7 @@
     import { isNavigationFailure, NavigationFailureType, RouterLink, useRouter } from "vue-router";
     import { useAuthStore } from "../../stores/auth.js";
     import { ACCOUNT_LINKS } from "../../utils/profile.js";
-    import TextLink from "../TextLink.vue";
+    import TextLink from "../ui/TextLink.vue";
 
     // The account links.
     // "sidebar" sits beside the form on wide screens: name, four links, My bookings, Sign out.

@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import TextLink from "../src/components/TextLink.vue";
+import TextLink from "../src/components/ui/TextLink.vue";
 
 describe("TextLink", () => {
     it("renders an anchor with the text and the arrow after it", () => {

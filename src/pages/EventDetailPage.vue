@@ -1,7 +1,7 @@
 <script setup>
     import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import TextLink from "../components/TextLink.vue";
+    import TextLink from "../components/ui/TextLink.vue";
     import BookingPanel from "../components/event/BookingPanel.vue";
     import EventFacts from "../components/event/EventFacts.vue";
     import EventPoster from "../components/event/EventPoster.vue";
@@ -9,9 +9,9 @@
     import GettingHereBand from "../components/event/GettingHereBand.vue";
     import LineupBlock from "../components/event/LineupBlock.vue";
     import MobileBookBar from "../components/event/MobileBookBar.vue";
-    import EmptyState from "../components/state/EmptyState.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
+    import EmptyState from "../components/ui/EmptyState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
     import { fetchEvent } from "../services/events.js";
     import {
         chosenLines,
@@ -21,7 +21,7 @@
     } from "../utils/booking.js";
     import { isCancelled, lowestPrice } from "../utils/events.js";
     import { hasVip } from "../utils/vip.js";
-    import { formatClock, formatTime } from "../utils/format.js";
+    import { formatClock, formatTime } from "../lib/format.js";
 
     const route = useRoute();
     const router = useRouter();

@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
-import * as notifyModule from "../src/notify.js";
+import * as notifyModule from "../src/lib/notify.js";
 import { createBooking } from "../src/mocks/bookings.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { readFileSync } from "node:fs";

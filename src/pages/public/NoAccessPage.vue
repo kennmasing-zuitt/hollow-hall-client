@@ -1,6 +1,6 @@
 <script setup>
     import { RouterLink } from "vue-router";
-    import EmptyState from "../components/state/EmptyState.vue";
+    import EmptyState from "../../components/ui/EmptyState.vue";
 </script>
 
 <template>

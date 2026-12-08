@@ -9,8 +9,8 @@
     import FeaturedPick from "../components/events/FeaturedPick.vue";
     import FilterBar from "../components/events/FilterBar.vue";
     import FilterSheet from "../components/events/FilterSheet.vue";
-    import EmptyState from "../components/state/EmptyState.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
+    import EmptyState from "../components/ui/EmptyState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
     import { searchEvents } from "../services/events.js";
     import { isCancelled } from "../utils/events.js";
     import {

@@ -6,13 +6,13 @@
     // server clock and this browser's clock, and checks again each minute.
     import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink } from "vue-router";
-    import DateTime from "../DateTime.vue";
-    import TextLink from "../TextLink.vue";
+    import DateTime from "../ui/DateTime.vue";
+    import TextLink from "../ui/TextLink.vue";
     import CancelBookingDialog from "./CancelBookingDialog.vue";
     import RefundStatus from "./RefundStatus.vue";
     import { cancelBooking } from "../../services/bookings.js";
     import { cancelState } from "../../utils/cancel.js";
-    import { formatPrice } from "../../utils/format.js";
+    import { formatPrice } from "../../lib/format.js";
     import { clockOffset } from "../../utils/hold.js";
 
     const TICK_MS = 60000;

@@ -2,10 +2,10 @@
     // The ticket stub (Figma 51-1306, 51-2854): event, date, venue and the QR code. The code shows
     // only for a confirmed booking. A VIP booking gets the brass label and thin brass border.
     import { computed } from "vue";
-    import DateTime from "../DateTime.vue";
+    import DateTime from "../ui/DateTime.vue";
     import BookingStatus from "../confirmation/BookingStatus.vue";
     import BookingQr from "./BookingQr.vue";
-    import { formatTime } from "../../utils/format.js";
+    import { formatTime } from "../../lib/format.js";
     import { bookingHeadline } from "../../utils/myBookings.js";
 
     const props = defineProps({

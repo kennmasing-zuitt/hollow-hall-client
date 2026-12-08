@@ -1,6 +1,6 @@
 <script setup>
     import { computed } from "vue";
-    import { formatPrice } from "../utils/format.js";
+    import { formatPrice } from "../../lib/format.js";
 
     // File is Price.vue (per plan); the multi-word name keeps eslint happy.
     defineOptions({ name: "PriceText" });

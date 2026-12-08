@@ -5,16 +5,15 @@
     // ones. Enquiries only: buyer messages come later.
     import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import AdminBookingDrawer from "../components/admin/AdminBookingDrawer.vue";
+    import AdminBookingDrawer from "../components/ui/AdminBookingDrawer.vue";
     import AdminEnquiryDetails from "../components/admin/AdminEnquiryDetails.vue";
     import AdminEnquiryRow from "../components/admin/AdminEnquiryRow.vue";
-    import AdminLayout from "../components/admin/AdminLayout.vue";
-    import AdminStatusFilter from "../components/admin/AdminStatusFilter.vue";
-    import ListPagination from "../components/events/ListPagination.vue";
-    import EmptyState from "../components/state/EmptyState.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
-    import { notify } from "../notify.js";
+    import AdminStatusFilter from "../components/ui/AdminStatusFilter.vue";
+    import ListPagination from "../components/ui/ListPagination.vue";
+    import EmptyState from "../components/ui/EmptyState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
+    import { notify } from "../lib/notify.js";
     import {
         fetchAdminEnquiry,
         listAdminEnquiries,
@@ -26,7 +25,7 @@
         parseEnquiriesQuery,
         toEnquiriesQuery,
     } from "../utils/adminEnquiries.js";
-    import { useMediaQuery } from "../utils/useMediaQuery.js";
+    import { useMediaQuery } from "../lib/useMediaQuery.js";
 
     const route = useRoute();
     const router = useRouter();
@@ -189,13 +188,100 @@
 </script>
 
 <template>
-    <AdminLayout>
-        <!-- Narrow screens: the details replace the list. -->
-        <div v-if="openRef && isNarrow" data-test="enquiry-screen">
-            <RouterLink class="label enquiries-back" :to="listRoute">← Enquiries</RouterLink>
-            <div class="screen-head">
-                <h1 class="mono screen-ref">{{ openRef }}</h1>
+    <!-- Narrow screens: the details replace the list. -->
+    <div v-if="openRef && isNarrow" data-test="enquiry-screen">
+        <RouterLink class="label enquiries-back" :to="listRoute">← Enquiries</RouterLink>
+        <div class="screen-head">
+            <h1 class="mono screen-ref">{{ openRef }}</h1>
+        </div>
+        <LoadingState v-if="detail.status === 'loading'" label="Loading enquiry" />
+        <ErrorState
+            v-else-if="detail.status === 'error'"
+            title="We could not load this enquiry"
+            message="Check your connection and try again."
+            retryable
+            @retry="loadDetail"
+        />
+        <EmptyState
+            v-else-if="detail.status === 'missing'"
+            title="Enquiry not found"
+            message="This enquiry number does not exist. It may have been typed wrong."
+        />
+        <AdminEnquiryDetails
+            v-else
+            :enquiry="detail.enquiry"
+            :reply-error="replyError"
+            :sending="sending"
+            @reply="sendReply"
+        />
+    </div>
+
+    <template v-else>
+        <LoadingState v-if="status === 'loading' && !loaded" label="Loading enquiries" />
+        <ErrorState
+            v-else-if="status === 'error'"
+            title="We could not load the enquiries"
+            message="Check your connection and try again."
+            retryable
+            @retry="load"
+        />
+        <EmptyState
+            v-else-if="isEmpty"
+            heading-tag="h1"
+            title="No enquiries yet"
+            message="Skybox enquiries appear here as soon as a buyer sends one."
+        />
+        <div v-else>
+            <div class="label enquiries-crumb">Organiser / Enquiries</div>
+            <h1 class="display page-title page-title--admin enquiries-title">Enquiries</h1>
+
+            <AdminStatusFilter
+                :model-value="state.status"
+                :counts="result.counts"
+                :options="STATUS_FILTERS"
+                @update:model-value="setStatus"
+            />
+
+            <p class="mono enquiries-count" data-test="enquiries-count" aria-live="polite">
+                {{ count }}
+            </p>
+
+            <div v-if="result.items.length" :class="{ 'is-busy': status === 'loading' }">
+                <div class="enquiries-columns label" aria-hidden="true">
+                    <span>Reference</span>
+                    <span>Event</span>
+                    <span>Name</span>
+                    <span>Party size</span>
+                    <span>Date received</span>
+                    <span>Status</span>
+                </div>
+                <ul class="enquiries-list" aria-label="Enquiries">
+                    <AdminEnquiryRow
+                        v-for="enquiry in result.items"
+                        :key="enquiry.ref"
+                        :enquiry="enquiry"
+                        :query="query"
+                    />
+                </ul>
+                <ListPagination
+                    :page="result.page"
+                    :total-pages="result.totalPages"
+                    :state="state"
+                    path="/admin/enquiries"
+                    :make-query="toEnquiriesQuery"
+                />
             </div>
+            <EmptyState
+                v-else-if="status === 'ready'"
+                :title="noMatchTitle"
+                message="Try another status to see the rest."
+            >
+                <button type="button" class="btn btn-primary" @click="showAll">Show all</button>
+            </EmptyState>
+        </div>
+
+        <!-- Wide screens: the drawer opens over the list. -->
+        <AdminBookingDrawer v-if="openRef" :title="openRef" @close="closeDetail">
             <LoadingState v-if="detail.status === 'loading'" label="Loading enquiry" />
             <ErrorState
                 v-else-if="detail.status === 'error'"
@@ -216,97 +302,8 @@
                 :sending="sending"
                 @reply="sendReply"
             />
-        </div>
-
-        <template v-else>
-            <LoadingState v-if="status === 'loading' && !loaded" label="Loading enquiries" />
-            <ErrorState
-                v-else-if="status === 'error'"
-                title="We could not load the enquiries"
-                message="Check your connection and try again."
-                retryable
-                @retry="load"
-            />
-            <EmptyState
-                v-else-if="isEmpty"
-                heading-tag="h1"
-                title="No enquiries yet"
-                message="Skybox enquiries appear here as soon as a buyer sends one."
-            />
-            <div v-else>
-                <div class="label enquiries-crumb">Organiser / Enquiries</div>
-                <h1 class="display page-title page-title--admin enquiries-title">Enquiries</h1>
-
-                <AdminStatusFilter
-                    :model-value="state.status"
-                    :counts="result.counts"
-                    :options="STATUS_FILTERS"
-                    @update:model-value="setStatus"
-                />
-
-                <p class="mono enquiries-count" data-test="enquiries-count" aria-live="polite">
-                    {{ count }}
-                </p>
-
-                <div v-if="result.items.length" :class="{ 'is-busy': status === 'loading' }">
-                    <div class="enquiries-columns label" aria-hidden="true">
-                        <span>Reference</span>
-                        <span>Event</span>
-                        <span>Name</span>
-                        <span>Party size</span>
-                        <span>Date received</span>
-                        <span>Status</span>
-                    </div>
-                    <ul class="enquiries-list" aria-label="Enquiries">
-                        <AdminEnquiryRow
-                            v-for="enquiry in result.items"
-                            :key="enquiry.ref"
-                            :enquiry="enquiry"
-                            :query="query"
-                        />
-                    </ul>
-                    <ListPagination
-                        :page="result.page"
-                        :total-pages="result.totalPages"
-                        :state="state"
-                        path="/admin/enquiries"
-                        :make-query="toEnquiriesQuery"
-                    />
-                </div>
-                <EmptyState
-                    v-else-if="status === 'ready'"
-                    :title="noMatchTitle"
-                    message="Try another status to see the rest."
-                >
-                    <button type="button" class="btn btn-primary" @click="showAll">Show all</button>
-                </EmptyState>
-            </div>
-
-            <!-- Wide screens: the drawer opens over the list. -->
-            <AdminBookingDrawer v-if="openRef" :title="openRef" @close="closeDetail">
-                <LoadingState v-if="detail.status === 'loading'" label="Loading enquiry" />
-                <ErrorState
-                    v-else-if="detail.status === 'error'"
-                    title="We could not load this enquiry"
-                    message="Check your connection and try again."
-                    retryable
-                    @retry="loadDetail"
-                />
-                <EmptyState
-                    v-else-if="detail.status === 'missing'"
-                    title="Enquiry not found"
-                    message="This enquiry number does not exist. It may have been typed wrong."
-                />
-                <AdminEnquiryDetails
-                    v-else
-                    :enquiry="detail.enquiry"
-                    :reply-error="replyError"
-                    :sending="sending"
-                    @reply="sendReply"
-                />
-            </AdminBookingDrawer>
-        </template>
-    </AdminLayout>
+        </AdminBookingDrawer>
+    </template>
 </template>
 
 <style scoped>

@@ -5,7 +5,7 @@
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
     import BookingStatusLabel from "./BookingStatusLabel.vue";
-    import { formatPrice } from "../../utils/format.js";
+    import { formatPrice } from "../../lib/format.js";
     import { bookedLabel, ticketsLabel } from "../../utils/adminBookings.js";
 
     const props = defineProps({

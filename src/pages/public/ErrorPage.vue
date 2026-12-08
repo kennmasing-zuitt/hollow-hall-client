@@ -1,6 +1,6 @@
 <script setup>
-    import waveform from "../assets/waveform.svg";
-    import waveformMobile from "../assets/waveform-mobile.svg";
+    import waveform from "../../assets/waveform.svg";
+    import waveformMobile from "../../assets/waveform-mobile.svg";
 </script>
 
 <template>

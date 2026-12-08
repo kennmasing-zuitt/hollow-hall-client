@@ -5,10 +5,10 @@
     import CheckoutStrip from "../components/checkout/CheckoutStrip.vue";
     import CheckoutSummary from "../components/checkout/CheckoutSummary.vue";
     import TimesUpDialog from "../components/checkout/TimesUpDialog.vue";
-    import EmptyState from "../components/state/EmptyState.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
-    import { notify } from "../notify.js";
+    import EmptyState from "../components/ui/EmptyState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
+    import { notify } from "../lib/notify.js";
     import { createHold, fetchHold, updateHold } from "../services/checkout.js";
     import {
         clampLines,

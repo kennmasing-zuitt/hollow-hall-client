@@ -1,7 +1,7 @@
 <script setup>
     import { ref } from "vue";
     import { RouterLink } from "vue-router";
-    import { notify } from "../../notify.js";
+    import { notify } from "../../lib/notify.js";
 
     const columns = [
         {

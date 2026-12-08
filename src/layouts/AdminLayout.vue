@@ -1,18 +1,26 @@
 <script setup>
     // The organiser frame: top bar, side navigation (a tab strip on small screens) and the page.
-    import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+    import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
-    import { useAuthStore } from "../../stores/auth.js";
+    import { useAuthStore } from "../stores/auth.js";
+    import { ADMIN_CREATE } from "./adminChrome.js";
 
-    defineProps({
+    const props = defineProps({
         // The "+ Create event" button in the top bar: red on the Events list ("primary"), outlined
-        // on the other organiser pages ("outline"), or left out ("none").
+        // on the other organiser pages ("outline"), or left out ("none"). A page can change it
+        // while it is open (useAdminCreate).
         create: {
             type: String,
             default: "outline",
             validator: (value) => ["primary", "outline", "none"].includes(value),
         },
     });
+
+    const pageCreate = ref(null);
+    provide(ADMIN_CREATE, (mode) => {
+        pageCreate.value = mode;
+    });
+    const createMode = computed(() => pageCreate.value ?? props.create);
 
     const auth = useAuthStore();
     const route = useRoute();
@@ -53,100 +61,106 @@
 </script>
 
 <template>
-    <div class="admin">
-        <header class="admin-bar" data-test="admin-bar">
-            <div class="admin-brand">
-                <span class="admin-brand-name">Hollow Hall</span>
-                <span class="admin-brand-tag admin-brand-tag--wide">Organiser</span>
-                <span class="admin-brand-tag admin-brand-tag--narrow">
-                    Organiser · {{ ORGANISER }}
-                </span>
-            </div>
-            <div ref="menuRoot" class="admin-actions">
-                <RouterLink class="label admin-site admin-wide" to="/">View site →</RouterLink>
-                <RouterLink
-                    v-if="create !== 'none'"
-                    class="btn admin-create admin-wide"
-                    :class="create === 'primary' ? 'btn-primary' : 'btn-outline'"
-                    :to="{ name: 'AdminEventNew' }"
-                    data-test="admin-create"
-                >
-                    + Create event
-                </RouterLink>
-                <button
-                    type="button"
-                    class="label admin-menu-btn admin-wide"
-                    aria-haspopup="true"
-                    :aria-expanded="menuOpen"
-                    aria-controls="admin-menu"
-                    data-test="admin-menu-button"
-                    @click="toggleMenu"
-                >
-                    {{ ORGANISER }} <span aria-hidden="true">▾</span>
-                </button>
-                <button
-                    type="button"
-                    class="label admin-menu-btn admin-narrow"
-                    aria-haspopup="true"
-                    :aria-expanded="menuOpen"
-                    aria-controls="admin-menu"
-                    data-test="admin-menu-button-mobile"
-                    @click="toggleMenu"
-                >
-                    Menu <i class="bi bi-list" aria-hidden="true" />
-                </button>
-                <div v-if="menuOpen" id="admin-menu" class="admin-menu" data-test="admin-menu">
-                    <p class="admin-menu-who">
-                        <span class="label">Signed in as</span>
-                        <span class="admin-menu-name">{{ auth.user?.name }}</span>
-                        <span class="admin-menu-org">{{ ORGANISER }}</span>
-                    </p>
-                    <RouterLink class="label admin-menu-item admin-narrow" to="/">
-                        View site
+    <main id="main" class="page page-admin" tabindex="-1">
+        <div class="admin">
+            <header class="admin-bar" data-test="admin-bar">
+                <div class="admin-brand">
+                    <span class="admin-brand-name">Hollow Hall</span>
+                    <span class="admin-brand-tag admin-brand-tag--wide">Organiser</span>
+                    <span class="admin-brand-tag admin-brand-tag--narrow">
+                        Organiser · {{ ORGANISER }}
+                    </span>
+                </div>
+                <div ref="menuRoot" class="admin-actions">
+                    <RouterLink class="label admin-site admin-wide" to="/">View site →</RouterLink>
+                    <RouterLink
+                        v-if="createMode !== 'none'"
+                        class="btn admin-create admin-wide"
+                        :class="createMode === 'primary' ? 'btn-primary' : 'btn-outline'"
+                        :to="{ name: 'AdminEventNew' }"
+                        data-test="admin-create"
+                    >
+                        + Create event
                     </RouterLink>
                     <button
                         type="button"
-                        class="label admin-menu-item"
-                        data-test="admin-menu-signout"
-                        @click="signOut"
+                        class="label admin-menu-btn admin-wide"
+                        aria-haspopup="true"
+                        :aria-expanded="menuOpen"
+                        aria-controls="admin-menu"
+                        data-test="admin-menu-button"
+                        @click="toggleMenu"
                     >
-                        Sign out
+                        {{ ORGANISER }} <span aria-hidden="true">▾</span>
                     </button>
-                </div>
-            </div>
-        </header>
-        <div class="admin-body">
-            <aside class="admin-side">
-                <nav class="admin-nav" aria-label="Organiser">
-                    <RouterLink class="admin-link" :to="{ name: 'AdminEvents' }">Events</RouterLink>
-                    <RouterLink class="admin-link" :to="{ name: 'AdminBookings' }">
-                        Bookings
-                    </RouterLink>
-                    <RouterLink class="admin-link" :to="{ name: 'AdminReports' }">
-                        Reports
-                    </RouterLink>
-                    <RouterLink class="admin-link" :to="{ name: 'AdminSettings' }">
-                        Settings
-                    </RouterLink>
-                </nav>
-                <div class="admin-side-foot admin-wide">
-                    <!-- TODO(EBS-44): there is no help centre yet. This link is a mock. -->
-                    <a class="label admin-foot-link" href="#help" @click.prevent>Help centre →</a>
                     <button
                         type="button"
-                        class="label admin-foot-link"
-                        data-test="admin-side-signout"
-                        @click="signOut"
+                        class="label admin-menu-btn admin-narrow"
+                        aria-haspopup="true"
+                        :aria-expanded="menuOpen"
+                        aria-controls="admin-menu"
+                        data-test="admin-menu-button-mobile"
+                        @click="toggleMenu"
                     >
-                        Sign out
+                        Menu <i class="bi bi-list" aria-hidden="true" />
                     </button>
+                    <div v-if="menuOpen" id="admin-menu" class="admin-menu" data-test="admin-menu">
+                        <p class="admin-menu-who">
+                            <span class="label">Signed in as</span>
+                            <span class="admin-menu-name">{{ auth.user?.name }}</span>
+                            <span class="admin-menu-org">{{ ORGANISER }}</span>
+                        </p>
+                        <RouterLink class="label admin-menu-item admin-narrow" to="/">
+                            View site
+                        </RouterLink>
+                        <button
+                            type="button"
+                            class="label admin-menu-item"
+                            data-test="admin-menu-signout"
+                            @click="signOut"
+                        >
+                            Sign out
+                        </button>
+                    </div>
                 </div>
-            </aside>
-            <div class="admin-content">
-                <slot />
+            </header>
+            <div class="admin-body">
+                <aside class="admin-side">
+                    <nav class="admin-nav" aria-label="Organiser">
+                        <RouterLink class="admin-link" :to="{ name: 'AdminEvents' }"
+                            >Events</RouterLink
+                        >
+                        <RouterLink class="admin-link" :to="{ name: 'AdminBookings' }">
+                            Bookings
+                        </RouterLink>
+                        <RouterLink class="admin-link" :to="{ name: 'AdminReports' }">
+                            Reports
+                        </RouterLink>
+                        <RouterLink class="admin-link" :to="{ name: 'AdminSettings' }">
+                            Settings
+                        </RouterLink>
+                    </nav>
+                    <div class="admin-side-foot admin-wide">
+                        <!-- TODO(EBS-44): there is no help centre yet. This link is a mock. -->
+                        <a class="label admin-foot-link" href="#help" @click.prevent
+                            >Help centre →</a
+                        >
+                        <button
+                            type="button"
+                            class="label admin-foot-link"
+                            data-test="admin-side-signout"
+                            @click="signOut"
+                        >
+                            Sign out
+                        </button>
+                    </div>
+                </aside>
+                <div class="admin-content">
+                    <slot />
+                </div>
             </div>
         </div>
-    </div>
+    </main>
 </template>
 
 <style scoped>

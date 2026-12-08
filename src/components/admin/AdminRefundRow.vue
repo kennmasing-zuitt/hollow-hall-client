@@ -4,9 +4,9 @@
     // changes the status by itself.
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
-    import DateTime from "../DateTime.vue";
+    import DateTime from "../ui/DateTime.vue";
     import RefundStatus from "../bookings/RefundStatus.vue";
-    import { formatPrice } from "../../utils/format.js";
+    import { formatPrice } from "../../lib/format.js";
     import { canRetry, reasonLabel } from "../../utils/adminRefunds.js";
 
     const props = defineProps({

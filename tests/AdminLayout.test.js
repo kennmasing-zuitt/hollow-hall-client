@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import AdminLayout from "../src/components/admin/AdminLayout.vue";
+import AdminLayout from "../src/layouts/AdminLayout.vue";
 import { useAuthStore } from "../src/stores/auth.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 

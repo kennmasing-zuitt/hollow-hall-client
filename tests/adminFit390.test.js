@@ -4,8 +4,8 @@ import { join } from "node:path";
 
 // jsdom cannot lay anything out, so these guard the CSS rules that keep the organiser pages
 // inside a 390 px phone (EBS-47). The real measurement is scripts/check-admin-390.mjs.
-const admin = (name) =>
-    readFileSync(join(import.meta.dirname, `../src/components/admin/${name}.vue`), "utf8");
+const admin = (name, dir = "components/admin") =>
+    readFileSync(join(import.meta.dirname, `../src/${dir}/${name}.vue`), "utf8");
 
 const MOBILE = "@media (max-width: 767.98px) {";
 
@@ -28,7 +28,7 @@ function baseRule(source, selector) {
 
 describe("admin pages at 390 px", () => {
     it("the tab strip scrolls inside the page instead of widening it", () => {
-        const layout = admin("AdminLayout");
+        const layout = admin("AdminLayout", "layouts");
         expect(mobileRule(layout, ".admin-nav")).toMatch(/overflow-x: auto/);
         expect(mobileRule(layout, ".admin-link")).toMatch(/flex: none/);
         expect(baseRule(layout, ".admin-content")).toMatch(/min-width: 0/);
@@ -53,7 +53,9 @@ describe("admin pages at 390 px", () => {
         expect(mobileRule(filters, ".chip-row")).toMatch(/overflow-x: auto/);
         expect(mobileRule(filters, ".filters-actions")).toMatch(/overflow-x: auto/);
         expect(mobileRule(filters, ".filters-chips")).toMatch(/min-width: 0/);
-        expect(baseRule(admin("AdminStatusFilter"), ".status-filter")).toMatch(/overflow-x: auto/);
+        expect(baseRule(admin("AdminStatusFilter", "components/ui"), ".status-filter")).toMatch(
+            /overflow-x: auto/,
+        );
     });
 
     it("the step tabs and the event row figures can shrink or wrap", () => {

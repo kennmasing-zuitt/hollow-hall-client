@@ -1,6 +1,6 @@
 <script setup>
     import { computed } from "vue";
-    import { formatDateYear, formatTime } from "../../utils/format.js";
+    import { formatDateYear, formatTime } from "../../lib/format.js";
     import CheckoutSteps from "./CheckoutSteps.vue";
     import HoldCountdown from "./HoldCountdown.vue";
 

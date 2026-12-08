@@ -58,7 +58,7 @@ describe("Home hero (EBS-29)", () => {
         const venue = wrapper.findAll(".hero-stats .stat-value").at(-1);
         expect(venue.classes()).toContain("stat-value--quiet");
         expect(venue.text()).toBe("SMDC Festival Grounds");
-        expect(source("components/StatBlock.vue")).toMatch(
+        expect(source("components/ui/StatBlock.vue")).toMatch(
             /\.stat-value--quiet \{[^}]*Instrument|\.stat-value--quiet \{[^}]*--ah-font-sans/,
         );
     });

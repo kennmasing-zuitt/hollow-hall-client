@@ -5,8 +5,8 @@
     import AccountNav from "../components/account/AccountNav.vue";
     import PhotoDropZone from "../components/account/PhotoDropZone.vue";
     import ProfileForm from "../components/account/ProfileForm.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
     import { updateProfile, uploadPhoto } from "../services/profile.js";
     import { useAuthStore } from "../stores/auth.js";
     import { mapServerErrors } from "../utils/authForm.js";
@@ -18,7 +18,7 @@
         validateProfile,
     } from "../utils/profile.js";
     import { useProfileData } from "../utils/useProfileData.js";
-    import { useUnsavedGuard } from "../utils/useUnsavedGuard.js";
+    import { useUnsavedGuard } from "../lib/useUnsavedGuard.js";
 
     const auth = useAuthStore();
     const { profile: saved, loading, failed, load } = useProfileData();
@@ -107,56 +107,54 @@
 </script>
 
 <template>
-    <section class="account-page">
-        <LoadingState v-if="loading" label="Loading your profile" />
-        <ErrorState
-            v-else-if="failed"
-            title="We could not load your profile"
-            message="Check your connection and try again."
-            retryable
-            @retry="load"
+    <LoadingState v-if="loading" label="Loading your profile" />
+    <ErrorState
+        v-else-if="failed"
+        title="We could not load your profile"
+        message="Check your connection and try again."
+        retryable
+        @retry="load"
+    />
+    <div v-else class="account-layout">
+        <AccountNav
+            class="account-side"
+            variant="sidebar"
+            :name="fullNameOf(saved)"
+            :member-since="formatMemberSince(saved.memberSince)"
         />
-        <div v-else class="account-layout">
-            <AccountNav
-                class="account-side"
-                variant="sidebar"
-                :name="fullNameOf(saved)"
-                :member-since="formatMemberSince(saved.memberSince)"
-            />
-            <div class="account-main">
-                <RouterLink class="label account-back" to="/account">← Account</RouterLink>
-                <div class="label">Account / Profile</div>
-                <h1 class="display page-title account-title">Profile</h1>
-                <div class="account-photo-row">
-                    <AccountAvatar :profile="saved" :photo-url="photoUrl" />
-                    <PhotoDropZone @select="onPhoto" />
-                </div>
-                <p v-if="photoFailed" class="signin-error mono" role="alert">
-                    We could not upload that photo. Try again.
-                </p>
-                <ProfileForm
-                    :model-value="draft"
-                    :errors="errors"
-                    :saving="saving"
-                    @update:model-value="onEdit"
-                    @submit="save"
-                />
-                <hr class="account-rule" />
-                <div class="account-actions">
-                    <button
-                        type="submit"
-                        form="profile-form"
-                        class="btn btn-primary"
-                        :disabled="!isDirty || saving"
-                    >
-                        Save changes
-                    </button>
-                    <p class="mono account-status" role="status">{{ status }}</p>
-                </div>
-                <p v-if="saveFailed" class="signin-error mono" role="alert">
-                    We could not save your changes. Check your connection and try again.
-                </p>
+        <div class="account-main">
+            <RouterLink class="label account-back" to="/account">← Account</RouterLink>
+            <div class="label">Account / Profile</div>
+            <h1 class="display page-title account-title">Profile</h1>
+            <div class="account-photo-row">
+                <AccountAvatar :profile="saved" :photo-url="photoUrl" />
+                <PhotoDropZone @select="onPhoto" />
             </div>
+            <p v-if="photoFailed" class="signin-error mono" role="alert">
+                We could not upload that photo. Try again.
+            </p>
+            <ProfileForm
+                :model-value="draft"
+                :errors="errors"
+                :saving="saving"
+                @update:model-value="onEdit"
+                @submit="save"
+            />
+            <hr class="account-rule" />
+            <div class="account-actions">
+                <button
+                    type="submit"
+                    form="profile-form"
+                    class="btn btn-primary"
+                    :disabled="!isDirty || saving"
+                >
+                    Save changes
+                </button>
+                <p class="mono account-status" role="status">{{ status }}</p>
+            </div>
+            <p v-if="saveFailed" class="signin-error mono" role="alert">
+                We could not save your changes. Check your connection and try again.
+            </p>
         </div>
-    </section>
+    </div>
 </template>

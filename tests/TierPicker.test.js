@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import TierPicker from "../src/components/event/TierPicker.vue";
 import { mockEvents } from "../src/mocks/events.js";
-import { formatMonthDay, formatPrice } from "../src/utils/format.js";
+import { formatMonthDay, formatPrice } from "../src/lib/format.js";
 import { mountAt, resetEnvironment } from "./helpers.js";
 
 beforeEach(resetEnvironment);

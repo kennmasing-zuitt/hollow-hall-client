@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { downloadText } from "../src/utils/download.js";
+import { downloadText } from "../src/lib/download.js";
 
 afterEach(() => {
     vi.restoreAllMocks();

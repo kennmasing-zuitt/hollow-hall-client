@@ -7,7 +7,7 @@ import { mockEvents } from "../src/mocks/events.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import CheckoutPage from "../src/pages/CheckoutPage.vue";
 import { createHold } from "../src/services/checkout.js";
-import { formatPrice } from "../src/utils/format.js";
+import { formatPrice } from "../src/lib/format.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
 
 const MINUTE = 60000;

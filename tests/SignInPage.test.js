@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.vue";
 import SignInPage from "../src/pages/SignInPage.vue";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import { notify } from "../src/notify.js";
+import { notify } from "../src/lib/notify.js";
 import { useAuthStore } from "../src/stores/auth.js";
 import { createTestApp, mountAt, resetEnvironment, storedKeys } from "./helpers.js";
 

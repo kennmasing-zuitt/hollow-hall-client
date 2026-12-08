@@ -1,5 +1,5 @@
 <script setup>
-    import FormField from "../form/FormField.vue";
+    import FormField from "../ui/FormField.vue";
     import { PROFILE_FIELDS } from "../../utils/profile.js";
 
     // The editable profile fields. The parent owns the draft (v-model) and the save.

@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import CheckField from "../src/components/form/CheckField.vue";
+import CheckField from "../src/components/ui/CheckField.vue";
 
 describe("CheckField", () => {
     it("renders a real checkbox, the 20px box and the label", () => {

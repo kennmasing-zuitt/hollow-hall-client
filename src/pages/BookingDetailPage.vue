@@ -5,11 +5,11 @@
     import BookingManage from "../components/bookings/BookingManage.vue";
     import BookingOrder from "../components/bookings/BookingOrder.vue";
     import BookingTicket from "../components/bookings/BookingTicket.vue";
-    import EmptyState from "../components/state/EmptyState.vue";
-    import ErrorState from "../components/state/ErrorState.vue";
-    import LoadingState from "../components/state/LoadingState.vue";
-    import TextLink from "../components/TextLink.vue";
-    import { formatPrice } from "../utils/format.js";
+    import EmptyState from "../components/ui/EmptyState.vue";
+    import ErrorState from "../components/ui/ErrorState.vue";
+    import LoadingState from "../components/ui/LoadingState.vue";
+    import TextLink from "../components/ui/TextLink.vue";
+    import { formatPrice } from "../lib/format.js";
     import { useBookingPoll } from "../utils/useBookingPoll.js";
 
     // One booking, opened from My bookings. The only input is the reference in the address;

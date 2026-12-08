@@ -1,10 +1,10 @@
 import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ConfirmationLinks from "../src/components/confirmation/ConfirmationLinks.vue";
-import { downloadText } from "../src/utils/download.js";
+import { downloadText } from "../src/lib/download.js";
 import { createTestApp } from "./helpers.js";
 
-vi.mock("../src/utils/download.js", () => ({ downloadText: vi.fn() }));
+vi.mock("../src/lib/download.js", () => ({ downloadText: vi.fn() }));
 
 const booking = {
     ref: "HB-260418-0731",

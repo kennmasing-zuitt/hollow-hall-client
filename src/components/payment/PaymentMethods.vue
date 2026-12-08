@@ -1,6 +1,6 @@
 <script setup>
     import { computed } from "vue";
-    import { useMediaQuery } from "../../utils/useMediaQuery.js";
+    import { useMediaQuery } from "../../lib/useMediaQuery.js";
     import { METHOD_HINTS, METHOD_LABELS, METHOD_SHORT_NAMES } from "../../utils/payment.js";
 
     // The ways to pay, as one radio group. The server says which are available.

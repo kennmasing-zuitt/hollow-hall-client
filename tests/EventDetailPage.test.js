@@ -8,7 +8,7 @@ import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import EventDetailPage from "../src/pages/EventDetailPage.vue";
 import { useAuthStore } from "../src/stores/auth.js";
 import EventPoster from "../src/components/event/EventPoster.vue";
-import { formatMonthDay, formatPrice, formatSubBarDate, formatTime } from "../src/utils/format.js";
+import { formatMonthDay, formatPrice, formatSubBarDate, formatTime } from "../src/lib/format.js";
 import { createTestApp, mountAt, resetEnvironment } from "./helpers.js";
 
 beforeEach(resetEnvironment);

@@ -1,12 +1,12 @@
 <script setup>
     import { computed, ref } from "vue";
     import { useRouter } from "vue-router";
-    import PriceText from "../components/Price.vue";
+    import PriceText from "../components/ui/Price.vue";
     import VipCompare from "../components/vip/VipCompare.vue";
     import VipGate from "../components/vip/VipGate.vue";
     import VipHero from "../components/vip/VipHero.vue";
     import VipStory from "../components/vip/VipStory.vue";
-    import { formatDate } from "../utils/format.js";
+    import { formatDate } from "../lib/format.js";
     import { isSelectable } from "../utils/booking.js";
     import { defaultVipTierId, tierLine, tierNumber, vipTiers } from "../utils/vip.js";
     import { useVipEvent } from "../utils/useVipEvent.js";

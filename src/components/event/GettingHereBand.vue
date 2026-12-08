@@ -1,5 +1,5 @@
 <script setup>
-    import TextLink from "../TextLink.vue";
+    import TextLink from "../ui/TextLink.vue";
 
     // The full-width "Getting here" band on the event page (Figma 39-644): venue name and
     // detail on the left, Show map and Add to calendar on the right.

@@ -1,7 +1,7 @@
 <script setup>
     import { computed } from "vue";
     import { totalFor } from "../../utils/booking.js";
-    import PriceText from "../Price.vue";
+    import PriceText from "../ui/Price.vue";
 
     // The VIP ticket-summary stub: "n × tier", merch pack, delivery, the total and Continue.
     // TODO(EBS-34): the merch pack and delivery lines are static until the tier carries them.

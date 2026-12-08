@@ -4,7 +4,7 @@ import { api } from "../src/api.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import AdminEventsPage from "../src/pages/AdminEventsPage.vue";
 import * as service from "../src/services/adminEvents.js";
-import { createTestApp, resetEnvironment } from "./helpers.js";
+import { createTestApp, mountInAdminLayout, resetEnvironment } from "./helpers.js";
 
 const signInAdmin = () =>
     api.post("/auth/sign-in", { email: mockUsers[1].email, password: MOCK_PASSWORD });
@@ -18,7 +18,7 @@ async function open(path = "/admin/events") {
     const { pinia, router } = await createTestApp({ guard: true });
     router.push(path);
     await router.isReady();
-    const wrapper = mount(AdminEventsPage, { global: { plugins: [pinia, router] } });
+    const wrapper = mountInAdminLayout(AdminEventsPage, { global: { plugins: [pinia, router] } });
     await settle();
     return { wrapper, router };
 }

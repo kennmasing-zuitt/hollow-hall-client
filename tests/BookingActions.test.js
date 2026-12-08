@@ -2,12 +2,12 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import BookingActions from "../src/components/bookings/BookingActions.vue";
 import EventDetailPage from "../src/pages/EventDetailPage.vue";
-import { downloadText } from "../src/utils/download.js";
+import { downloadText } from "../src/lib/download.js";
 import { createTestApp, mountAt, resetEnvironment } from "./helpers.js";
 
-vi.mock("../src/utils/download.js", () => ({ downloadText: vi.fn() }));
+vi.mock("../src/lib/download.js", () => ({ downloadText: vi.fn() }));
 const notifyOpen = vi.hoisted(() => vi.fn());
-vi.mock("../src/notify.js", () => ({ notify: () => ({ open: notifyOpen }) }));
+vi.mock("../src/lib/notify.js", () => ({ notify: () => ({ open: notifyOpen }) }));
 
 const booking = {
     ref: "HB-260418-0731",

@@ -1,7 +1,7 @@
 <script setup>
     import AuthSubmit from "./AuthSubmit.vue";
     import EmailChip from "./EmailChip.vue";
-    import FormField from "../form/FormField.vue";
+    import FormField from "../ui/FormField.vue";
 
     // Step 2 for an email that already has an account.
     const password = defineModel({ type: String, required: true });

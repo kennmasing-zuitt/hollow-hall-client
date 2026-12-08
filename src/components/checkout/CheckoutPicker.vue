@@ -2,7 +2,7 @@
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
     import { ORDER_MAX } from "../../utils/booking.js";
-    import { formatClock, formatDateYear, formatTime } from "../../utils/format.js";
+    import { formatClock, formatDateYear, formatTime } from "../../lib/format.js";
     import TierPicker from "../event/TierPicker.vue";
 
     // The left column of checkout step 01 (Figma 42-827, 43-908): the DATE and TIME rows, then

@@ -7,8 +7,8 @@
         validateEnquiry,
     } from "../../utils/enquiry.js";
     import QtyStepper from "../event/QtyStepper.vue";
-    import CheckField from "../form/CheckField.vue";
-    import FormField from "../form/FormField.vue";
+    import CheckField from "../ui/CheckField.vue";
+    import FormField from "../ui/FormField.vue";
 
     // The enquiry fields. The page owns the send; this form checks the fields and emits
     // submit(payload). `errors` holds the server's messages per field.

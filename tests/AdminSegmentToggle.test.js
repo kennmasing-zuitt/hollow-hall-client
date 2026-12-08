@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import AdminSegmentToggle from "../src/components/admin/AdminSegmentToggle.vue";
+import AdminSegmentToggle from "../src/components/ui/AdminSegmentToggle.vue";
 
 const OPTIONS = [
     { key: "buyers", label: "Buyers" },

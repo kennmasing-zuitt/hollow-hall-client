@@ -2,7 +2,7 @@
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
     import { isSelectable, lineMax, MAX_QTY, orderedTiers, tierMeta } from "../../utils/booking.js";
-    import PriceText from "../Price.vue";
+    import PriceText from "../ui/Price.vue";
     import QtyStepper from "./QtyStepper.vue";
 
     // The ticket rows: every tier has its own stepper, and tiers can be mixed.
