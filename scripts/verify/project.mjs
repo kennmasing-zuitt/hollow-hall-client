@@ -25,6 +25,7 @@ import {
     widths,
 } from "./core.mjs";
 import { MOCK_PASSWORD, mockUsers } from "../../src/mocks/users.js";
+import { publish } from "./publish.mjs";
 
 const USERS = Object.fromEntries(
     mockUsers.map((u) => [u.role, { email: u.email, password: MOCK_PASSWORD, name: u.name }]),
@@ -1862,9 +1863,12 @@ export default {
         "signout                            sign out (store action, no reload)",
         "flow <name> [--width 390,1440]     run a whole journey with screenshots; `flow --list` names them",
         "fit admin|wide [script args]       run scripts/check-admin-390.mjs or check-wide.mjs against this instance",
+        "publish --pr N --label L [--only a,b] [--dry-run]  push .verify/evidence/L screenshots to the verify-evidence branch; prints PR Markdown",
     ],
 
     commands: {
+        publish,
+
         signin(args, { withPage }) {
             return withPage(async (page, state) => ({
                 ok: true,

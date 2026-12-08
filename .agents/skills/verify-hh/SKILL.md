@@ -71,7 +71,9 @@ Files go to `.verify/evidence/<label>/` (git-ignored). `down` keeps them. Proof 
 - Capture the action and the result: the steps of a flow, not only the last screen.
 - UI change: screenshots at 390 and 1440 of every changed page, plus `fit admin` or `fit wide` when layout changed.
 - Bug fix: the failing output before the fix and the passing output after it, from the same command.
-- Paste the JSON results (trimmed) and list the screenshot files in the PR's Verification section. Say what you did not check.
+- When the change is visible (a page, a state, a message), embed the screenshots in the PR: `npm run verify -- publish --pr <N> --label <label> --only <screen>,<screen>` pushes them to the `verify-evidence` branch (`pr-<N>/<label>/`, never merged) and prints Markdown (390 and 1440 side by side, pinned to that commit). Paste it under `## Evidence` at the end of the PR body. Pick the screens the change touched, with the real-API label first, not the whole tour. `--dry-run` shows the files and Markdown without pushing.
+- When nothing visible changed (config, a client module with no new screen state), paste a short output snippet instead: the flow's check lines, trimmed.
+- In the Verification section, give each command with its ok/rc line. Say what you did not check.
 
 ## Cleanup
 
