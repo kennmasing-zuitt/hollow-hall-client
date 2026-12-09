@@ -162,6 +162,23 @@ describe("PaymentPage Figma layout", () => {
         expect(notYou.classes()).toContain("label");
     });
 
+    it("shows the mobile the hold carries, as sent, and no mobile line when there is none", async () => {
+        const hold = await makeHold();
+        const { wrapper } = await openHold(hold);
+        expect(wrapper.get("[data-test=contact-mobile]").text()).toBe(hold.purchaser.mobile);
+        wrapper.unmount();
+        const real = api.get;
+        vi.spyOn(api, "get").mockImplementation(async (url, ...rest) => {
+            const response = await real(url, ...rest);
+            if (url !== `/holds/${hold.id}`) return response;
+            const purchaser = { ...response.data.hold.purchaser };
+            delete purchaser.mobile;
+            return { ...response, data: { hold: { ...response.data.hold, purchaser } } };
+        });
+        const again = await openHold(hold);
+        expect(again.wrapper.find("[data-test=contact-mobile]").exists()).toBe(false);
+    });
+
     it("signs out and goes to sign-in from NOT YOU?", async () => {
         const { wrapper, router } = await openHold(await makeHold());
         await wrapper.get(".payment-notyou").trigger("click");

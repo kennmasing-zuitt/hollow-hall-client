@@ -307,6 +307,67 @@ describe("CheckoutPage hold and countdown", () => {
         expect(valueOf(stepperOf(wrapper, "VIP standing"))).toBe("3");
     });
 
+    it("two quick clicks on Hold them again make one new hold and give the old one back", async () => {
+        const { wrapper, router } = await open("/events/1/checkout?tier=vip&qty=2");
+        const oldId = router.currentRoute.value.query.hold;
+        await advance(30 * MINUTE + 1000);
+        vi.spyOn(api, "post");
+        vi.spyOn(api, "delete");
+        const again = button(wrapper, "Hold them again");
+        await again.trigger("click");
+        await again.trigger("click");
+        await flushPromises();
+        expect(holdPosts()).toHaveLength(1);
+        const deletes = api.delete.mock.calls.map(([url]) => url);
+        expect(deletes).toEqual([`/holds/${oldId}`]);
+        const newId = router.currentRoute.value.query.hold;
+        expect(newId).not.toBe(oldId);
+        const stored = JSON.parse(sessionStorage.getItem("hh-mock-holds"));
+        expect(stored.find((h) => h.id === oldId).status).toBe("expired");
+        expect(stored.find((h) => h.id === newId).status).toBe("active");
+    });
+
+    it("a new ?lines choice gives the replaced hold back before it makes the next one", async () => {
+        const { wrapper, router } = await open("/events/1/checkout?lines=ga:2");
+        const oldId = router.currentRoute.value.query.hold;
+        vi.spyOn(api, "delete");
+        await router.push({ query: { lines: "vip:1" } });
+        await flushPromises();
+        expect(api.delete.mock.calls.map(([url]) => url)).toEqual([`/holds/${oldId}`]);
+        const stored = JSON.parse(sessionStorage.getItem("hh-mock-holds"));
+        expect(stored.find((h) => h.id === oldId).status).toBe("released");
+        expect(valueOf(stepperOf(wrapper, "VIP standing"))).toBe("1");
+    });
+
+    it("asks the server when time runs out, and sends no DELETE or expiry time", async () => {
+        const { wrapper } = await open("/events/1/checkout?tier=ga&qty=2");
+        vi.spyOn(api, "get");
+        vi.spyOn(api, "delete");
+        vi.spyOn(api, "put");
+        await advance(20 * MINUTE + 1000);
+        expect(wrapper.get("[role=dialog]").text()).toContain("Time's up");
+        expect(api.get.mock.calls.filter(([url]) => url.startsWith("/holds/"))).toHaveLength(1);
+        expect(api.delete).not.toHaveBeenCalled();
+        expect(api.put).not.toHaveBeenCalled();
+    });
+
+    it("keeps going when the browser clock is ahead but the server says the hold is active", async () => {
+        const { wrapper } = await open("/events/1/checkout?tier=ga&qty=2");
+        const real = api.get;
+        // The server clock is 10 minutes behind the browser: the hold is still active.
+        vi.spyOn(api, "get").mockImplementation(async (url, ...rest) => {
+            const response = await real(url, ...rest);
+            if (!url.startsWith("/holds/")) return response;
+            const hold = { ...response.data.hold, status: "active" };
+            hold.serverNow = new Date(Date.now() - 10 * MINUTE).toISOString();
+            hold.expiresAt = new Date(Date.now() + 10 * MINUTE).toISOString();
+            return { ...response, data: { hold } };
+        });
+        await advance(20 * MINUTE + 1000);
+        expect(wrapper.find("[role=dialog]").exists()).toBe(false);
+        expect(wrapper.get("[data-test=review-total]").text()).toBe(formatPrice(5000));
+    });
+
     it("Hold them again keeps a mix of tiers", async () => {
         const { wrapper } = await open("/events/1/checkout?lines=vip:1,ga:2");
         await advance(30 * MINUTE + 1000);
@@ -349,8 +410,10 @@ describe("CheckoutPage states", () => {
     });
 
     it("shows an error with Try again, and retrying works", async () => {
+        // The first POST and its one automatic resend are both lost; Try again goes through.
         const failing = vi
             .fn()
+            .mockRejectedValueOnce(new Error("Network Error"))
             .mockRejectedValueOnce(new Error("Network Error"))
             .mockImplementation(original);
         api.post = failing;
@@ -361,6 +424,31 @@ describe("CheckoutPage states", () => {
         await flushPromises();
         expect(wrapper.find("[role=alert]").exists()).toBe(false);
         expect(wrapper.findAll(".tier")).toHaveLength(4);
+        // One intent, one key: the two lost sends and Try again all carry the same one.
+        const keys = failing.mock.calls.map(([, , config]) => config.headers["Idempotency-Key"]);
+        expect(keys).toHaveLength(3);
+        expect(new Set(keys).size).toBe(1);
+        expect(keys[0]).toBeTruthy();
+    });
+
+    it("sends again once when the answer is lost, and the same key gives one hold", async () => {
+        // The POST reaches the mock server, the answer is lost on the way back.
+        const first = vi.fn().mockImplementationOnce(async (...args) => {
+            await original(...args);
+            throw new Error("Network Error");
+        });
+        first.mockImplementation(original);
+        api.post = first;
+        const { wrapper, router } = await open("/events/1/checkout?tier=ga&qty=1");
+        expect(first).toHaveBeenCalledTimes(2);
+        expect(wrapper.find("[role=alert]").exists()).toBe(false);
+        const id = router.currentRoute.value.query.hold;
+        expect(id).toMatch(/^hold_/);
+        const mine = JSON.parse(sessionStorage.getItem("hh-mock-holds")).filter(
+            (h) => h.eventId === "1",
+        );
+        expect(mine).toHaveLength(1);
+        expect(mine[0].id).toBe(id);
     });
 
     it("says the tickets are not available (409) and links back to the event", async () => {

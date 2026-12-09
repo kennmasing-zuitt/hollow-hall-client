@@ -300,6 +300,14 @@
                                     <div class="mono payment-contact-email">
                                         {{ hold.purchaser.email }} · tickets go here
                                     </div>
+                                    <!-- TODO(EBS-92): Kenneth confirms the mobile line on step 02. -->
+                                    <div
+                                        v-if="hold.purchaser.mobile"
+                                        class="mono payment-contact-mobile"
+                                        data-test="contact-mobile"
+                                    >
+                                        {{ hold.purchaser.mobile }}
+                                    </div>
                                 </div>
                                 <button type="button" class="payment-notyou label" @click="notYou">
                                     Not you?
@@ -408,7 +416,8 @@
         font-size: 1.0625rem;
         line-height: 1.4;
     }
-    .payment-contact-email {
+    .payment-contact-email,
+    .payment-contact-mobile {
         margin-top: 4px;
         color: var(--ah-ash);
         overflow-wrap: anywhere;
@@ -472,7 +481,8 @@
             gap: 16px;
         }
         /* The email stays on one line: a little smaller, as Figma 43-1036 has it. */
-        .payment-contact-email {
+        .payment-contact-email,
+        .payment-contact-mobile {
             font-size: 0.6875rem;
         }
         .payment-notyou {

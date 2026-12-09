@@ -1,5 +1,5 @@
 <script setup>
-    import { computed, onBeforeUnmount, ref, watch } from "vue";
+    import { computed, onBeforeUnmount, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
     import CheckoutPicker from "../../mods/checkout/components/CheckoutPicker.vue";
     import CheckoutStrip from "../../mods/checkout/components/CheckoutStrip.vue";
@@ -9,7 +9,7 @@
     import ErrorState from "../../components/ui/ErrorState.vue";
     import LoadingState from "../../components/ui/LoadingState.vue";
     import { notify } from "../../lib/notify.js";
-    import { createHold, fetchHold, updateHold } from "../../mods/checkout/checkout.api.js";
+    import * as holdApi from "../../mods/checkout/checkout.api.js";
     import {
         clampLines,
         clampQty,
@@ -18,97 +18,25 @@
         parseLines,
         ticketCount,
     } from "../../mods/bookings/lib/booking.js";
-    import { clockOffset } from "../../mods/checkout/lib/hold.js";
+    import { createHoldSession } from "../../mods/checkout/lib/holdSession.js";
+    import { linesOfHold } from "../../mods/checkout/lib/hold.js";
 
     const route = useRoute();
     const router = useRouter();
 
-    const state = ref("loading"); // loading | ready | expired | unavailable | error
-    const loadingLabel = ref("Holding your tickets");
-    const problem = ref("");
-    const hold = ref(null);
-    const offset = ref(0);
-    // What the steppers show, `{ tierId: n }`. It moves at once; the hold follows from the server.
-    const quantities = ref({});
-    const updating = ref(false);
+    // The session owns the hold and every request about it; this page only shows its phase:
+    // loading | ready | expired | unavailable | error.
+    const session = createHoldSession(holdApi, {
+        onNotice: (message) => notify().error(message),
+    });
+    onBeforeUnmount(() => session.dispose());
 
     const eventId = computed(() => String(route.params.id));
-    const count = computed(() => ticketCount(quantities.value));
+    const count = computed(() => ticketCount(session.quantities));
     // What the hold holds, for the Time's up dialog: "2 × VIP standing, 1 × General admission".
     const choiceText = computed(() =>
-        (hold.value?.items ?? []).map((item) => `${item.qty} × ${item.name}`).join(", "),
+        (session.hold?.items ?? []).map((item) => `${item.qty} × ${item.name}`).join(", "),
     );
-
-    // Only the latest request may change the page.
-    let requestId = 0;
-    let alive = true;
-    onBeforeUnmount(() => {
-        alive = false;
-    });
-
-    const REASONS = {
-        404: "We could not find those tickets.",
-        409: "Those tickets are not available any more.",
-        422: "That number of tickets is not available.",
-    };
-
-    // Turns the server's answer into the page state. 401 is handled by the API client.
-    function fail(error) {
-        const status = error.response?.status;
-        if (REASONS[status]) {
-            problem.value = error.response?.data?.message || REASONS[status];
-            state.value = "unavailable";
-        } else {
-            problem.value = "We could not hold your tickets. Check your connection and try again.";
-            state.value = "error";
-        }
-    }
-
-    function show(data) {
-        hold.value = data;
-        offset.value = clockOffset(data.serverNow);
-        quantities.value = Object.fromEntries(
-            (data.items ?? []).map((item) => [item.tierId, item.qty]),
-        );
-        state.value = data.status === "expired" ? "expired" : "ready";
-    }
-
-    // Makes a new hold and puts its id in the address, so a reload finds the same hold.
-    async function startHold(lines) {
-        const id = ++requestId;
-        state.value = "loading";
-        loadingLabel.value = "Holding your tickets";
-        try {
-            const data = await createHold({ eventId: eventId.value, lines });
-            if (!alive || id !== requestId) return;
-            if (data.status !== "active") throw new Error("The hold is not active.");
-            show(data);
-            await router.replace({ query: { ...route.query, hold: data.id } });
-        } catch (error) {
-            if (!alive || id !== requestId) return;
-            fail(error);
-        }
-    }
-
-    // With ?hold the page reads that hold. It never makes a second one.
-    async function openHold(holdId) {
-        const id = ++requestId;
-        state.value = "loading";
-        loadingLabel.value = "Loading your order";
-        try {
-            const data = await fetchHold(holdId);
-            if (!alive || id !== requestId) return;
-            if (data.status === "released") {
-                problem.value = "These tickets were given back.";
-                state.value = "unavailable";
-                return;
-            }
-            show(data);
-        } catch (error) {
-            if (!alive || id !== requestId) return;
-            fail(error);
-        }
-    }
 
     // The tickets in the address: ?lines=vip:1,ga:2 from the event page, or the older
     // ?tier=ga&qty=2. Checkout takes 6 tickets in all: the first 6 are kept.
@@ -123,10 +51,25 @@
         ];
     }
 
+    // Makes a new hold and puts its id in the address, so a reload finds the same hold.
+    async function startHold(lines) {
+        const hold = await session.start(eventId.value, lines);
+        if (hold) await router.replace({ query: { ...route.query, hold: hold.id } });
+    }
+
+    // With ?hold the page reads that hold. It never makes a second one.
     function load() {
         const holdId = String(route.query.hold ?? "");
-        if (holdId) return openHold(holdId);
+        if (holdId) return session.open(holdId);
         return startHold(linesFromAddress());
+    }
+
+    // Try again repeats the last attempt (with the same Idempotency-Key): never a second hold.
+    async function retry() {
+        const hold = await session.retry();
+        if (hold && !route.query.hold) {
+            await router.replace({ query: { ...route.query, hold: hold.id } });
+        }
     }
 
     // Only a new event or a new choice reloads. Adding ?hold to the address does not, and
@@ -146,64 +89,44 @@
 
     // The old hold is dropped from the address and a new one is made with the same tickets.
     async function holdAgain() {
-        const lines = (hold.value.items ?? []).map((item) => ({
-            tierId: item.tierId,
-            qty: item.qty,
-        }));
+        const lines = linesOfHold(session.hold);
         const query = { ...route.query };
         delete query.hold;
         await router.replace({ query });
-        await startHold(lines.length ? lines : [{ tierId: hold.value.tier.id, qty: 1 }]);
+        await startHold(lines.length ? lines : [{ tierId: session.hold.tier.id, qty: 1 }]);
     }
 
-    // A stepper moved. The server works out the new total and keeps the same deadline; requests
-    // go one after the other and only the newest answer counts.
-    async function change(next) {
-        const before = quantities.value;
-        quantities.value = next;
-        const id = ++requestId;
-        updating.value = true;
-        const lines = orderedTiers(hold.value.event.tiers)
+    // A stepper moved. The session sends one request at a time, newest wish last; the server
+    // works out the new total and keeps the same deadline.
+    function change(next) {
+        const lines = orderedTiers(session.hold.event.tiers)
             .map((tier) => ({ tierId: tier.id, qty: Number(next[tier.id]) || 0 }))
             .filter((line) => line.qty > 0);
-        try {
-            const data = await updateHold(hold.value.id, lines);
-            if (!alive || id !== requestId) return;
-            show(data);
-        } catch (error) {
-            if (!alive || id !== requestId) return;
-            if (error.response?.status === 410) {
-                state.value = "expired";
-            } else {
-                quantities.value = before;
-                notify().error(
-                    error.response?.data?.message || "We could not change your tickets. Try again.",
-                );
-            }
-        } finally {
-            if (alive && id === requestId) updating.value = false;
-        }
+        return session.change(lines);
     }
 
     function continueToPayment() {
-        if (state.value !== "ready" || count.value === 0 || updating.value) return;
+        if (session.phase !== "ready" || count.value === 0 || session.updating) return;
         router.push({
             name: "CheckoutPayment",
             params: { id: eventId.value },
-            query: { hold: hold.value.id },
+            query: { hold: session.hold.id },
         });
     }
 </script>
 
 <template>
     <section class="checkout">
-        <LoadingState v-if="state === 'loading'" :label="loadingLabel" />
+        <LoadingState
+            v-if="session.phase === 'loading' || session.phase === 'idle'"
+            :label="session.loadingLabel"
+        />
 
         <EmptyState
-            v-else-if="state === 'unavailable'"
+            v-else-if="session.phase === 'unavailable'"
             heading-tag="h1"
             title="Tickets not available"
-            :message="problem"
+            :message="session.problem"
         >
             <RouterLink class="ghost" :to="{ name: 'EventDetail', params: { id: eventId } }">
                 Back to the event
@@ -211,35 +134,35 @@
         </EmptyState>
 
         <ErrorState
-            v-else-if="state === 'error'"
+            v-else-if="session.phase === 'error'"
             title="Checkout did not load"
-            :message="problem"
+            :message="session.problem"
             retryable
-            @retry="load"
+            @retry="retry"
         />
 
         <template v-else>
-            <div :inert="state === 'expired' ? '' : undefined">
+            <div :inert="session.phase === 'expired' ? '' : undefined">
                 <CheckoutStrip
-                    :event="hold.event"
+                    :event="session.hold.event"
                     :current="1"
-                    :expires-at="hold.expiresAt"
-                    :offset="offset"
-                    @expired="state = 'expired'"
+                    :expires-at="session.hold.expiresAt"
+                    :offset="session.offset"
+                    @expired="session.confirmExpiry"
                 />
 
                 <div class="checkout-body">
                     <h1 class="visually-hidden">Tickets</h1>
                     <div class="checkout-grid">
                         <CheckoutPicker
-                            :event="hold.event"
-                            :model-value="quantities"
+                            :event="session.hold.event"
+                            :model-value="session.quantities"
                             @update:model-value="change"
                         />
                         <CheckoutSummary
-                            :lines="hold.lines"
-                            :total="hold.total"
-                            :disabled="count === 0 || updating"
+                            :lines="session.hold.lines"
+                            :total="session.hold.total"
+                            :disabled="count === 0 || session.updating"
                             @continue="continueToPayment"
                         />
                     </div>
@@ -247,10 +170,10 @@
             </div>
 
             <TimesUpDialog
-                v-if="state === 'expired'"
-                :hold-minutes="hold.holdMinutes"
-                :qty="hold.qty"
-                :tier-name="hold.tier.name"
+                v-if="session.phase === 'expired'"
+                :hold-minutes="session.hold.holdMinutes"
+                :qty="session.hold.qty"
+                :tier-name="session.hold.tier.name"
                 :summary="choiceText"
                 :event-id="eventId"
                 @again="holdAgain"

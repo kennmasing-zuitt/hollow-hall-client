@@ -45,6 +45,16 @@
         },
     );
 
+    // A corrected clock offset: the server said the hold is still active, so the countdown may
+    // reach 0 again later and must say so again.
+    watch(
+        () => props.offset,
+        () => {
+            announcedExpiry = false;
+            now.value = Date.now();
+        },
+    );
+
     const timer = setInterval(() => {
         now.value = Date.now();
     }, 1000);
