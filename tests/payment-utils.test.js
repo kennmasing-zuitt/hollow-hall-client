@@ -3,7 +3,9 @@ import {
     failureReasonText,
     METHOD_LABELS,
     PAYMENT_POLL_MS,
+    PAYMENT_UNKNOWN_MS,
     payButtonText,
+    usableMethods,
 } from "../src/mods/payments/lib/payment.js";
 
 describe("payment helpers", () => {
@@ -35,5 +37,31 @@ describe("payment helpers", () => {
 
     it("asks the server every 2 seconds", () => {
         expect(PAYMENT_POLL_MS).toBe(2000);
+    });
+});
+
+describe("usable methods (EBS-93)", () => {
+    it("keeps the order GCash, Maya, card and only what the server lists", () => {
+        expect(usableMethods(["card", "gcash"])).toEqual(["gcash", "card"]);
+        expect(usableMethods([])).toEqual([]);
+        expect(usableMethods(["card"])).toEqual(["card"]);
+    });
+
+    it("drops card when this build has no card form for the provider", () => {
+        expect(usableMethods(["gcash", "card"], false)).toEqual(["gcash"]);
+    });
+
+    it("ignores a method it does not know", () => {
+        expect(usableMethods(["paypal", "gcash"])).toEqual(["gcash"]);
+    });
+
+    it("maps the server's cancelled code and keeps the generic reason for others", () => {
+        expect(failureReasonText("cancelled")).toBe("Cancelled in app");
+        expect(failureReasonText("payment_failed")).toBe("The payment did not go through");
+        expect(failureReasonText("amount_mismatch")).toBe("The payment did not go through");
+    });
+
+    it("waits 90 seconds before a payment is unknown", () => {
+        expect(PAYMENT_UNKNOWN_MS).toBe(90000);
     });
 });

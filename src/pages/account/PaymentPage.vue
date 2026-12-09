@@ -9,10 +9,12 @@
     import PaymentProcessing from "../../mods/payments/components/PaymentProcessing.vue";
     import PaymentSummary from "../../mods/payments/components/PaymentSummary.vue";
     import ProviderCardFields from "../../mods/payments/components/ProviderCardFields.vue";
+    import StripeCardFields from "../../mods/payments/components/StripeCardFields.vue";
     import EmptyState from "../../components/ui/EmptyState.vue";
     import ErrorState from "../../components/ui/ErrorState.vue";
     import LoadingState from "../../components/ui/LoadingState.vue";
     import { DEMO_TOKEN } from "../../mods/payments/lib/provider.js";
+    import { stripeConfigured } from "../../mods/payments/lib/stripe.js";
     import { useMocks } from "../../api.js";
     import { fetchHold } from "../../mods/checkout/checkout.api.js";
     import {
@@ -20,13 +22,15 @@
         fetchPaymentOptions,
         startPayment,
     } from "../../mods/payments/payments.api.js";
+    import { goToProvider } from "../../mods/payments/lib/leave.js";
+    import { createPaymentSession } from "../../mods/payments/lib/paymentSession.js";
     import { useAuthStore } from "../../mods/auth/auth.store.js";
     import { signOutAndLeave } from "../../mods/auth/lib/signOut.js";
     import { clockOffset, remainingMs } from "../../mods/checkout/lib/hold.js";
     import {
         failureReasonText,
-        PAYMENT_POLL_MS,
         payButtonText,
+        usableMethods,
     } from "../../mods/payments/lib/payment.js";
 
     const route = useRoute();
@@ -40,28 +44,53 @@
     const offset = ref(0);
     const method = ref("");
     const newsOptIn = ref(false);
-    const submitting = ref(false);
-    const payment = ref(null); // set while the provider works
     const failure = ref(null); // { method, reason, remaining } after a failed payment
     const cardFields = ref(null);
 
+    // The payment itself is the session's: it owns the attempt, the polling and the way back from
+    // a provider page. This page shows its phases.
+    const session = createPaymentSession(
+        { startPayment, fetchPayment, fetchHold },
+        { navigate: (url) => goToProvider(router, url) },
+    );
+
     const eventId = computed(() => String(route.params.id));
     const holdId = computed(() => String(route.query.hold ?? ""));
+    // The server names the provider; the card form follows it. The stand-in is for the fake
+    // provider and mock mode, Stripe.js for Stripe, and PayMongo's card form is not built yet.
+    const provider = computed(() => options.value?.provider ?? "");
+    const cardComponent = computed(() =>
+        provider.value === "stripe" ? StripeCardFields : ProviderCardFields,
+    );
+    const cardReady = computed(() => {
+        if (provider.value === "stripe") return stripeConfigured();
+        return provider.value === "fake";
+    });
+    const usable = computed(() => usableMethods(options.value?.methods ?? [], cardReady.value));
     // The demo link is for mock mode only. It stays out of the way while Card is open (Figma 46-1280).
     const showDemo = computed(() => useMocks && method.value !== "card");
-    const processing = computed(() => payment.value !== null);
+    const processing = computed(
+        () =>
+            session.payment !== null &&
+            (session.phase === "processing" || session.phase === "redirecting"),
+    );
+    const starting = computed(() => session.phase === "starting");
     const retry = computed(() => failure.value?.method === method.value);
     const buttonText = computed(() =>
         hold.value ? payButtonText(method.value, hold.value.total, { retry: retry.value }) : "",
     );
 
+    // A way to pay that is not (or no longer) listed is replaced by the first one that is; a row
+    // the server lists again turns on by itself.
+    watch(usable, (list) => {
+        if (!list.includes(method.value)) method.value = list[0] ?? "";
+    });
+
     let alive = true;
     let requestId = 0;
-    let pollTimer = null;
-    let endedWhileProcessing = false;
     onBeforeUnmount(() => {
         alive = false;
-        clearTimeout(pollTimer);
+        session.dispose();
     });
 
     // Turns the server's answer into the page state. 401 is handled by the API client.
@@ -72,15 +101,20 @@
             state.value = "unavailable";
         } else {
             problem.value =
-                "We could not load the payment step. Check your connection and try again.";
+                error.response?.status === 503 && error.response?.data?.message
+                    ? error.response.data.message
+                    : "We could not load the payment step. Check your connection and try again.";
             state.value = "error";
         }
+    }
+
+    function goToConfirmation() {
+        router.replace({ name: "BookingConfirmation", params: { ref: session.bookingRef } });
     }
 
     async function load() {
         const id = ++requestId;
         state.value = "loading";
-        payment.value = null;
         failure.value = null;
         if (!holdId.value) {
             problem.value = "There are no tickets to pay for. Pick your tickets first.";
@@ -96,10 +130,14 @@
             hold.value = data;
             options.value = paymentOptions;
             offset.value = clockOffset(data.serverNow);
-            if (!paymentOptions.methods.includes(method.value)) {
-                method.value = paymentOptions.methods[0] ?? "";
-            }
-            if (data.status === "released") {
+            if (!usable.value.includes(method.value)) method.value = usable.value[0] ?? "";
+            // A payment this buyer started and has not seen the end of (the way back from a
+            // provider page, or a reload) is read first: it may already be paid.
+            await session.resume(holdId.value);
+            if (!alive || id !== requestId) return;
+            if (session.phase === "paid") {
+                goToConfirmation();
+            } else if (data.status === "released") {
                 problem.value = "These tickets were given back.";
                 state.value = "unavailable";
             } else if (data.status === "paid") {
@@ -114,6 +152,7 @@
                 });
             } else {
                 state.value = data.status === "expired" ? "expired" : "ready";
+                showSession(session.phase);
             }
         } catch (error) {
             if (!alive || id !== requestId) return;
@@ -121,100 +160,65 @@
         }
     }
 
-    watch([() => route.params.id, () => route.query.hold], () => {
+    watch([() => route.params.id, () => route.query.hold, () => route.query.return], () => {
         if (route.name === "CheckoutPayment") load();
     });
     load();
 
+    // What the session's phase means for the page.
+    function showSession(phase) {
+        if (!hold.value || state.value === "loading") return;
+        if (phase === "paid") {
+            goToConfirmation();
+        } else if (phase === "ended") {
+            state.value = "expired";
+        } else if (phase === "unavailable") {
+            problem.value = session.problem;
+            state.value = "unavailable";
+        } else if (phase === "unknown") {
+            problem.value = session.problem;
+            state.value = "error";
+        } else if (phase === "failed") {
+            failure.value = {
+                method: session.failure.method || method.value,
+                reason: failureReasonText(session.failure.code),
+                remaining: remainingMs(hold.value.expiresAt, Date.now(), offset.value),
+            };
+        } else if (phase === "processing" || phase === "starting") {
+            failure.value = null;
+        }
+    }
+    watch(() => session.phase, showSession);
+
     // The hold ran out. A payment that is already running is left to finish first.
     function holdEnded() {
-        if (processing.value) endedWhileProcessing = true;
-        else state.value = "expired";
-    }
-
-    function showFailure(failedMethod, code) {
-        payment.value = null;
-        failure.value = {
-            method: failedMethod,
-            reason: failureReasonText(code),
-            remaining: remainingMs(hold.value.expiresAt, Date.now(), offset.value),
-        };
-        if (endedWhileProcessing) state.value = "expired";
-    }
-
-    // Asks the server every 2 seconds until the payment is finished.
-    function poll(current, misses = 0) {
-        pollTimer = setTimeout(async () => {
-            try {
-                const next = await fetchPayment(current.id);
-                if (!alive) return;
-                if (next.status === "succeeded") {
-                    await router.replace({
-                        name: "BookingConfirmation",
-                        params: { ref: next.bookingRef },
-                    });
-                } else if (next.status === "failed") {
-                    showFailure(next.method, next.failureCode);
-                } else {
-                    poll(current);
-                }
-            } catch {
-                if (!alive) return;
-                if (misses < 2) {
-                    poll(current, misses + 1);
-                } else {
-                    // The payment may have gone through: do not say "you weren't charged".
-                    problem.value =
-                        "We could not check your payment. Check your connection and try again. Do not pay twice.";
-                    state.value = "error";
-                }
-            }
-        }, PAYMENT_POLL_MS);
+        session.holdEnded();
+        if (session.phase === "ended") state.value = "expired";
     }
 
     function retryAfterError() {
-        if (payment.value) {
+        if (session.phase === "unknown") {
             state.value = "ready";
-            poll(payment.value);
+            session.retry(holdId.value);
         } else {
             load();
         }
     }
 
-    async function pay({ simulate = false } = {}) {
-        if (state.value !== "ready" || submitting.value || processing.value) return;
-        submitting.value = true;
-        try {
-            const body = { method: method.value, newsOptIn: newsOptIn.value };
-            if (method.value === "card") {
-                if (simulate) {
-                    body.token = DEMO_TOKEN;
-                } else {
-                    const card = await cardFields.value?.tokenize();
-                    if (!card) return;
-                    body.token = card.token;
-                }
-            }
-            if (simulate) body.simulate = "fail";
-            const started = await startPayment(holdId.value, body);
-            if (!alive) return;
-            failure.value = null;
-            payment.value = started;
-            poll(started);
-        } catch (error) {
-            if (!alive) return;
-            const status = error.response?.status;
-            if (status === 410) {
-                state.value = "expired";
-            } else if (status === 404 || status === 409) {
-                problem.value = error.response?.data?.message || "These tickets are not available.";
-                state.value = "unavailable";
-            } else {
-                showFailure(method.value, "network_error");
-            }
-        } finally {
-            submitting.value = false;
+    function pay({ simulate = false } = {}) {
+        if (state.value !== "ready" || !method.value) return;
+        let tokenize = null;
+        if (method.value === "card") {
+            tokenize = simulate
+                ? async () => ({ token: DEMO_TOKEN })
+                : async () => (await cardFields.value?.tokenize()) ?? null;
         }
+        session.pay(holdId.value, {
+            method: method.value,
+            newsOptIn: newsOptIn.value,
+            tokenize,
+            simulate,
+        });
     }
 
     // Starts again from the review page with the same choice.
@@ -273,9 +277,9 @@
 
                 <PaymentProcessing
                     v-if="processing"
-                    :method="payment.method"
-                    :order-ref="payment.ref"
-                    :total="payment.amount"
+                    :method="session.payment.method"
+                    :order-ref="session.payment.ref"
+                    :total="session.payment.amount"
                     :test-mode="options.testMode"
                 />
 
@@ -319,14 +323,24 @@
                             <PaymentMethods
                                 v-model="method"
                                 :methods="options.methods"
+                                :card-ready="cardReady"
                                 :disabled="state === 'expired'"
                             />
-                            <ProviderCardFields
+                            <component
+                                :is="cardComponent"
                                 v-if="method === 'card'"
                                 ref="cardFields"
                                 :disabled="state === 'expired'"
                             />
                         </div>
+
+                        <p
+                            v-if="session.problem && session.phase === 'idle'"
+                            class="field-error"
+                            role="alert"
+                        >
+                            {{ session.problem }}
+                        </p>
 
                         <p class="payment-policy">
                             Paid tickets can't be cancelled here in v1. For changes, contact the
@@ -358,7 +372,7 @@
                         <button
                             type="button"
                             class="btn btn-primary"
-                            :disabled="state === 'expired' || submitting"
+                            :disabled="state === 'expired' || starting || !method"
                             @click="pay()"
                         >
                             {{ buttonText }}

@@ -4,9 +4,11 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import {
+    buildEnv,
     checkBuild,
     fingerprint,
     modeArgs,
+    providerOf,
     readJson,
     realUsers,
     saveBuild,
@@ -26,6 +28,7 @@ import {
 } from "./core.mjs";
 import { MOCK_PASSWORD, mockUsers } from "../../src/mocks/users.js";
 import { publish } from "./publish.mjs";
+import { paymentFlows } from "./payments-flows.mjs";
 import { seedMockup } from "./seed-mockup.mjs";
 
 const USERS = Object.fromEntries(
@@ -1942,6 +1945,9 @@ const flows = {
     },
 };
 
+// The payment journeys (EBS-93) live in payments-flows.mjs.
+Object.assign(flows, paymentFlows({ signIn, go, settle, click, button, realUsers, ROUTER }));
+
 // Every route in the feature map, as the user who may open it. `expect` is where it should land
 // (a RegExp source) when that differs from the path. `from` reads a real id from a list page.
 export const TOUR = [
@@ -1999,7 +2005,9 @@ export default {
     // Builds (unless --no-build) and serves dist/ with vite preview on a free port.
     async startApp(instance, args) {
         const runtime = modeArgs(args);
-        if (runtime.mocks === "off") runtime.serverDir = serverDir();
+        if (runtime.mocks === "off") {
+            runtime.serverDir = serverDir();
+        }
         let revision = sourceRevision(instance.root);
         const buildFile = join(instance.dir, "build.json");
         if (args["no-build"]) {
@@ -2009,15 +2017,12 @@ export default {
             checkBuild(build, runtime, revision, fingerprint(instance.root));
             revision = build.revision;
         } else {
+            const env = { ...process.env, ...buildEnv(runtime) }; // may refuse: bad key file
             try {
                 execFileSync(join("node_modules", ".bin", "vite"), ["build"], {
                     cwd: instance.root,
                     stdio: "pipe",
-                    env: {
-                        ...process.env,
-                        VITE_USE_MOCKS: runtime.mocks === "on" ? "true" : "false",
-                        VITE_API_URL: "/api",
-                    },
+                    env,
                 });
             } catch (err) {
                 throw new VerifyError(
@@ -2029,11 +2034,12 @@ export default {
         saveBuild(instance, {
             revision,
             mocks: runtime.mocks,
+            provider: providerOf(runtime),
             apiBase: "/api",
             dist: fingerprint(instance.root),
         });
         if (runtime.mocks === "off" && !runtime.api)
-            runtime.api = (await startServer(instance)).api;
+            runtime.api = (await startServer(instance, providerOf(runtime) ?? "fake")).api;
         const port = await freePort();
         const proc = instance.start("app", process.execPath, [
             "scripts/verify/preview.mjs",
@@ -2061,7 +2067,10 @@ export default {
             { check: "Vue app mounted", ok: mounted },
             {
                 check: "verify mode",
-                ok: build.mocks === state.runtime.mocks,
+                ok:
+                    build.mocks === state.runtime.mocks &&
+                    (build.provider ?? (build.mocks === "off" ? "fake" : null)) ===
+                        providerOf(state.runtime),
                 detail: state.runtime,
             },
             {
@@ -2097,7 +2106,7 @@ export default {
     },
 
     help: [
-        "up --mocks on|off [--api <local origin>]  defaults to mocks on; off starts the local server verify stack unless --api is supplied",
+        "up --mocks on|off [--api <local origin>] [--provider fake|stripe]  defaults to mocks on; off starts the local server verify stack unless --api is supplied; --provider stripe builds with the Stripe TEST publishable key and starts the server in Stripe test mode",
         "seed-mockup                       explicitly seed a running external local API through this instance",
         "signin --as customer|admin         sign in through the sign-in page (mode-specific demo fixtures)",
         "signout                            sign out (store action, no reload)",

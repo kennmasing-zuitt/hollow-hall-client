@@ -1,24 +1,41 @@
 <script setup>
     import { computed } from "vue";
     import { useMediaQuery } from "../../../lib/useMediaQuery.js";
-    import { METHOD_HINTS, METHOD_LABELS, METHOD_SHORT_NAMES } from "../lib/payment.js";
+    import {
+        COMING_SOON,
+        METHOD_HINTS,
+        METHOD_LABELS,
+        METHOD_ORDER,
+        METHOD_SHORT_NAMES,
+        usableMethods,
+    } from "../lib/payment.js";
 
-    // The ways to pay, as one radio group. The server says which are available.
+    // The ways to pay, as one radio group: GCash, Maya and card, always. The server says which
+    // work now (`methods` of GET /holds/:id/payment-options); the others read "Coming soon" and
+    // turn on by themselves when the server lists them. `cardReady` is false when this build has
+    // no card form for the provider.
     const props = defineProps({
         methods: { type: Array, required: true },
+        cardReady: { type: Boolean, default: true },
         modelValue: { type: String, default: "" },
         disabled: { type: Boolean, default: false },
     });
     const emit = defineEmits(["update:modelValue"]);
 
     const narrow = useMediaQuery("(max-width: 575.98px)");
+    const usable = computed(() => usableMethods(props.methods, props.cardReady));
     const hintOf = (method) => {
+        if (!usable.value.includes(method)) return COMING_SOON;
         const hint = METHOD_HINTS[method];
         return hint ? (narrow.value ? hint.short : hint.long) : "";
     };
     const nameOf = (method) => (narrow.value ? METHOD_SHORT_NAMES[method] : METHOD_LABELS[method]);
     const options = computed(() =>
-        props.methods.map((method) => ({ method, id: `pay-${method}` })),
+        METHOD_ORDER.map((method) => ({
+            method,
+            id: `pay-${method}`,
+            off: !usable.value.includes(method),
+        })),
     );
 </script>
 
@@ -29,7 +46,7 @@
             v-for="option in options"
             :key="option.method"
             class="pay-method"
-            :class="{ 'is-selected': modelValue === option.method }"
+            :class="{ 'is-selected': modelValue === option.method, 'is-off': option.off }"
         >
             <input
                 class="pay-radio"
@@ -37,6 +54,7 @@
                 name="pay-method"
                 :value="option.method"
                 :checked="modelValue === option.method"
+                :disabled="option.off"
                 @change="emit('update:modelValue', option.method)"
             />
             <span class="pay-dot" aria-hidden="true"></span>
@@ -76,6 +94,13 @@
     .pay-method.is-selected {
         border-color: var(--ah-primary);
         background: var(--ah-stage);
+    }
+    .pay-method.is-off {
+        cursor: default;
+        opacity: 0.55;
+    }
+    .pay-method.is-off .pay-radio {
+        cursor: default;
     }
     .pay-radio {
         position: absolute;

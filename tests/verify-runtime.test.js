@@ -4,9 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+    buildEnv,
     fingerprint,
     localApi,
     modeArgs,
+    providerOf,
+    readStripePublishableKey,
     stopServer,
     checkBuild,
 } from "../scripts/verify/runtime.mjs";
@@ -50,6 +53,81 @@ describe("verify real API configuration", () => {
         "accepts loopback %s",
         (url) => expect(localApi(url)).toBe(url),
     );
+});
+
+// Never write a key-shaped string in a test: the fixture is assembled at run time.
+const fakeKey = (kind) => ["pk", kind, "fixture0123"].join("_");
+
+describe("verify payment provider (EBS-93)", () => {
+    it("takes --provider fake|stripe only with the managed server", () => {
+        expect(modeArgs({ mocks: "off", provider: "stripe" })).toEqual({
+            mocks: "off",
+            provider: "stripe",
+        });
+        expect(modeArgs({ mocks: "off", provider: "fake" }).provider).toBe("fake");
+        expect(() => modeArgs({ provider: "stripe" })).toThrow("--provider requires --mocks off");
+        expect(() =>
+            modeArgs({ mocks: "off", provider: "stripe", api: "http://127.0.0.1:3000" }),
+        ).toThrow("drop --api");
+        expect(() => modeArgs({ mocks: "off", provider: "paymongo" })).toThrow(
+            "--provider fake|stripe",
+        );
+    });
+    it("has no provider with mocks on and the fake one by default with mocks off", () => {
+        expect(providerOf({ mocks: "on" })).toBeNull();
+        expect(providerOf({ mocks: "off" })).toBe("fake");
+        expect(providerOf({ mocks: "off", provider: "stripe" })).toBe("stripe");
+    });
+    it("a build is reused only for the same provider", () => {
+        const build = { revision: "abc", mocks: "off", provider: "fake", dist: "123" };
+        expect(() => checkBuild(build, { mocks: "off" }, "abc", "123")).not.toThrow();
+        expect(() => checkBuild(build, { mocks: "off", provider: "stripe" }, "abc", "123")).toThrow(
+            "rebuild",
+        );
+        // A record from before this field means the fake provider (or none, with mocks on).
+        const old = { revision: "abc", mocks: "on", dist: "123" };
+        expect(() => checkBuild(old, { mocks: "on" }, "abc", "123")).not.toThrow();
+    });
+    it("puts the publishable key in the build only for a Stripe build", () => {
+        const read = () => fakeKey("test");
+        expect(buildEnv({ mocks: "on" }, read)).toEqual({
+            VITE_USE_MOCKS: "true",
+            VITE_API_URL: "/api",
+            VITE_STRIPE_PUBLISHABLE_KEY: "",
+        });
+        expect(buildEnv({ mocks: "off" }, read).VITE_STRIPE_PUBLISHABLE_KEY).toBe("");
+        expect(buildEnv({ mocks: "off", provider: "fake" }, read).VITE_STRIPE_PUBLISHABLE_KEY).toBe(
+            "",
+        );
+        expect(buildEnv({ mocks: "off", provider: "stripe" }, read)).toEqual({
+            VITE_USE_MOCKS: "false",
+            VITE_API_URL: "/api",
+            VITE_STRIPE_PUBLISHABLE_KEY: fakeKey("test"),
+        });
+    });
+    it("reads STRIPE_PUBLISHABLE_KEY from the env file and accepts only a test key", () => {
+        const dir = fixture();
+        const file = join(dir, "stripe.env");
+        writeFileSync(file, `OTHER=1\nSTRIPE_PUBLISHABLE_KEY="${fakeKey("test")}"\n`);
+        expect(readStripePublishableKey(file)).toBe(fakeKey("test"));
+        writeFileSync(file, `STRIPE_PUBLISHABLE_KEY=${fakeKey("live")}\n`);
+        expect(() => readStripePublishableKey(file)).toThrow("not a Stripe test key");
+        writeFileSync(file, "OTHER=1\n");
+        expect(() => readStripePublishableKey(file)).toThrow("is not set");
+        expect(() => readStripePublishableKey(join(dir, "missing.env"))).toThrow("does not exist");
+    });
+    it("never puts the key in an error", () => {
+        const dir = fixture();
+        const file = join(dir, "stripe.env");
+        writeFileSync(file, `STRIPE_PUBLISHABLE_KEY=${fakeKey("live")}\n`);
+        let message = "";
+        try {
+            readStripePublishableKey(file);
+        } catch (error) {
+            message = `${error.message} ${error.hint ?? ""}`;
+        }
+        expect(message).not.toContain(fakeKey("live"));
+    });
 });
 
 describe("verify build output identity", () => {

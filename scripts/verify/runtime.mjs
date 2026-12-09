@@ -13,7 +13,61 @@ export function modeArgs(args) {
     const mocks = args.mocks ?? "on";
     if (!["on", "off"].includes(mocks)) throw new VerifyError("Use --mocks on|off.");
     if (args.api && mocks !== "off") throw new VerifyError("--api requires --mocks off.");
-    return { mocks, ...(args.api ? { api: localApi(args.api) } : {}) };
+    // The payment provider of the local server stack (EBS-93): fake (default) or Stripe test mode.
+    let provider;
+    if (args.provider !== undefined) {
+        if (!["fake", "stripe"].includes(args.provider))
+            throw new VerifyError("Use --provider fake|stripe.");
+        if (mocks !== "off") throw new VerifyError("--provider requires --mocks off.");
+        if (args.api)
+            throw new VerifyError("--provider needs the managed local server; drop --api.");
+        provider = args.provider;
+    }
+    return {
+        mocks,
+        ...(args.api ? { api: localApi(args.api) } : {}),
+        ...(provider ? { provider } : {}),
+    };
+}
+// The provider a runtime stands for: mocks on has none, mocks off defaults to the fake one.
+export const providerOf = (runtime) =>
+    runtime.mocks === "off" ? (runtime.provider ?? "fake") : null;
+
+const STRIPE_ENV_FILE = () =>
+    process.env.STRIPE_ENV_FILE ?? join(homedir(), ".config", "hollow-hall", "stripe-test.env");
+// The Stripe TEST publishable key for the local verify build, from the env file outside the repo
+// (the server's own `up --provider stripe` reads the secret key from the same file). The value is
+// returned to the caller and goes only into the vite build as VITE_STRIPE_PUBLISHABLE_KEY: it is
+// never printed, logged or put in an error, a record or the evidence.
+export function readStripePublishableKey(file = STRIPE_ENV_FILE()) {
+    if (!existsSync(file))
+        throw new VerifyError(
+            "The Stripe test key file does not exist.",
+            "Create ~/.config/hollow-hall/stripe-test.env (STRIPE_PUBLISHABLE_KEY=...) or set STRIPE_ENV_FILE.",
+        );
+    const line = readFileSync(file, "utf8")
+        .split("\n")
+        .find((l) => l.startsWith("STRIPE_PUBLISHABLE_KEY="));
+    const key = line
+        ?.slice("STRIPE_PUBLISHABLE_KEY=".length)
+        .trim()
+        .replace(/^["']|["']$/g, "");
+    if (!key) throw new VerifyError("STRIPE_PUBLISHABLE_KEY is not set in the Stripe env file.");
+    if (!/^pk_test_[A-Za-z0-9_]+$/.test(key))
+        throw new VerifyError(
+            "STRIPE_PUBLISHABLE_KEY is not a Stripe test key (pk_test_).",
+            "Only test keys are used here.",
+        );
+    return key;
+}
+// The environment of `vite build`: mocks on/off, the API base, and the Stripe key ONLY for a
+// Stripe build. Every other build gets an empty key, so one in the shell never reaches dist/.
+export function buildEnv(runtime, readKey = readStripePublishableKey) {
+    return {
+        VITE_USE_MOCKS: runtime.mocks === "on" ? "true" : "false",
+        VITE_API_URL: "/api",
+        VITE_STRIPE_PUBLISHABLE_KEY: providerOf(runtime) === "stripe" ? readKey() : "",
+    };
 }
 export function localApi(value) {
     let url;
@@ -64,7 +118,7 @@ export function serverCommand(dir, args, env = {}) {
         );
     }
 }
-export async function startServer(instance) {
+export async function startServer(instance, provider = "fake") {
     const dir = serverDir();
     if (!existsSync(join(dir, "scripts/verify/stack.mjs")))
         throw new VerifyError("HH_SERVER_DIR has no server verify stack.");
@@ -88,7 +142,7 @@ export async function startServer(instance) {
     const ownedServer = { dir, release };
     const state = instance.read();
     instance.write({ ...state, ownedServer });
-    serverCommand(dir, ["up"]);
+    serverCommand(dir, ["up", ...(provider === "stripe" ? ["--provider", "stripe"] : [])]);
     const server = readJson(join(dir, ".verify/state.json"));
     ownedServer.pid = server.processes.app.pid;
     instance.write({ ...instance.read(), ownedServer });
@@ -136,7 +190,13 @@ export function realUsers(dir = serverDir()) {
     return users;
 }
 export function checkBuild(build, runtime, revision, dist) {
-    if (build.mocks !== runtime.mocks || build.dist !== dist || build.revision !== revision) {
+    if (
+        build.mocks !== runtime.mocks ||
+        // A record from before the provider existed: mocks off meant the fake provider.
+        (build.provider ?? (build.mocks === "off" ? "fake" : null)) !== providerOf(runtime) ||
+        build.dist !== dist ||
+        build.revision !== revision
+    ) {
         throw new VerifyError(
             "Verify build mode, source or dist changed; rebuild without --no-build.",
         );
