@@ -1,5 +1,5 @@
 import { AxiosError } from "axios";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Real-API transport (VITE_USE_MOCKS=false) against a test double of the server's HTTP layer
 // (hollow-hall-server v1.3.0, /holds). The double copies the order rule: the quantities of all
@@ -369,6 +369,19 @@ describe("order limit over the real transport", () => {
         expect((await app.updateHold(hold.id, lines(["ga", 4]))).qty).toBe(4);
     });
 });
+
+// The first page test used to pay the cold load of the checkout page and its libraries, which on
+// a slow machine with an empty transform cache went past the 5 s test limit. Load them once first.
+beforeAll(async () => {
+    await Promise.all([
+        import("@vue/test-utils"),
+        import("pinia"),
+        import("vue-router"),
+        import("../src/router/index.js"),
+        import("../src/router/guards.js"),
+        import("../src/pages/account/CheckoutPage.vue"),
+    ]);
+}, 60_000);
 
 describe("checkout page over the real transport", () => {
     it("sends one POST with 6 tickets and shows the Max 6 line", async () => {
