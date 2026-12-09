@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { api } from "../src/api.js";
 import { mockEvents } from "../src/mocks/events.js";
+import { manilaYYMMDD } from "../src/mocks/refs.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { resetEnvironment } from "./helpers.js";
 
@@ -30,26 +31,60 @@ describe("POST /enquiries", () => {
         expect(await status(api.post("/enquiries", body))).toBe(401);
     });
 
-    it("answers 201 with a reference like HHE-260418-0093", async () => {
+    it("answers 201 with the date made in the reference and the stored mobile", async () => {
         await signIn();
         const { status: code, data } = await api.post("/enquiries", body);
         expect(code).toBe(201);
-        expect(data.enquiry.ref).toMatch(/^HHE-\d{6}-\d{4}$/);
-        expect(data.enquiry.ref.endsWith("-0093")).toBe(true);
+        expect(data.enquiry.ref).toMatch(/^HHE-\d{6}-\d{4,}$/);
+        expect(data.enquiry.ref.slice(4, 10)).toBe(manilaYYMMDD(new Date()));
         expect(data.enquiry).toMatchObject({
             partySize: 6,
             occasion: "company",
             company: "Masing Studio",
+            mobile: "+639175550142",
+            notes: "",
             status: "new",
             tierName: "Skybox",
+            replies: [],
         });
     });
 
-    it("counts up from one enquiry to the next", async () => {
+    it("stores blank company and notes as empty text", async () => {
         await signIn();
-        await api.post("/enquiries", body);
-        const { data } = await api.post("/enquiries", body);
-        expect(data.enquiry.ref.endsWith("-0094")).toBe(true);
+        const { data } = await api.post("/enquiries", { ...body, company: "  ", notes: undefined });
+        expect(data.enquiry).toMatchObject({ company: "", notes: "" });
+    });
+
+    it("counts up from one enquiry to the next, never reusing a reference", async () => {
+        await signIn();
+        const first = (await api.post("/enquiries", body)).data.enquiry.ref;
+        const second = (await api.post("/enquiries", body)).data.enquiry.ref;
+        expect(Number(second.split("-")[2])).toBe(Number(first.split("-")[2]) + 1);
+    });
+
+    it("answers 422 with the server's message when the party is over the box size", async () => {
+        await signIn();
+        let error;
+        try {
+            await api.post("/enquiries", { ...body, partySize: 7 });
+        } catch (e) {
+            error = e;
+        }
+        expect(error.response.status).toBe(422);
+        expect(error.response.data.errors.partySize).toBe("Choose between 1 and 6 guests.");
+    });
+
+    it("says the server's text for a bad mobile number", async () => {
+        await signIn();
+        let error;
+        try {
+            await api.post("/enquiries", { ...body, mobile: "+1 202 555 0142" });
+        } catch (e) {
+            error = e;
+        }
+        expect(error.response.data.errors.mobile).toBe(
+            "Enter a Philippine mobile number, for example 0917 555 0142.",
+        );
     });
 
     it("answers 404 for an unknown event and 409 for a normal tier", async () => {
@@ -87,12 +122,12 @@ describe("POST /enquiries", () => {
         expect(sessionStorage.getItem("hh-mock-holds")).toBeNull();
     });
 
-    it("starts the numbering again after a reset", async () => {
+    it("forgets the new enquiries after a reset", async () => {
         await signIn();
-        await api.post("/enquiries", body);
+        const first = (await api.post("/enquiries", body)).data.enquiry.ref;
         resetEnvironment();
         await signIn();
-        const { data } = await api.post("/enquiries", body);
-        expect(data.enquiry.ref.endsWith("-0093")).toBe(true);
+        const again = (await api.post("/enquiries", body)).data.enquiry.ref;
+        expect(again).toBe(first);
     });
 });

@@ -3,18 +3,16 @@
 //
 // The organiser inbox (EBS-18) reads and answers them from here too.
 //
-// TODO(EBS-17): paths, field names and the enquiry shape are guesses until the backend
-// exists.
+// Matches hollow-hall-server v1.3.0 (POST /enquiries): mobile stored as +639XXXXXXXXX, blank
+// company/notes stored as "", the reference allocated here the way the server does.
+//
 // TODO(EBS-18): the inbox paths and shapes are guesses too, and a reply is not really sent
 // to the buyer.
-import { enquiryRef, validateEnquiry } from "../mods/enquiries/lib/enquiry.js";
+import { enquiryRef, normalizePhMobile, validateEnquiry } from "../mods/enquiries/lib/enquiry.js";
 import { validateReply } from "../mods/admin-enquiries/lib/adminEnquiries.js";
 import { paginate } from "../mods/events/lib/eventSearch.js";
 import { mockEvents } from "./events.js";
-
-// The seeded enquiries end in 0079-0092. A new one counts on from 0093, like the ticket's
-// example, whatever else happened to the seed.
-const FIRST_NEW_SEQ = 93;
+import { nextRef } from "./refs.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -110,7 +108,6 @@ const SEEDS = [
 ];
 
 let enquiries = [];
-let nextSeq = FIRST_NEW_SEQ;
 
 function seed() {
     const now = Date.now();
@@ -126,7 +123,7 @@ function seed() {
                 partySize,
                 occasion,
                 company: "",
-                mobile,
+                mobile: normalizePhMobile(mobile) ?? "",
                 notes,
                 newsOptIn: false,
                 status: replied ? "replied" : "new",
@@ -150,7 +147,6 @@ function seed() {
 
 export function resetEnquiries() {
     enquiries = seed();
-    nextSeq = FIRST_NEW_SEQ;
 }
 
 resetEnquiries();
@@ -170,16 +166,21 @@ export function createEnquiry(body, user) {
         return [422, { message: "Check the highlighted fields.", errors }];
     }
 
-    const madeAt = new Date().toISOString();
+    const now = new Date();
+    const madeAt = now.toISOString();
     const enquiry = {
-        ref: enquiryRef(madeAt, nextSeq++),
+        ref: nextRef(
+            "HHE",
+            enquiries.map((e) => e.ref),
+            now,
+        ),
         eventId: event.id,
         tierId: tier.id,
         tierName: tier.name,
         partySize: Number(body.partySize),
         occasion: body.occasion,
         company: String(body.company ?? "").trim(),
-        mobile: String(body.mobile ?? "").trim(),
+        mobile: normalizePhMobile(body.mobile),
         notes: String(body.notes ?? "").trim(),
         newsOptIn: body.newsOptIn === true,
         status: "new",

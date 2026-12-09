@@ -15,8 +15,7 @@
     });
     const steps = computed(() => [
         `Live Nation PH checks availability for ${formatDate(props.event.startsAt)}.`,
-        `They email ${props.enquiry.email} with the final price, usually within 2 working days.`,
-        "If you accept, you pay with GCash, Maya or card from a secure link. The box is yours once paid.",
+        `They reply by email to ${props.enquiry.email}, usually within 2 working days.`,
     ]);
 </script>
 
@@ -28,6 +27,9 @@
         <h1 class="display hollow sent-title">We’ll be in touch</h1>
         <p class="mono sent-ref" data-test="enquiry-ref">
             REF {{ enquiry.ref }} · {{ enquiry.tierName.toUpperCase() }} · {{ guests }}
+        </p>
+        <p v-if="enquiry.mobile" class="mono sent-mobile" data-test="enquiry-mobile">
+            MOBILE {{ enquiry.mobile }}
         </p>
 
         <h2 class="label sent-next">What happens next /</h2>
@@ -71,10 +73,16 @@
         line-height: 0.95;
     }
     .sent-ref {
-        margin: 0 0 32px;
+        margin: 0 0 8px;
         color: var(--ah-white);
         font-size: 1rem;
         text-transform: uppercase;
+        overflow-wrap: anywhere;
+    }
+    .sent-mobile {
+        margin: 0 0 32px;
+        color: var(--ah-bone);
+        font-size: 1rem;
         overflow-wrap: anywhere;
     }
     .sent-next {

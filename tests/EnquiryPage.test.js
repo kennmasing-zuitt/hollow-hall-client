@@ -204,6 +204,49 @@ describe("EnquiryPage send", () => {
         expect(wrapper.text()).toContain("No payment taken · Nothing reserved yet");
         expect(wrapper.text()).toContain(mockUsers[0].email);
         expect(wrapper.find("form").exists()).toBe(false);
+        // The mobile is shown as the server stores it, not as typed.
+        expect(wrapper.get("[data-test=enquiry-mobile]").text()).toBe("MOBILE +639175550142");
+    });
+
+    it("says the organiser replies by email, with no hold, deadline or payment link", async () => {
+        const { wrapper } = await open();
+        expect(wrapper.get(".enquiry-foot").text()).toBe(
+            "Sending this does not reserve a box or take payment. The organiser replies to you by email.",
+        );
+        await send(wrapper);
+        const steps = wrapper.findAll(".sent-step").map((step) => step.text());
+        expect(steps).toHaveLength(2);
+        expect(steps[0]).toContain("checks availability for");
+        expect(steps[1]).toBe(
+            `02They reply by email to ${mockUsers[0].email}, usually within 2 working days.`,
+        );
+        expect(wrapper.text()).not.toMatch(/48|payment link|secure link|hold a box/i);
+        expect(wrapper.text()).not.toMatch(/email (was )?sent/i);
+    });
+
+    it("sends once for two submits in the same tick and shows no toast", async () => {
+        const { wrapper } = await open();
+        const form = wrapper.get("form").element;
+        form.dispatchEvent(new Event("submit", { cancelable: true }));
+        form.dispatchEvent(new Event("submit", { cancelable: true }));
+        await flushPromises();
+        expect(posts("/enquiries")).toHaveLength(1);
+        expect(wrapper.find("[data-test=enquiry-ref]").exists()).toBe(true);
+    });
+
+    it("shows the rate-limit message under the button and keeps the form", async () => {
+        const { wrapper } = await open();
+        api.post.mockRejectedValueOnce({
+            response: {
+                status: 429,
+                data: { message: "Too many enquiries. Try again in an hour." },
+            },
+        });
+        await send(wrapper);
+        expect(wrapper.get("[role=alert]").text()).toBe(
+            "Too many enquiries. Try again in an hour.",
+        );
+        expect(wrapper.find("form").exists()).toBe(true);
     });
 
     it("sends the news opt-in only when ticked", async () => {

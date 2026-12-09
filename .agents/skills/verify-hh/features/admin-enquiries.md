@@ -26,3 +26,4 @@ npm run verify -- shot /admin/enquiries --width 390,1440
 ## Gotchas
 
 - Enquiry refs are generated; read one from the list (`flow tour` does).
+- A new buyer enquiry (EBS-95) shows up here with status New and no reply: submitting sends no email. `flow real-enquiry` reads the list and detail as admin and finds the ref on this page.

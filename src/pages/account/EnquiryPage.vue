@@ -7,8 +7,8 @@
     import EmptyState from "../../components/ui/EmptyState.vue";
     import ErrorState from "../../components/ui/ErrorState.vue";
     import LoadingState from "../../components/ui/LoadingState.vue";
-    import { notify } from "../../lib/notify.js";
     import { sendEnquiry } from "../../mods/enquiries/enquiries.api.js";
+    import { normalizePhMobile } from "../../mods/enquiries/lib/enquiry.js";
     import { fetchEvent } from "../../mods/events/events.api.js";
     import { getProfile } from "../../mods/account/account.api.js";
     import { useAuthStore } from "../../mods/auth/auth.store.js";
@@ -24,6 +24,7 @@
     const mobile = ref("");
     const errors = ref({});
     const busy = ref(false);
+    const formError = ref("");
     const sent = ref(null);
 
     const eventId = computed(() => String(route.params.id));
@@ -37,6 +38,8 @@
     // Only the latest request may change the page.
     let requestId = 0;
     let alive = true;
+    // Set before the first await, so a double click or Enter plus click makes one request.
+    let sending = false;
     onBeforeUnmount(() => {
         alive = false;
     });
@@ -46,6 +49,10 @@
         state.value = "loading";
         sent.value = null;
         errors.value = {};
+        formError.value = "";
+        // A send for the page we are leaving is ignored when it answers: free the new form.
+        sending = false;
+        busy.value = false;
         try {
             const data = await fetchEvent(eventId.value);
             if (!alive || id !== requestId) return;
@@ -62,7 +69,9 @@
         // The saved mobile number is a nice-to-have: the form works without it.
         try {
             const profile = await getProfile();
-            if (alive && id === requestId) mobile.value = profile?.mobile ?? "";
+            // Stored form (+639XXXXXXXXX) when it is a valid number, else as saved.
+            const saved = profile?.mobile ?? "";
+            if (alive && id === requestId) mobile.value = normalizePhMobile(saved) ?? saved;
         } catch {
             // The field stays empty.
         }
@@ -70,29 +79,52 @@
 
     watch(() => [route.params.id, route.params.tierId], load, { immediate: true });
 
+    // The sent screen shows only after the server answers 201 with a reference. No toast, and
+    // nothing local, ever stands in for it. 401 is handled by the API client (src/api.js), which
+    // also retries a CSRF 403 once.
     async function send(values) {
-        if (busy.value) return;
+        if (sending || !tier.value) return;
+        sending = true;
+        const id = requestId;
         busy.value = true;
         errors.value = {};
+        formError.value = "";
         try {
-            sent.value = await sendEnquiry({
+            const enquiry = await sendEnquiry({
                 eventId: eventId.value,
                 tierId: tier.value.id,
                 ...values,
             });
+            if (!alive || id !== requestId) return;
+            if (!enquiry?.ref) {
+                formError.value = "We could not send your enquiry. Try again.";
+                return;
+            }
+            sent.value = enquiry;
             state.value = "sent";
         } catch (error) {
-            // 401 is handled by the API client.
+            if (!alive || id !== requestId) return;
             const status = error.response?.status;
-            if (status === 422 && error.response.data?.errors) {
-                errors.value = error.response.data.errors;
+            const data = error.response?.data;
+            if (status === 422) {
+                const fields = data?.errors;
+                if (fields && typeof fields === "object" && Object.keys(fields).length) {
+                    errors.value = fields;
+                } else {
+                    formError.value = data?.message || "Check your enquiry and try again.";
+                }
+            } else if (status === 429) {
+                formError.value = data?.message || "Too many enquiries. Try again in an hour.";
             } else if (status === 409 || status === 404) {
                 state.value = "missing";
             } else if (status !== 401) {
-                notify().error("We could not send your enquiry. Try again.");
+                formError.value = "We could not send your enquiry. Try again.";
             }
         } finally {
-            busy.value = false;
+            if (id === requestId) {
+                sending = false;
+                busy.value = false;
+            }
         }
     }
 
@@ -152,6 +184,7 @@
                     :initial-mobile="mobile"
                     :errors="errors"
                     :busy="busy"
+                    :form-error="formError"
                     @submit="send"
                     @not-you="notYou"
                 />
