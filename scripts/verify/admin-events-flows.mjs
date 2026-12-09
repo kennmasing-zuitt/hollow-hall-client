@@ -79,6 +79,13 @@ export function adminEventsFlows(k) {
 
             await setValue(page, "#event-headliner", "x".repeat(81));
             await saveDraft(page);
+            // Wait for the mock's 422 to render: right after Save draft the field error may not be there yet.
+            await page
+                .until(
+                    `document.querySelector(".field-error")?.innerText.trim()`,
+                    "the headliner field error",
+                )
+                .catch(() => {});
             const refused = await textOf(page, ".field-error");
             files.push(...(await shot("admin-events-refused")));
             check(
