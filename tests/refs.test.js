@@ -81,6 +81,43 @@ describe("mock booking references", () => {
     });
 });
 
+describe("refs on the organiser Bookings list", () => {
+    const signInAdmin = () =>
+        api.post("/auth/sign-in", { email: mockUsers[1].email, password: MOCK_PASSWORD });
+    const everyRow = async () => {
+        const rows = [];
+        for (let page = 1, last = 1; page <= last; page += 1) {
+            const { data } = await api.get("/admin/bookings", { params: { date: "all", page } });
+            last = data.totalPages;
+            rows.push(...data.items);
+        }
+        return rows;
+    };
+
+    it("shows only HHB- references, the ones the mock server made", async () => {
+        await signInAdmin();
+        const rows = await everyRow();
+        expect(rows.length).toBeGreaterThan(20);
+        for (const row of rows) expect(row.ref).toMatch(REF.booking);
+    });
+
+    it("lists a 5-digit counter and opens it by the same reference, read after read", async () => {
+        await signInAdmin();
+        const made = createBooking({ hold, userId: mockUsers[0].id });
+        expect(made.ref).toMatch(REF.booking);
+        // A booking past 9999 for the day: the stored object is the mock "database" row.
+        made.ref = made.ref.replace(/-\d+$/, "-10001");
+        expect(made.ref).toMatch(REF.booking);
+
+        const rows = await everyRow();
+        expect(rows.map((row) => row.ref)).toContain(made.ref);
+        const first = await api.get(`/admin/bookings/${made.ref}`);
+        const second = await api.get(`/admin/bookings/${made.ref}`);
+        expect(first.data.booking.ref).toBe(made.ref);
+        expect(second.data.booking.ref).toBe(made.ref);
+    });
+});
+
 describe("mock enquiry references", () => {
     it("are HHE-<day it was made in Manila>-<seq>", () => {
         expect(enquiryRef("2026-12-09T23:30:00Z", 93)).toBe("HHE-261210-0093");

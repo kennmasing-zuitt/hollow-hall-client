@@ -28,4 +28,14 @@ describe("AdminSegmentToggle", () => {
         await wrapper.findAll("button")[1].trigger("click");
         expect(wrapper.emitted("update:modelValue")).toEqual([["attendees"]]);
     });
+
+    it("disables an option that says so and never reports it", async () => {
+        const options = [OPTIONS[0], { ...OPTIONS[1], disabled: true }];
+        const wrapper = mount(AdminSegmentToggle, { props: { modelValue: "buyers", options } });
+        const [buyers, attendees] = wrapper.findAll("button");
+        expect(attendees.attributes("disabled")).toBeDefined();
+        expect(buyers.attributes("disabled")).toBeUndefined();
+        await attendees.trigger("click");
+        expect(wrapper.emitted("update:modelValue")).toBeUndefined();
+    });
 });

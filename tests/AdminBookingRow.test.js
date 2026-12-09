@@ -14,6 +14,17 @@ const booking = (extra = {}) => ({
     email: "andrea.s@example.com",
     event: { id: "7", title: "SB19 · Wakas at Simula" },
     tier: { name: "VIP", vip: true },
+    items: [
+        {
+            tierId: "b",
+            name: "VIP",
+            type: "vip",
+            qty: 2,
+            unitPrice: 12500,
+            lineTotal: 25000,
+            inclusions: [],
+        },
+    ],
     qty: 2,
     total: 25000,
     createdAt: "2026-04-01T20:58:00+08:00",
@@ -24,10 +35,7 @@ async function show(item, props = {}) {
     const stub = { template: "<div />" };
     const router = createRouter({
         history: createMemoryHistory(),
-        routes: [
-            { path: "/admin/bookings/:ref", name: "AdminBookingDetail", component: stub },
-            { path: "/admin/enquiries/:ref", name: "AdminEnquiryDetail", component: stub },
-        ],
+        routes: [{ path: "/admin/bookings/:ref", name: "AdminBookingDetail", component: stub }],
     });
     router.push("/admin/bookings/x");
     await router.isReady();
@@ -48,7 +56,7 @@ describe("AdminBookingRow", () => {
         expect(text(wrapper, "email")).toBe("andrea.s@example.com");
         expect(text(wrapper, "event")).toBe("SB19 · Wakas at Simula");
         expect(text(wrapper, "booked")).toBe("APR 1 · 20:58");
-        expect(text(wrapper, "tickets")).toBe("2 × VIP");
+        expect(text(wrapper, "tickets")).toBe("2× VIP");
         expect(text(wrapper, "total")).toBe("₱25,000");
         expect(text(wrapper, "status")).toBe("Confirmed");
     });
@@ -60,36 +68,38 @@ describe("AdminBookingRow", () => {
         expect(link.attributes("data-ref")).toBe("HHB-260418-0730");
     });
 
-    it("shows guests and On request for an enquiry, and links to the enquiry", async () => {
+    it("writes one part per tier for a booking with two tiers", async () => {
+        const line = (name, type, qty) => ({
+            tierId: name,
+            name,
+            type,
+            qty,
+            unitPrice: 1,
+            lineTotal: qty,
+        });
         const wrapper = await show(
             booking({
-                ref: "HHE-260418-0093",
-                status: "enquiry",
-                tier: { name: "Skybox", vip: true },
-                qty: 6,
-                total: 0,
+                tier: { name: "General admission", vip: false },
+                items: [line("General admission", "ga", 2), line("VIP standing", "vip", 1)],
+                qty: 3,
             }),
-            { query: { status: "enquiry" } },
         );
-        expect(text(wrapper, "tickets")).toBe("6 guests");
-        expect(text(wrapper, "total")).toBe("On request");
-        expect(wrapper.get("a").attributes("href")).toBe("/admin/enquiries/HHE-260418-0093");
+        expect(text(wrapper, "tickets")).toBe("2× GA, 1× VIP");
     });
 
-    it("says one guest for a party of one", async () => {
-        const one = await show(booking({ status: "enquiry", qty: 1 }));
-        expect(text(one, "tickets")).toBe("1 guest");
+    it("has no enquiry look: every row links to its booking", async () => {
+        const wrapper = await show(booking({ ref: "HHB-260418-0731" }));
+        expect(wrapper.get("a").attributes("href")).toBe("/admin/bookings/HHB-260418-0731");
+        expect(wrapper.text()).not.toContain("On request");
+    });
+
+    it("keeps a 5-digit counter as a booking link", async () => {
+        const wrapper = await show(booking({ ref: "HHB-261202-10001" }));
+        expect(wrapper.get("a").attributes("href")).toBe("/admin/bookings/HHB-261202-10001");
     });
 
     it("gives each status its own class", async () => {
-        for (const status of [
-            "message",
-            "confirmed",
-            "enquiry",
-            "pending",
-            "failed",
-            "cancelled",
-        ]) {
+        for (const status of ["confirmed", "pending", "failed", "cancelled"]) {
             const wrapper = await show(booking({ status }));
             expect(wrapper.get("[data-test=row-status]").classes()).toContain(`is-${status}`);
         }
@@ -101,9 +111,7 @@ describe("BookingStatusLabel", () => {
 
     it("names every status and always has a dot", () => {
         const names = {
-            message: "Message",
             confirmed: "Confirmed",
-            enquiry: "Enquiry",
             pending: "Pending",
             failed: "Failed",
             cancelled: "Cancelled",

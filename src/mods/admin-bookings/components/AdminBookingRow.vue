@@ -1,7 +1,6 @@
 <script setup>
     // One booking in the organiser list. The whole row is a link to its details, so it works
     // with a keyboard and a screen reader. Wide screens show a table row; narrow screens stack it.
-    // A Skybox enquiry is not a booking: it shows guests and "On request" and opens the enquiry.
     import { computed } from "vue";
     import { RouterLink } from "vue-router";
     import BookingStatusLabel from "./BookingStatusLabel.vue";
@@ -14,27 +13,13 @@
         query: { type: Object, default: () => ({}) },
     });
 
-    const isEnquiry = computed(() => props.booking.status === "enquiry");
-
-    // TODO(EBS-46): the mock inbox does not hold this sample enquiry, so its page says not found.
-    const to = computed(() =>
-        isEnquiry.value
-            ? { name: "AdminEnquiryDetail", params: { ref: props.booking.ref } }
-            : {
-                  name: "AdminBookingDetail",
-                  params: { ref: props.booking.ref },
-                  query: props.query,
-              },
-    );
-    const tickets = computed(() =>
-        isEnquiry.value
-            ? `${props.booking.qty} ${props.booking.qty === 1 ? "guest" : "guests"}`
-            : ticketsLabel(props.booking.qty, props.booking.tier),
-    );
-    const total = computed(() => {
-        if (isEnquiry.value) return "On request";
-        return formatPrice(props.booking.total);
-    });
+    const to = computed(() => ({
+        name: "AdminBookingDetail",
+        params: { ref: props.booking.ref },
+        query: props.query,
+    }));
+    const tickets = computed(() => ticketsLabel(props.booking));
+    const total = computed(() => formatPrice(props.booking.total));
 </script>
 
 <template>

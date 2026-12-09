@@ -1,6 +1,6 @@
 <script setup>
     // BUYERS / ATTENDEES (Figma 80-2463): two joined buttons, the active one filled bone.
-    // `options` is [{ key, label }]. The parent owns the selection (v-model).
+    // `options` is [{ key, label, disabled? }]. The parent owns the selection (v-model).
     defineProps({
         modelValue: { type: String, required: true },
         options: { type: Array, required: true },
@@ -18,6 +18,7 @@
             class="label segment-item"
             :class="{ 'is-active': option.key === modelValue }"
             :aria-pressed="option.key === modelValue"
+            :disabled="option.disabled || undefined"
             @click="$emit('update:modelValue', option.key)"
         >
             {{ option.label }}
@@ -39,8 +40,12 @@
         color: var(--ah-bone);
         white-space: nowrap;
     }
-    .segment-item:hover {
+    .segment-item:hover:not(:disabled) {
         color: var(--ah-signal);
+    }
+    .segment-item:disabled {
+        color: var(--ah-ash);
+        cursor: not-allowed;
     }
     .segment-item.is-active {
         background: var(--ah-bone);

@@ -4,12 +4,14 @@
     import { computed } from "vue";
     import BookingStatusLabel from "./BookingStatusLabel.vue";
     import { formatDateTime, formatPrice } from "../../../lib/format.js";
+    import { ticketLines } from "../lib/adminBookings.js";
 
     const props = defineProps({
         booking: { type: Object, required: true },
     });
 
-    const tickets = computed(() => `${props.booking.qty} × ${props.booking.tier.name}`);
+    // One line per tier: "2 × General admission · ₱2,500 each · ₱5,000".
+    const tickets = computed(() => ticketLines(props.booking));
     const paid = computed(() => {
         const { payment, total } = props.booking;
         const parts = [formatPrice(total), payment.method, `ref ${payment.ref}`];
@@ -36,7 +38,6 @@
         { key: "email", label: "Email", value: props.booking.email },
         { key: "event", label: "Event", value: props.booking.event.title },
         { key: "date", label: "Date", value: formatDateTime(props.booking.event.startsAt) },
-        { key: "tickets", label: "Tickets", value: tickets.value },
         {
             key: "paid",
             label: props.booking.payment.verifiedAt ? "Paid" : "Payment",
@@ -51,10 +52,24 @@
         <BookingStatusLabel :status="booking.status" data-test="details-status" />
 
         <dl class="details-list">
-            <div v-for="fact in facts" :key="fact.key" class="details-row">
-                <dt class="label">{{ fact.label }}</dt>
-                <dd class="mono" :data-test="`details-${fact.key}`">{{ fact.value }}</dd>
-            </div>
+            <template v-for="fact in facts" :key="fact.key">
+                <div class="details-row">
+                    <dt class="label">{{ fact.label }}</dt>
+                    <dd class="mono" :data-test="`details-${fact.key}`">{{ fact.value }}</dd>
+                </div>
+                <div v-if="fact.key === 'date'" class="details-row">
+                    <dt class="label">Tickets</dt>
+                    <dd class="mono" data-test="details-tickets">
+                        <span
+                            v-for="(line, index) in tickets"
+                            :key="index"
+                            class="ticket-line"
+                            data-test="details-ticket-line"
+                            >{{ line }}</span
+                        >
+                    </dd>
+                </div>
+            </template>
         </dl>
 
         <section class="details-history" aria-labelledby="history-title">
@@ -95,6 +110,9 @@
         color: var(--ah-bone);
         text-align: right;
         overflow-wrap: anywhere;
+    }
+    .ticket-line {
+        display: block;
     }
     .details-history h2 {
         margin: 0 0 12px;

@@ -1,21 +1,18 @@
 <script setup>
-    // Organiser: every booking of every buyer. Search and filter, then open one for details.
-    // The address holds the search, filters and the open booking: /admin/bookings and
+    // Organiser: every booking of every buyer. Filter, then open one for details.
+    // The address holds the filters, the page and the open booking: /admin/bookings and
     // /admin/bookings/:ref. Details open in a drawer on wide screens and full screen on narrow
-    // ones. Reading only: no refunds or messages here.
-    // Figma (EBS-46): no page numbers. The list shows the first page only (5 rows on a phone),
-    // under "N OF <all time> · NEWEST FIRST", with what needs a reply under the table.
-    // TODO(EBS-46): the list shows page 1 only until the design says how to reach older bookings.
-    // A `page` in an old link is still read, and dropped on the next change.
+    // ones. Reading only: no refunds or messages here. The server (v1.3.0) sends 12 a page, newest
+    // first, under "N OF <all time> · NEWEST FIRST". It has no text search (TODO EBS-64 there).
     import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
     import AdminBookingDetails from "../../mods/admin-bookings/components/AdminBookingDetails.vue";
     import AdminBookingDrawer from "../../components/ui/AdminBookingDrawer.vue";
     import AdminBookingFilters from "../../mods/admin-bookings/components/AdminBookingFilters.vue";
     import AdminBookingRow from "../../mods/admin-bookings/components/AdminBookingRow.vue";
-    import AdminBookingsNote from "../../mods/admin-bookings/components/AdminBookingsNote.vue";
     import EmptyState from "../../components/ui/EmptyState.vue";
     import ErrorState from "../../components/ui/ErrorState.vue";
+    import ListPagination from "../../components/ui/ListPagination.vue";
     import LoadingState from "../../components/ui/LoadingState.vue";
     import { notify } from "../../lib/notify.js";
     import {
@@ -26,20 +23,20 @@
     import {
         bookingsCsvFilename,
         countLabel,
-        needsReplyNote,
         parseBookingsQuery,
+        refusalText,
         toBookingsParams,
         toBookingsQuery,
+        toExportParams,
     } from "../../mods/admin-bookings/lib/adminBookings.js";
+    import { errorKind, serverMessage } from "../../mods/admin-events/lib/serverErrors.js";
     import { downloadText } from "../../lib/download.js";
     import { useMediaQuery } from "../../lib/useMediaQuery.js";
-
-    const SEARCH_DELAY_MS = 300;
 
     const route = useRoute();
     const router = useRouter();
 
-    // The search, the filters and the page live in the address.
+    // The filters and the page live in the address.
     const state = computed(() => parseBookingsQuery(route.query));
     const query = computed(() => toBookingsQuery(state.value));
     const stateKey = computed(() => JSON.stringify(query.value));
@@ -47,7 +44,9 @@
 
     // ---- The list ----------------------------------------------------------------------
 
-    const status = ref("loading"); // loading | ready | error
+    const status = ref("loading"); // loading | ready | error | refused
+    // The server's own sentence for a 422 or 403 on the list (no retry helps).
+    const refusal = ref("");
     const result = ref({
         items: [],
         page: 1,
@@ -55,9 +54,8 @@
         total: 0,
         events: [],
         allTotal: 0,
-        needsReply: { message: 0, enquiry: 0 },
     });
-    // The first answer has arrived. After that, searching keeps the tools on screen.
+    // The first answer has arrived. After that, a filter change keeps the tools on screen.
     const loaded = ref(false);
 
     // Only the latest request may change the page.
@@ -73,10 +71,19 @@
             if (!alive || id !== requestId) return;
             result.value = data;
             loaded.value = true;
+            refusal.value = "";
             status.value = "ready";
-        } catch {
+        } catch (error) {
             if (!alive || id !== requestId) return;
-            status.value = "error";
+            // A 401 already sent the user to sign in (api.js).
+            const kind = errorKind(error);
+            refusal.value =
+                kind === "invalid"
+                    ? refusalText(error)
+                    : kind === "forbidden"
+                      ? serverMessage(error)
+                      : "";
+            status.value = refusal.value ? "refused" : "error";
         }
     }
 
@@ -96,90 +103,41 @@
         router.replace({ name: route.name, params: route.params, query: wanted });
     }
 
-    // Search: the box keeps its own text; the address follows 300 ms after typing stops.
-    const searchText = ref(state.value.q);
-    let timer = null;
-    const clearTimer = () => {
-        clearTimeout(timer);
-        timer = null;
-    };
-    watch(searchText, () => {
-        clearTimer();
-        if (searchText.value.trim() === state.value.q) return;
-        timer = setTimeout(
-            () => go({ ...state.value, q: searchText.value, page: 1 }),
-            SEARCH_DELAY_MS,
-        );
-    });
-    // Back/forward or Clear changed the address: show its text.
-    watch(
-        () => state.value.q,
-        (q) => {
-            if (q !== searchText.value.trim()) {
-                clearTimer();
-                searchText.value = q;
-            }
-        },
-    );
     onBeforeUnmount(() => {
         alive = false;
-        clearTimer();
     });
 
-    const setFilter = (change) => go({ ...state.value, q: searchText.value, ...change, page: 1 });
+    const setFilter = (change) => go({ ...state.value, ...change, page: 1 });
     function clearAll() {
-        searchText.value = "";
-        clearTimer();
         // "Any time", not the default week: an empty week would leave the same empty list.
         go({ date: "all" });
     }
 
-    // Buyers or Attendees. TODO(EBS-46): the mock has no attendees, so the list stays on buyers.
-    const mode = ref("buyers");
-
     // No bookings at all (not just none that match): the API says so, whatever the filters are.
     const isEmpty = computed(() => status.value === "ready" && result.value.allTotal === 0);
-    // A phone shows the 5 newest (Figma 103-3873).
+    // How many bookings match the filters, out of every booking ever made.
+    const count = computed(() => countLabel(result.value.total, result.value.allTotal));
+    const noMatchMessage = "No booking matches these filters. Try another date or status.";
     const isNarrow = useMediaQuery("(max-width: 767.98px)");
-    const PHONE_ROWS = 5;
-    const shownRows = computed(() =>
-        isNarrow.value ? result.value.items.slice(0, PHONE_ROWS) : result.value.items,
-    );
-    const count = computed(() => countLabel(shownRows.value.length, result.value.allTotal));
-    const replyNote = computed(() => needsReplyNote(result.value.needsReply));
-
-    // TODO(EBS-46): demo-only. Search for something nothing matches, to show the no-results screen.
-    function showNoResults() {
-        clearTimer();
-        searchText.value = "zzzz";
-        go({ ...state.value, q: "zzzz", page: 1 });
-    }
-    const noMatchMessage = computed(() =>
-        state.value.q
-            ? `Nothing matches "${state.value.q}" with these filters. Check the spelling or widen the filters.`
-            : "No booking matches these filters. Try another date or status.",
-    );
 
     // ---- Export ------------------------------------------------------------------------
 
-    // The CSV holds every booking that matches the search and filters, not only this page. The
-    // search text is the live text in the box, so the file matches what the organiser typed.
+    // The CSV holds every booking that matches the filters (event, status, date), not only this
+    // page. The server builds the file; its 422 (too many bookings) is shown as it says it.
     const exporting = ref(false);
     async function exportCsv() {
         if (exporting.value) return;
         exporting.value = true;
         try {
-            const wanted = toBookingsParams({
-                ...state.value,
-                q: searchText.value,
-                page: 1,
-            });
-            const csv = await exportAdminBookings(wanted);
+            const csv = await exportAdminBookings(toExportParams(state.value));
             if (!alive) return;
             downloadText(bookingsCsvFilename(), csv);
             notify().success("CSV downloaded");
-        } catch {
-            if (alive) notify().error("We could not export the bookings. Try again.");
+        } catch (error) {
+            if (alive) {
+                const text = errorKind(error) === "invalid" ? refusalText(error) : "";
+                notify().error(text || "We could not export the bookings. Try again.");
+            }
         } finally {
             exporting.value = false;
         }
@@ -261,6 +219,11 @@
     <template v-else>
         <LoadingState v-if="status === 'loading' && !loaded" label="Loading bookings" />
         <ErrorState
+            v-else-if="status === 'refused'"
+            title="We could not load the bookings"
+            :message="refusal"
+        />
+        <ErrorState
             v-else-if="status === 'error'"
             title="We could not load the bookings"
             message="Check your connection and try again."
@@ -277,13 +240,7 @@
             <div class="label bookings-crumb">Organiser / Bookings</div>
             <h1 class="display page-title page-title--admin bookings-title">Bookings</h1>
 
-            <AdminBookingFilters
-                v-model:search="searchText"
-                v-model:mode="mode"
-                :filters="state"
-                :events="result.events"
-                @change="setFilter"
-            >
+            <AdminBookingFilters :filters="state" :events="result.events" @change="setFilter">
                 <button
                     type="button"
                     class="btn btn-outline"
@@ -298,10 +255,6 @@
                     <span data-test="bookings-count" aria-live="polite">{{ count }}</span>
                 </template>
             </AdminBookingFilters>
-            <!-- TODO(EBS-46): there is no attendees list yet. -->
-            <p v-if="mode === 'attendees'" class="visually-hidden" role="status">
-                Attendees are not available yet. The list shows buyers.
-            </p>
 
             <div v-if="result.items.length" :class="{ 'is-busy': status === 'loading' }">
                 <div class="bookings-columns label" aria-hidden="true">
@@ -315,13 +268,19 @@
                 </div>
                 <ul class="bookings-list" aria-label="Bookings">
                     <AdminBookingRow
-                        v-for="booking in shownRows"
+                        v-for="booking in result.items"
                         :key="booking.ref"
                         :booking="booking"
                         :query="query"
                     />
                 </ul>
-                <AdminBookingsNote :text="replyNote" @demo-no-results="showNoResults" />
+                <ListPagination
+                    :page="result.page"
+                    :total-pages="result.totalPages"
+                    :state="state"
+                    path="/admin/bookings"
+                    :make-query="toBookingsQuery"
+                />
             </div>
             <EmptyState
                 v-else-if="status === 'ready'"
@@ -329,7 +288,7 @@
                 :message="noMatchMessage"
             >
                 <button type="button" class="btn btn-primary" @click="clearAll">
-                    Clear search and filters
+                    Clear filters
                 </button>
             </EmptyState>
         </div>
