@@ -1,11 +1,9 @@
-// Mock "server" side of the checkout holds (EBS-10). The browser never works out the
-// deadline or the total: they are made here, like the real API will do.
+// Mock "server" side of the checkout holds (EBS-10, contract of hollow-hall-server v1.3.0). The
+// browser never works out the deadline or the total: they are made here, like the real API does.
 //
 // Holds live in this module's memory and are mirrored to sessionStorage ("hh-mock-holds"),
 // so a page reload in dev still finds them, like a real server would. This is mock server
 // memory only: app code stores nothing. resetHolds() clears both.
-//
-// TODO(EBS-10): paths, field names and the hold shape are guesses until the backend exists.
 import { isSelectable, MIN_QTY, ORDER_MAX, tierType } from "../mods/bookings/lib/booking.js";
 import { holdMinutesFor } from "../mods/checkout/lib/hold.js";
 import { mockEvents } from "./events.js";
@@ -57,7 +55,6 @@ export function inclusionsOf(tier) {
 
 // The event as the checkout page needs it: the tiers (with what is left now), the acts and the
 // gates time, so the page can show the ticket rows without a second request.
-// TODO(EBS-39): the shape of `hold.event` is a guess until the backend exists.
 function eventOf(hold) {
     const live = mockEvents.find((e) => e.id === hold.eventId);
     return {
@@ -68,10 +65,12 @@ function eventOf(hold) {
     };
 }
 
-// The hold as the client sees it: no owner, and "expired" once the deadline has passed.
+// The hold as the client sees it: no owner, no idempotency key, and "expired" once the deadline
+// has passed.
 function present(hold) {
     const rest = { ...hold };
     delete rest.userId;
+    delete rest.idempotencyKey;
     const expired = hold.status === "active" && Date.now() >= new Date(hold.expiresAt).getTime();
     return {
         ...rest,
@@ -169,8 +168,27 @@ function fill(hold, priced, event) {
     }
 }
 
+// The Idempotency-Key header is optional; a blank or over-long one is 422 (not ignored).
+const KEY_MESSAGE = "Use 1 to 100 characters.";
+
 // POST /holds { eventId, lines: [{ tierId, qty }] }  (or { eventId, tierId, qty })
-export function createHold(body, user) {
+// A repeated Idempotency-Key from the same user answers 200 with the hold made the first time.
+export function createHold(body, user, key) {
+    if (key !== undefined && key !== null) {
+        const text = String(key).trim();
+        if (!text || text.length > 100) {
+            return [
+                422,
+                {
+                    message: "Check the highlighted fields.",
+                    errors: { "Idempotency-Key": KEY_MESSAGE },
+                },
+            ];
+        }
+        const same = load().find((h) => h.userId === user.id && h.idempotencyKey === text);
+        if (same) return [200, { hold: present(same) }];
+        key = text;
+    }
     const event = mockEvents.find((e) => e.id === String(body?.eventId ?? ""));
     if (!event) return [404, { message: "Event not found." }];
 
@@ -187,7 +205,13 @@ export function createHold(body, user) {
         expiresAt: new Date(Date.now() + holdMinutes * MINUTE_MS).toISOString(),
         holdMinutes,
         event: { id: event.id, title: event.title, startsAt: event.startsAt, venue: event.venue },
-        purchaser: { name: user.name, email: user.email, mobile: user.mobile ?? "" },
+        // The mobile is the profile's, as stored (+639XXXXXXXXX); left out when there is none.
+        purchaser: {
+            name: user.name,
+            email: user.email,
+            ...(user.mobile ? { mobile: user.mobile } : {}),
+        },
+        ...(key ? { idempotencyKey: key } : {}),
     };
     fill(hold, priced, event);
     load().push(hold);
@@ -222,8 +246,9 @@ export function getHold(id, user) {
 export function releaseHold(id, user) {
     const hold = find(id, user);
     if (!hold) return [404, { message: "Hold not found." }];
-    if (present(hold).status === "active") {
-        hold.status = "released";
+    // As the server: an overdue hold ends as "expired" (not "released"), and deleting twice is safe.
+    if (hold.status === "active") {
+        hold.status = present(hold).status === "expired" ? "expired" : "released";
         save();
     }
     return [204, null];

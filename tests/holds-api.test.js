@@ -103,6 +103,73 @@ describe("POST /holds", () => {
     });
 });
 
+describe("POST /holds Idempotency-Key and purchaser mobile", () => {
+    const withKey = (body, key) =>
+        api.post("/holds", body, {
+            headers: key === undefined ? {} : { "Idempotency-Key": key },
+            validateStatus: () => true,
+        });
+
+    it("answers a repeated key from the same user with 200 and the SAME hold", async () => {
+        await signIn();
+        const first = await withKey({ eventId: "1", lines: [{ tierId: "ga", qty: 2 }] }, "k-1");
+        expect(first.status).toBe(201);
+        vi.setSystemTime(NOW.getTime() + 3 * MINUTE);
+        const second = await withKey({ eventId: "1", lines: [{ tierId: "ga", qty: 2 }] }, "k-1");
+        expect(second.status).toBe(200);
+        expect(second.data.hold.id).toBe(first.data.hold.id);
+        expect(second.data.hold.expiresAt).toBe(first.data.hold.expiresAt);
+        expect(JSON.parse(sessionStorage.getItem("hh-mock-holds"))).toHaveLength(1);
+        expect(second.data.hold).not.toHaveProperty("idempotencyKey");
+    });
+
+    it("makes a new hold for a new key, and for no key", async () => {
+        await signIn();
+        const body = { eventId: "1", lines: [{ tierId: "ga", qty: 1 }] };
+        const ids = new Set();
+        for (const key of ["k-1", "k-2", undefined, undefined]) {
+            const { status, data } = await withKey(body, key);
+            expect(status).toBe(201);
+            ids.add(data.hold.id);
+        }
+        expect(ids.size).toBe(4);
+    });
+
+    it("does not share a key between users", async () => {
+        await signIn();
+        const body = { eventId: "1", lines: [{ tierId: "ga", qty: 1 }] };
+        const mine = await withKey(body, "k-1");
+        await api.post("/auth/sign-in", { email: mockUsers[1].email, password: MOCK_PASSWORD });
+        const theirs = await withKey(body, "k-1");
+        expect(theirs.status).toBe(201);
+        expect(theirs.data.hold.id).not.toBe(mine.data.hold.id);
+    });
+
+    it("answers 422 for a blank or over-long key, as the server does", async () => {
+        await signIn();
+        const body = { eventId: "1", lines: [{ tierId: "ga", qty: 1 }] };
+        for (const key of ["   ", "x".repeat(101)]) {
+            const { status, data } = await withKey(body, key);
+            expect(status).toBe(422);
+            expect(data.errors["Idempotency-Key"]).toBe("Use 1 to 100 characters.");
+        }
+        expect((await withKey(body, "x".repeat(100))).status).toBe(201);
+    });
+
+    it("copies the profile mobile as stored, and leaves it out when there is none", async () => {
+        await signIn();
+        const stored = await post({ eventId: "1", tierId: "ga", qty: 1 });
+        expect(stored.data.hold.purchaser.mobile).toBe(mockUsers[0].mobile);
+        await api.post("/auth/sign-in", { email: mockUsers[1].email, password: MOCK_PASSWORD });
+        const none = await post({ eventId: "1", tierId: "ga", qty: 1 });
+        expect(none.data.hold.purchaser).toEqual({
+            name: mockUsers[1].name,
+            email: mockUsers[1].email,
+        });
+        expect(none.data.hold.purchaser).not.toHaveProperty("mobile");
+    });
+});
+
 describe("POST /holds with several lines", () => {
     it("holds a mix of tiers with items, summary lines and a server total", async () => {
         await signIn();
@@ -283,6 +350,26 @@ describe("GET and DELETE /holds/:id", () => {
         expect(deleted.status).toBe(204);
         const { data } = await api.get(`/holds/${hold.id}`);
         expect(data.hold.status).toBe("released");
+    });
+
+    it("DELETE on an overdue hold ends it as expired, twice is fine, and GET shows expired", async () => {
+        const hold = await makeHold();
+        vi.setSystemTime(NOW.getTime() + 20 * MINUTE + 1000);
+        expect((await api.delete(`/holds/${hold.id}`)).status).toBe(204);
+        expect((await api.delete(`/holds/${hold.id}`)).status).toBe(204);
+        const { data } = await api.get(`/holds/${hold.id}`);
+        expect(data.hold.status).toBe("expired");
+    });
+
+    it("a PUT after DELETE answers 410", async () => {
+        const hold = await makeHold();
+        await api.delete(`/holds/${hold.id}`);
+        const put = await api.put(
+            `/holds/${hold.id}`,
+            { lines: [{ tierId: "ga", qty: 1 }] },
+            { validateStatus: () => true },
+        );
+        expect(put.status).toBe(410);
     });
 
     it("keeps holds in sessionStorage for a reload, and resetting clears them", async () => {

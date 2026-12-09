@@ -1036,7 +1036,7 @@ const flows = {
         },
     },
     "real-checkout": {
-        about: "Real API only: 1 to 6 tickets per order on the local server (201/422, mixed tiers, PUT edit, stock), then the checkout page with 6 held.",
+        about: "Real API only: 1 to 6 tickets per order on the local server (201/422, mixed tiers, PUT edit, stock), the checkout page with 6 held, then the hold contract (Idempotency-Key replay, fixed expiresAt, 401/403/404/410, DELETE twice), a reload that keeps the hold, a new choice that releases the old hold, and the stored mobile on step 02.",
         async run(page, shot, state) {
             const users = realUsers(state.runtime.serverDir);
             await signIn(page, "customer", users);
@@ -1044,13 +1044,14 @@ const flows = {
             const check = (name, ok, detail) =>
                 checks.push({ check: name, ok: Boolean(ok), detail });
             // One request from the page, so the browser's cookies and the proxy are used.
-            const call = (method, path, { csrf, body } = {}) =>
+            const call = (method, path, { csrf, body, headers, anon } = {}) =>
                 page.run(`fetch("/api${path}", {
                     method: ${JSON.stringify(method)},
-                    credentials: "include",
+                    credentials: ${anon ? '"omit"' : '"include"'},
                     headers: {
                         ${body ? '"Content-Type": "application/json",' : ""}
                         ${csrf ? `"X-CSRF-Token": ${JSON.stringify(csrf)},` : ""}
+                        ...${JSON.stringify(headers ?? {})},
                     },
                     ${body ? `body: JSON.stringify(${JSON.stringify(body)}),` : ""}
                 }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`);
@@ -1250,6 +1251,208 @@ const flows = {
                     },
                 );
                 check("hold is given back (204)", (await release(holdId)).status === 204);
+
+                // 6. The hold contract the checkout page relies on (EBS-92).
+                const key = `verify-${Date.now()}`;
+                const keyed = { csrf: token, headers: { "Idempotency-Key": key } };
+                const body = { eventId: pick.id, lines: [line(ga, 2)] };
+                const first = await call("POST", "/holds", { ...keyed, body });
+                const replay = await call("POST", "/holds", { ...keyed, body });
+                if (first.status === 201) held.push(first.body.hold.id);
+                check(
+                    "same Idempotency-Key twice: 201, then 200 with the same hold",
+                    first.status === 201 &&
+                        replay.status === 200 &&
+                        replay.body?.hold?.id === first.body?.hold?.id,
+                    { first: first.status, second: replay.status },
+                );
+                const badKey = await call("POST", "/holds", {
+                    csrf: token,
+                    headers: { "Idempotency-Key": "k".repeat(101) },
+                    body,
+                });
+                check("an over-long key is 422", badKey.status === 422, badKey.status);
+                const fixed = first.body?.hold;
+                if (fixed) {
+                    const edit = await call("PUT", `/holds/${fixed.id}`, {
+                        csrf: token,
+                        body: { lines: [line(ga, 3)] },
+                    });
+                    check(
+                        "PUT is 200 and expiresAt is the same",
+                        edit.status === 200 &&
+                            edit.body?.hold?.qty === 3 &&
+                            edit.body?.hold?.expiresAt === fixed.expiresAt,
+                        {
+                            status: edit.status,
+                            was: fixed.expiresAt,
+                            now: edit.body?.hold?.expiresAt,
+                        },
+                    );
+                    const anon = await call("GET", `/holds/${fixed.id}`, { anon: true });
+                    check("GET without a session is 401", anon.status === 401, anon.status);
+                    const noCsrf = await call("PUT", `/holds/${fixed.id}`, {
+                        body: { lines: [line(ga, 2)] },
+                    });
+                    check("PUT without a CSRF token is 403", noCsrf.status === 403, noCsrf.status);
+                    const bad = await call("GET", "/holds/bad");
+                    check("GET /holds/bad is 404", bad.status === 404, bad.status);
+                    const gone = await release(fixed.id);
+                    const goneAgain = await call("DELETE", `/holds/${fixed.id}`, { csrf: token });
+                    check(
+                        "DELETE twice is 204 and 204",
+                        gone.status === 204 && goneAgain.status === 204,
+                        [gone.status, goneAgain.status],
+                    );
+                    const ended = await call("GET", `/holds/${fixed.id}`);
+                    check(
+                        "GET reads released",
+                        ended.body?.hold?.status === "released",
+                        ended.body?.hold?.status,
+                    );
+                    const late = await call("PUT", `/holds/${fixed.id}`, {
+                        csrf: token,
+                        body: { lines: [line(ga, 2)] },
+                    });
+                    check("PUT after DELETE is 410", late.status === 410, late.status);
+                }
+
+                // 7. The page: reload keeps the hold, a new choice releases the old one, step 02
+                // shows the stored mobile. The profile mobile is set first (and put back at the end).
+                const me = (await call("GET", "/account/profile")).body?.profile;
+                const mobile = "0917-555-0142";
+                let profileSaved = false;
+                try {
+                    const saved = await call("PATCH", "/account/profile", {
+                        csrf: token,
+                        body: {
+                            firstName: me.firstName,
+                            lastName: me.lastName,
+                            mobile,
+                            city: me.city ?? "",
+                        },
+                    });
+                    profileSaved = saved.status === 200;
+                    check("profile mobile saved as 0917-555-0142", profileSaved, saved.status);
+                    // Every request the page sends, to count the POSTs (lost on a reload).
+                    const spy = () =>
+                        page.run(`(() => {
+                            if (window.__hhRequests) return true;
+                            window.__hhRequests = [];
+                            const open = XMLHttpRequest.prototype.open;
+                            XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+                                window.__hhRequests.push(method.toUpperCase() + " " + url);
+                                return open.call(this, method, url, ...rest);
+                            };
+                            return true;
+                        })()`);
+                    const requests = () => page.run(`window.__hhRequests ?? []`);
+                    const holdFromUrl = () =>
+                        page.run(`new URLSearchParams(location.search).get("hold")`);
+                    const countdown = () =>
+                        page.run(
+                            `document.querySelector('[data-test="hold-time"]')?.innerText ?? null`,
+                        );
+                    const seconds = (text) => {
+                        const [m, sec] = String(text).split(":").map(Number);
+                        return m * 60 + sec;
+                    };
+                    await go(page, "/");
+                    await spy();
+                    await go(page, `/events/${pick.id}/checkout?lines=${ga.id}:2`);
+                    await page.waitFor('[data-test="hold-time"]', 20000);
+                    await page.until(
+                        `new URLSearchParams(location.search).get("hold")`,
+                        "the hold id",
+                    );
+                    const id1 = await holdFromUrl();
+                    held.push(id1);
+                    const posts = (await requests()).filter(
+                        (r) => r.startsWith("POST") && r.includes("/holds"),
+                    );
+                    check("opening the page sends ONE POST /holds", posts.length === 1, posts);
+                    const before = await countdown();
+                    const server1 = (await call("GET", `/holds/${id1}`)).body?.hold;
+                    // Edit by the stepper: the server answers and the deadline stays.
+                    await click(
+                        page,
+                        `[...document.querySelectorAll(".tier")].find((r) => r.querySelector(".tier-name")?.textContent.trim() === ${JSON.stringify(ga.name)})?.querySelector("[aria-label^='More']")`,
+                        "the plus of the first tier",
+                    );
+                    await page.until(
+                        `document.querySelector('[data-test="review-total"]') && !document.querySelector('[data-test="summary-panel"] button[disabled]')`,
+                        "the edit to settle",
+                    );
+                    const server2 = (await call("GET", `/holds/${id1}`)).body?.hold;
+                    check(
+                        "stepper edit: server has 3, expiresAt unchanged",
+                        server2?.qty === 3 && server2?.expiresAt === server1?.expiresAt,
+                        { qty: server2?.qty, same: server2?.expiresAt === server1?.expiresAt },
+                    );
+                    const editShot = await shot("real-checkout-step01");
+                    // A full reload with ?hold: the same hold, the same clock, no second POST.
+                    await page.navigate(await page.run("location.href"));
+                    await page.until(ROUTER, "Vue app after reload");
+                    await spy();
+                    await page.waitFor('[data-test="hold-time"]', 20000);
+                    await settle(page);
+                    const after = await countdown();
+                    const reposts = (await requests()).filter(
+                        (r) => r.startsWith("POST") && r.includes("/holds"),
+                    );
+                    check(
+                        "reload keeps the hold id, the countdown goes on and no POST is sent",
+                        (await holdFromUrl()) === id1 &&
+                            reposts.length === 0 &&
+                            seconds(after) <= seconds(before) &&
+                            seconds(before) - seconds(after) < 60,
+                        { before, after, posts: reposts.length },
+                    );
+                    // A new choice: the old hold is released, then one new hold is made.
+                    await go(page, `/events/${pick.id}/checkout?lines=${ga.id}:1`);
+                    await page.until(
+                        `new URLSearchParams(location.search).get("hold") && new URLSearchParams(location.search).get("hold") !== ${JSON.stringify(id1)}`,
+                        "a new hold id",
+                    );
+                    const id2 = await holdFromUrl();
+                    held.push(id2);
+                    const old = (await call("GET", `/holds/${id1}`)).body?.hold;
+                    check(
+                        "a new choice releases the old hold (GET reads released) and makes a new one",
+                        old?.status === "released" && id2 !== id1,
+                        { old: old?.status, fresh: id2 },
+                    );
+                    await settle(page);
+                    // Step 02 shows the stored mobile as the hold carries it.
+                    await click(page, button("Continue to payment"), "Continue to payment");
+                    await page.waitFor('[data-test="contact-mobile"]', 20000);
+                    await settle(page);
+                    const shown = await page.run(
+                        `document.querySelector('[data-test="contact-mobile"]')?.innerText.trim() ?? null`,
+                    );
+                    const stored = (await call("GET", `/holds/${id2}`)).body?.hold?.purchaser
+                        ?.mobile;
+                    check(
+                        "step 02 shows the stored +639 mobile, as the server sent it",
+                        /^\+639\d{9}$/.test(String(shown)) && shown === stored,
+                        { shown, stored },
+                    );
+                    const payShot = await shot("real-checkout-step02");
+                    uiShot.push(...editShot, ...payShot);
+                } finally {
+                    if (me && profileSaved) {
+                        const back = await call("PATCH", "/account/profile", {
+                            csrf: token,
+                            body: {
+                                firstName: me.firstName,
+                                lastName: me.lastName,
+                                mobile: me.mobile ?? "",
+                                city: me.city ?? "",
+                            },
+                        }).catch((e) => ({ status: 0, error: String(e) }));
+                        check("seeded profile put back", back.status === 200, back.status);
+                    }
+                }
                 return {
                     ok: checks.every((c) => c.ok),
                     event: pick.title,

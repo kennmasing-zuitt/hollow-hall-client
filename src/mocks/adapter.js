@@ -322,12 +322,12 @@ const routes = [
         },
     },
     // Checkout holds (EBS-10). The deadline and the total are worked out in mocks/holds.js.
-    // TODO(EBS-10): paths and shapes are guesses until the backend exists.
     {
         method: "post",
         path: /^\/holds$/,
         auth: true,
-        handle: ({ body }) => createHold(body, currentUser()),
+        handle: ({ body, headers }) =>
+            createHold(body, currentUser(), headers?.get?.("Idempotency-Key") ?? undefined),
     },
     {
         method: "get",
@@ -622,6 +622,7 @@ export async function mockAdapter(config) {
             body: parseBody(config.data),
             params: match.slice(1),
             query: config.params ?? {},
+            headers: config.headers,
         });
         return answer(config, status, data);
     }

@@ -24,8 +24,8 @@ Status notes compare with the group Event Booking System TSD, where some of thes
 | `/account/security`                                  | [Account and profile](account.md)                               | EBS-9, EBS-38                                  |
 | `/account/payment-methods`                           | [Account and profile](account.md)                               | EBS-9, EBS-38                                  |
 | `/account/notifications`                             | [Account and profile](account.md)                               | EBS-9, EBS-38                                  |
-| `/events/:id/checkout`                               | [Checkout: review, hold and payment](checkout.md)               | EBS-10, EBS-20, EBS-39, EBS-40                 |
-| `/events/:id/checkout/payment`                       | [Checkout: review, hold and payment](checkout.md)               | EBS-10, EBS-20, EBS-39, EBS-40                 |
+| `/events/:id/checkout`                               | [Checkout: review, hold and payment](checkout.md)               | EBS-10, EBS-20, EBS-39, EBS-40, EBS-92         |
+| `/events/:id/checkout/payment`                       | [Checkout: review, hold and payment](checkout.md)               | EBS-10, EBS-20, EBS-39, EBS-40, EBS-92         |
 | `/bookings/:ref/confirmation`                        | [Booking confirmation](confirmation.md)                         | EBS-11, EBS-41                                 |
 | `/my-bookings`                                       | [My bookings, booking details and cancellation](my-bookings.md) | EBS-12, EBS-13, EBS-22, EBS-42                 |
 | `/bookings/:ref`                                     | [My bookings, booking details and cancellation](my-bookings.md) | EBS-12, EBS-13, EBS-22, EBS-42                 |
