@@ -615,7 +615,9 @@ export function adminBookingsFlows(k) {
             );
             check(
                 "the file has no qrSecret, QR code or HHB1: text",
-                !/qr/i.test(csv) && !csv.includes("HHB1:"),
+                // Look for the QR fields and the QR text, not any "qr": random event titles made by
+                // other flows (base36 stamps) can contain those two letters.
+                !/qr ?(secret|code)/i.test(csv) && !csv.includes("HHB1:"),
             );
 
             // --- the export with a status filter ---
