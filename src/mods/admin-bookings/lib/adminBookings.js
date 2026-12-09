@@ -118,8 +118,16 @@ export function toExportParams(state = {}) {
 
 // The sentence of a refused request (422): the server's own text for the first field that is
 // wrong ("Choose a valid status."), else its `message`. "" when the server did not send one.
+// The export asks for responseType "text", so axios leaves an error body as a JSON string: read it too.
 export function refusalText(error) {
-    const data = error?.response?.data;
+    let data = error?.response?.data;
+    if (typeof data === "string") {
+        try {
+            data = JSON.parse(data);
+        } catch {
+            return "";
+        }
+    }
     const field = Object.values(data?.errors ?? {}).find((item) => typeof item === "string");
     if (field) return field;
     return typeof data?.message === "string" ? data.message : "";

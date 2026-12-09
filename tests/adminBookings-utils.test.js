@@ -179,6 +179,15 @@ describe("refusalText", () => {
         expect(refusalText(refused({ message: "Too many." }))).toBe("Too many.");
         expect(refusalText(new Error("x"))).toBe("");
     });
+
+    it("reads a JSON string body (the export asks for text)", () => {
+        const refused = (data) => ({ response: { status: 422, data } });
+        const body = JSON.stringify({ message: "Too many.", errors: { _: "Narrow the filters." } });
+        expect(refusalText(refused(body))).toBe("Narrow the filters.");
+        expect(refusalText(refused('{"message":"Too many."}'))).toBe("Too many.");
+        expect(refusalText(refused("<html>Bad</html>"))).toBe("");
+        expect(refusalText(refused(""))).toBe("");
+    });
 });
 
 describe("bookingDateRange (Manila days)", () => {

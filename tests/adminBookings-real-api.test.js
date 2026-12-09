@@ -86,6 +86,10 @@ function answer(config, status, data) {
     );
 }
 
+// The export asks for responseType "text": axios then hands an error body over as a JSON string,
+// not a parsed object, exactly like the real server's answer in the browser.
+const textBody = (body) => JSON.stringify(body);
+
 function createServer() {
     return {
         role: "admin", // admin | customer | none
@@ -156,11 +160,15 @@ function handle(server, config) {
     if (path === "/admin/bookings/export") {
         const { errors } = readQuery(params, false);
         if (Object.keys(errors).length) {
-            return answer(config, 422, { message: "Check the highlighted fields.", errors });
+            return answer(
+                config,
+                422,
+                textBody({ message: "Check the highlighted fields.", errors }),
+            );
         }
         if (server.bookings.length > server.exportMax) {
             const message = "Too many bookings to export. Narrow the filters.";
-            return answer(config, 422, { message, errors: { _: message } });
+            return answer(config, 422, textBody({ message, errors: { _: message } }));
         }
         return answer(config, 200, server.exportText);
     }
