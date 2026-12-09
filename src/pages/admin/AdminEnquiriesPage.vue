@@ -20,9 +20,12 @@
         replyToEnquiry,
     } from "../../mods/admin-enquiries/admin-enquiries.api.js";
     import {
+        NOT_SENT_MESSAGE,
         STATUS_FILTERS,
+        UNKNOWN_REPLY_MESSAGE,
         enquiryStatusLabel,
         parseEnquiriesQuery,
+        replyOutcome,
         toEnquiriesQuery,
     } from "../../mods/admin-enquiries/lib/adminEnquiries.js";
     import { useMediaQuery } from "../../lib/useMediaQuery.js";
@@ -36,9 +39,17 @@
     const stateKey = computed(() => JSON.stringify(query.value));
     const onThisPage = () => route.name === "AdminEnquiries" || route.name === "AdminEnquiryDetail";
 
+    // The server's sentence for a 403, or "" for any other failure.
+    const refusal = (error) =>
+        error?.response?.status === 403
+            ? String(error.response.data?.message || "Administrators only.")
+            : "";
+
     // ---- The list ----------------------------------------------------------------------
 
     const status = ref("loading"); // loading | ready | error
+    // The server's own sentence for a 403 on the list: trying again cannot help, so no retry.
+    const forbidden = ref("");
     const result = ref({
         items: [],
         page: 1,
@@ -61,13 +72,15 @@
         try {
             const data = await listAdminEnquiries(toEnquiriesQuery(wanted));
             if (!alive || id !== requestId) return;
+            forbidden.value = "";
             result.value = data;
             loaded.value = true;
             status.value = "ready";
             // A page number past the end (an old link) moves to the last page.
             if (data.page !== wanted.page) go({ ...wanted, page: data.page });
-        } catch {
+        } catch (error) {
             if (!alive || id !== requestId || quiet) return;
+            forbidden.value = refusal(error);
             status.value = "error";
         }
     }
@@ -112,6 +125,7 @@
     const openRef = computed(() => (route.name === "AdminEnquiryDetail" ? route.params.ref : ""));
 
     const detail = ref({ status: "loading", enquiry: null }); // loading | ready | error | missing
+    const detailForbidden = ref("");
     // The reply box: whether a send is under way, and the message to show under it.
     const sending = ref(false);
     const replyError = ref("");
@@ -122,6 +136,7 @@
         const id = ++detailId;
         if (!wanted) return;
         detail.value = { status: "loading", enquiry: null };
+        detailForbidden.value = "";
         replyError.value = "";
         try {
             const enquiry = await fetchAdminEnquiry(wanted);
@@ -129,6 +144,7 @@
             detail.value = { status: "ready", enquiry };
         } catch (error) {
             if (!alive || id !== detailId) return;
+            detailForbidden.value = refusal(error);
             detail.value = {
                 status: error?.response?.status === 404 ? "missing" : "error",
                 enquiry: null,
@@ -161,28 +177,71 @@
 
     // ---- The reply ---------------------------------------------------------------------
 
+    // The reply this page just sent, by its text: the server sends no id for a reply and keys
+    // it by the trimmed text itself. The last match is the newest.
+    const replyFor = (enquiry, message) =>
+        [...(enquiry?.replies ?? [])].reverse().find((reply) => reply.message === message);
+
+    // Read the enquiry again after an outcome we cannot tell from the answer alone.
+    async function readAgain(ref) {
+        try {
+            return await fetchAdminEnquiry(ref);
+        } catch {
+            return null;
+        }
+    }
+
     async function sendReply(message, done) {
         const wanted = openRef.value;
         if (!wanted || sending.value) return;
         sending.value = true;
         replyError.value = "";
+        const opened = detailId;
+        // The box of another enquiry (or a reloaded one) is never touched by a late answer.
+        const here = () => alive && openRef.value === wanted && detailId === opened;
+        const show = (enquiry) => {
+            if (here() && enquiry) detail.value = { status: "ready", enquiry };
+        };
+        // The saved reply decides what the organiser is told: nothing is claimed from the 201.
+        const settle = (enquiry) => {
+            const state = replyFor(enquiry, message)?.deliveryStatus;
+            show(enquiry);
+            if (state === "sent") {
+                if (here()) done(true);
+                notify().success("Reply sent");
+            } else if (state === "queued") {
+                if (here()) done(true);
+                notify().open({
+                    type: "info",
+                    message: "Reply saved. Delivery is not confirmed yet.",
+                    icon: false,
+                });
+            } else if (here()) {
+                replyError.value = state === "failed" ? NOT_SENT_MESSAGE : UNKNOWN_REPLY_MESSAGE;
+            }
+        };
         try {
-            const enquiry = await replyToEnquiry(wanted, message);
-            if (!alive) return;
-            // Show the reply and the new status, and clear the box.
-            if (openRef.value === wanted) detail.value = { status: "ready", enquiry };
-            done(true);
-            notify().success("Reply sent");
-            // The row and the counts catch up without a page reload.
-            load({ quiet: true });
+            settle(await replyToEnquiry(wanted, message));
         } catch (error) {
-            if (!alive) return;
-            // The text stays in the box so nothing is lost.
-            replyError.value =
-                error?.response?.data?.errors?.message ??
-                "We could not send your reply. Try again.";
+            const outcome = replyOutcome(error);
+            if (outcome.kind === "unknown") {
+                // The reply may be saved. Look before telling anyone it was not.
+                const enquiry = await readAgain(wanted);
+                if (replyFor(enquiry, message)?.deliveryStatus === "sent") settle(enquiry);
+                else {
+                    show(enquiry);
+                    if (here()) replyError.value = outcome.message;
+                }
+            } else {
+                // The text stays in the box so nothing is lost.
+                if (here()) replyError.value = outcome.message;
+                // A 502 or 409 changed the saved replies: show them as the server has them.
+                if (outcome.kind !== "validation") show(await readAgain(wanted));
+            }
         } finally {
             sending.value = false;
+            // The row and the counts come from the server, not from a guess.
+            if (alive) load({ quiet: true });
         }
     }
 </script>
@@ -198,8 +257,8 @@
         <ErrorState
             v-else-if="detail.status === 'error'"
             title="We could not load this enquiry"
-            message="Check your connection and try again."
-            retryable
+            :message="detailForbidden || 'Check your connection and try again.'"
+            :retryable="!detailForbidden"
             @retry="loadDetail"
         />
         <EmptyState
@@ -221,8 +280,8 @@
         <ErrorState
             v-else-if="status === 'error'"
             title="We could not load the enquiries"
-            message="Check your connection and try again."
-            retryable
+            :message="forbidden || 'Check your connection and try again.'"
+            :retryable="!forbidden"
             @retry="load"
         />
         <EmptyState
@@ -286,8 +345,8 @@
             <ErrorState
                 v-else-if="detail.status === 'error'"
                 title="We could not load this enquiry"
-                message="Check your connection and try again."
-                retryable
+                :message="detailForbidden || 'Check your connection and try again.'"
+                :retryable="!detailForbidden"
                 @retry="loadDetail"
             />
             <EmptyState

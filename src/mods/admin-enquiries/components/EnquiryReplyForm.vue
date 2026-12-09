@@ -11,7 +11,8 @@
         error: { type: String, default: "" },
         busy: { type: Boolean, default: false },
     });
-    // submit(message, done): the page calls done(true) once the reply is sent, so the box clears.
+    // submit(message, done): the page calls done(true) only when the reply is saved and the
+    // server says what became of it; any other outcome leaves the text in the box.
     const emit = defineEmits(["submit"]);
 
     const message = ref("");
