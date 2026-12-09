@@ -40,6 +40,18 @@ import { NAME_MAX, EMAIL_MAX, PASSWORD_BYTES, utf8Bytes } from "../mods/auth/lib
 import { paginate, searchEvents, searchProblems } from "../mods/events/lib/eventSearch.js";
 import { PHOTO_LIMITS, fullNameOf, normalizeMobile } from "../mods/account/lib/profile.js";
 import { getPhoto } from "./photos.js";
+import {
+    FORGOT_MESSAGE,
+    RESET_GONE,
+    RESET_INVALID,
+    RESET_MESSAGE,
+    RESET_TOKEN_PATTERN,
+    TOO_MANY,
+    forgotLimited,
+    openLinkUser,
+    resetPasswordResets,
+    useLink,
+} from "./passwordReset.js";
 import { mockUsers, toMeUser, toPublicUser } from "./users.js";
 
 const DELAY_MS = import.meta.env.MODE === "test" ? 0 : 200;
@@ -64,6 +76,7 @@ export function resetMockServer() {
     resetBookings();
     resetAdminEvents();
     resetEnquiries();
+    resetPasswordResets();
 }
 
 // Pretend the session cookie ran out. The next protected call answers 401.
@@ -284,6 +297,45 @@ const routes = [
             server.userId = user.id;
             server.csrf = randomToken();
             return [201, { user: toPublicUser(user) }];
+        },
+    },
+    // Password recovery (hollow-hall-server auth module). Both are public, both need the CSRF token.
+    // The same 200 for every valid email, known or not (the real server sends the mail afterwards).
+    {
+        method: "post",
+        path: /^\/auth\/forgot-password$/,
+        handle: ({ body }) => {
+            const email = normalizeEmail(body?.email);
+            if (emailProblem(email))
+                return [
+                    422,
+                    { message: VALIDATION_MESSAGE, errors: { email: emailProblem(email) } },
+                ];
+            if (forgotLimited(email)) return [429, { message: TOO_MANY }];
+            return [200, { message: FORGOT_MESSAGE }];
+        },
+    },
+    // Order as on the server: token format (400), password rules (422), then the link (410).
+    {
+        method: "post",
+        path: /^\/auth\/reset-password$/,
+        handle: ({ body }) => {
+            const token = body?.token;
+            if (typeof token !== "string" || !RESET_TOKEN_PATTERN.test(token))
+                return [400, { message: RESET_INVALID }];
+            if (!validPasswordBytes(body?.password))
+                return [
+                    422,
+                    { message: VALIDATION_MESSAGE, errors: { password: PASSWORD_MESSAGE } },
+                ];
+            const userId = openLinkUser(token);
+            if (!userId) return [410, { message: RESET_GONE }];
+            const user = server.users.find((u) => u.id === userId);
+            if (user) user.password = body.password;
+            useLink(token);
+            // Every session of the user ends, the caller's included. Nobody is signed in.
+            if (server.userId === userId) expireMockSession();
+            return [200, { message: RESET_MESSAGE }];
         },
     },
     // The signed-in user's profile (Account pages): hollow-hall-server account module.

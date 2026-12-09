@@ -35,6 +35,7 @@ import { adminBookingsFlows } from "./admin-bookings-flows.mjs";
 import { adminEnquiriesFlows } from "./admin-enquiries-flows.mjs";
 import { adminRefundsFlows } from "./admin-refunds-flows.mjs";
 import { adminEventsFlows } from "./admin-events-flows.mjs";
+import { recoveryFlows } from "./recovery-flows.mjs";
 import { seedMockup } from "./seed-mockup.mjs";
 
 const USERS = Object.fromEntries(
@@ -1980,6 +1981,9 @@ Object.assign(flows, adminEnquiriesFlows({ signIn, go, settle, realUsers }));
 // The organiser refunds flows (EBS-100) live in admin-refunds-flows.mjs.
 Object.assign(flows, adminRefundsFlows({ signIn, go, settle, realUsers }));
 
+// The password recovery flows (EBS-104) live in recovery-flows.mjs.
+Object.assign(flows, recoveryFlows({ signIn, go, settle, submitForm, whoAmI, AUTH, realUsers }));
+
 // Every route in the feature map, as the user who may open it. `expect` is where it should land
 // (a RegExp source) when that differs from the path. `from` reads a real id from a list page.
 export const TOUR = [
@@ -1990,6 +1994,8 @@ export const TOUR = [
     { path: "/events/1/vip" },
     { path: "/events/1/vip/tickets" },
     { path: "/sign-in" },
+    { path: "/forgot-password" },
+    { path: "/reset-password" },
     { path: "/no-access" },
     { path: "/this-page-does-not-exist", note: "not found page" },
     { path: "/venues" },

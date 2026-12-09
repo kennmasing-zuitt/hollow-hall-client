@@ -11,6 +11,7 @@
     import { getPhoto } from "../../lib/photos.js";
     import { useAuthStore } from "../../mods/auth/auth.store.js";
     import {
+        NETWORK_ERROR,
         mapServerErrors,
         validateEmail,
         validateFirstName,
@@ -34,8 +35,6 @@
     const errors = ref({}); // { email, password, firstName, lastName }: text shown under each field
     const formError = ref(""); // network trouble, shown above the button
     const formArea = ref(null);
-
-    const NETWORK_ERROR = "We could not reach Hollow Hall. Check your connection and try again.";
 
     // Where to go after sign-in. Never leaves this app, and never loops back to sign-in.
     const target = computed(() => {

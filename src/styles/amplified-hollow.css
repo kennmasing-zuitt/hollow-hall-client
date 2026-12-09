@@ -1769,3 +1769,60 @@ input:focus-visible,
         justify-content: center;
     }
 }
+
+/* Password recovery (forgot password, set new password): one centred 440px column inside the page margins. */
+
+.recovery-main {
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 96px 0 96px;
+}
+
+.recovery .signin-title {
+    margin-bottom: 28px;
+}
+
+.recovery-message {
+    margin: 0 0 32px;
+    line-height: 26px;
+}
+
+.recovery-message:focus {
+    outline: none;
+}
+
+.recovery .page-title:focus {
+    outline: none;
+}
+
+.recovery-action {
+    width: 100%;
+    justify-content: center;
+}
+
+.recovery-back {
+    display: inline-block;
+    margin-top: 32px;
+    color: var(--ah-white);
+    text-decoration: none;
+}
+
+/* Forgot password? sits on the sign-in form: it keeps its own gap. */
+.signin-forgot .recovery-back {
+    margin-top: 0;
+}
+
+.recovery-back:hover,
+.recovery-back:focus-visible {
+    color: var(--ah-signal);
+}
+
+@media (max-width: 767.98px) {
+    .recovery-main {
+        padding: 40px 0 64px;
+    }
+}
+
+.signin-forgot {
+    margin: 24px 0 0;
+}

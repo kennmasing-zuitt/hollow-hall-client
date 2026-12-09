@@ -35,6 +35,20 @@ export const useAuthStore = defineStore("auth", () => {
         sessionChecked.value = true;
     }
 
+    // Always the same answer for a valid email, known or not (the server never says which).
+    // Errors (422, 429, network) are thrown for the page to show.
+    async function requestPasswordReset(email) {
+        await api.post("/auth/forgot-password", { email });
+    }
+
+    // Sets the new password with the emailed one-time token. The server ends every session of the
+    // user and signs nobody in, so on success the local user goes too. Errors (400, 410, 422) are
+    // thrown for the page to show.
+    async function resetPassword({ token, password }) {
+        await api.post("/auth/reset-password", { token, password });
+        clearSession();
+    }
+
     // Ends the session on the server first. The screen is cleared only when the server
     // said so: a failed call must not claim a sign-out that did not happen. The caller shows
     // the failure (see lib/signOut.js). A 401 means there is no session left: that is signed out.
@@ -89,6 +103,8 @@ export const useAuthStore = defineStore("auth", () => {
         signIn,
         lookupEmail,
         register,
+        requestPasswordReset,
+        resetPassword,
         signOut,
         loadSession,
         clearSession,

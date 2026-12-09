@@ -204,6 +204,17 @@ describe("SignInPage", () => {
             expectLabelled(wrapper);
         });
 
+        it("the password step links to Forgot password?, the first step does not", async () => {
+            const { wrapper, router } = await mountAt(SignInPage, "/sign-in", { guard: true });
+            expect(wrapper.text()).not.toContain("Forgot password?");
+            await submitEmail(wrapper, known);
+            const link = wrapper.get("a[href='/forgot-password']");
+            expect(link.text()).toBe("Forgot password?");
+            await link.trigger("click");
+            await flushPromises();
+            expect(router.currentRoute.value.name).toBe("ForgotPassword");
+        });
+
         it("a wrong password shows an error under the field and keeps the email", async () => {
             const { wrapper, router } = await mountAt(SignInPage, signInPath(checkout), {
                 guard: true,
