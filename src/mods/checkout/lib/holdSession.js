@@ -70,6 +70,7 @@ export function createHoldSession(
         draining = false;
         session.updating = false;
         session.phase = "loading";
+        session.problem = "";
         session.loadingLabel = label;
         return token();
     }
@@ -129,12 +130,20 @@ export function createHoldSession(
                 // The answer may be lost, the hold may exist: the same key gets that hold back.
                 data = await apiFns.createHold(body, { key });
             }
-            if (data.status !== "active") throw new Error("The hold is not active.");
         } catch (error) {
             if (live(t)) fail(error);
             return null;
         }
         if (!live(t)) return null;
+        if (data.status !== "active") {
+            // The same key gets its hold back whatever its status (a lost answer, then the hold
+            // ended): that is a real answer, not a connection error. Expired or paid opens Time's
+            // up ("Hold them again" makes a new key); released says the tickets were given back.
+            adopt(data);
+            session.quantities = quantitiesOf(linesOfHold(data));
+            ended(data);
+            return data.status === "released" ? null : data;
+        }
         show(data);
         return data;
     }

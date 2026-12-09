@@ -619,6 +619,26 @@ describe("hold session over the real transport", () => {
         expect(session.phase).toBe("expired");
     });
 
+    it("two lost POST answers, then the hold ends: Try again opens Time's up (no error loop)", async () => {
+        await signIn();
+        server.dropNext("POST", "/holds");
+        server.dropNext("POST", "/holds");
+        const session = sessionOf();
+        await session.start("1", lines(["ga", 2]));
+        expect(session.phase).toBe("error");
+        server.overdue("h1");
+        await session.retry();
+        expect(session.phase).toBe("expired");
+        expect(session.hold.id).toBe("h1");
+        const keys = server.log
+            .filter((e) => e.method === "POST" && e.path === "/holds")
+            .map((e) => e.key);
+        expect(new Set(keys).size).toBe(1);
+        await session.start("1", lines(["ga", 2]));
+        expect(session.phase).toBe("ready");
+        expect(server.holds.size).toBe(2);
+    });
+
     it("Hold them again: the old hold is released (GET reads released), then ONE new hold", async () => {
         await signIn();
         const session = sessionOf();
@@ -786,6 +806,28 @@ describe("checkout page over the real transport", () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it("an error, the hold ends, Try again: Time's up opens and Hold them again makes a new hold", async () => {
+        await signIn();
+        server.dropNext("POST", "/holds");
+        server.dropNext("POST", "/holds");
+        const { wrapper, router, flushPromises } = await page("/events/1/checkout?lines=ga:1");
+        expect(wrapper.get("[role=alert]").text()).toContain("Checkout did not load");
+        server.overdue("h1");
+        await wrapper.get("[role=alert] button").trigger("click");
+        await flushPromises();
+        expect(wrapper.get("[role=dialog]").text()).toContain("Time's up");
+        expect(wrapper.find("[role=alert]").exists()).toBe(false);
+        const button = wrapper.findAll("button").find((b) => b.text().includes("Hold them again"));
+        await button.trigger("click");
+        await flushPromises();
+        const keys = server.log
+            .filter((e) => e.method === "POST" && e.path === "/holds")
+            .map((e) => e.key);
+        expect(new Set(keys).size).toBe(2);
+        expect(router.currentRoute.value.query.hold).toBe("h2");
+        expect(wrapper.find("[role=dialog]").exists()).toBe(false);
     });
 
     it("time runs out: one GET, Time's up, no DELETE and no expiresAt sent", async () => {

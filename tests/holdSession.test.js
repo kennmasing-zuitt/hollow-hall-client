@@ -202,11 +202,38 @@ describe("hold session: making a hold", () => {
         expect(session.quantities).toEqual({ ga: 3 });
     });
 
-    it("rejects an inactive answer as an error", async () => {
+    it("a replayed key whose hold has ended opens Time's up, and Hold them again uses a new key", async () => {
         const { session, server } = setup();
-        server.api.createHold.mockResolvedValueOnce({ ...server.view(), status: "released" });
-        await session.start("1", lines(["ga", 1]));
+        server.fail.createHold.push({ error: lost(), write: true }, { error: lost() });
+        await session.start("1", lines(["ga", 2]));
         expect(session.phase).toBe("error");
+        server.status = "expired";
+        await session.retry();
+        expect(session.phase).toBe("expired");
+        expect(session.hold.id).toBe("h1");
+        expect(session.problem).not.toContain("connection");
+        await session.start("1", lines(["ga", 2]));
+        expect(server.log.filter((e) => e.startsWith("POST")).at(-1)).toBe("POST key-2");
+        expect(session.phase).toBe("ready");
+    });
+
+    it("a replayed key whose hold was released says the tickets were given back, not a connection error", async () => {
+        const { session, server } = setup();
+        server.fail.createHold.push({ error: lost(), write: true }, { error: lost() });
+        await session.start("1", lines(["ga", 2]));
+        server.status = "released";
+        await session.retry();
+        expect(session.phase).toBe("unavailable");
+        expect(session.problem).toBe("These tickets were given back.");
+    });
+
+    it("a replayed key whose hold was paid opens Time's up", async () => {
+        const { session, server } = setup();
+        server.fail.createHold.push({ error: lost(), write: true }, { error: lost() });
+        await session.start("1", lines(["ga", 2]));
+        server.status = "paid";
+        await session.retry();
+        expect(session.phase).toBe("expired");
     });
 });
 
