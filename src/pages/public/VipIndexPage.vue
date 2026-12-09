@@ -32,7 +32,9 @@
         alive = false;
     });
 
-    const vipFrom = (event) => Math.min(...vipTiers(event).map((tier) => tier.price));
+    // The lowest VIP price among the tiers a buyer can pick (never the Skybox, which has no price).
+    const vipFrom = (event) =>
+        Math.min(...vipTiers(event).map((tier) => tier.price).filter(Number.isFinite));
     const rows = computed(() => events.value.map((event) => ({ event, from: vipFrom(event) })));
 </script>
 
@@ -49,6 +51,7 @@
             v-else-if="status === 'error'"
             title="Could not load VIP events"
             message="Check your connection and try again."
+            retryable
             @retry="load"
         />
         <EmptyState

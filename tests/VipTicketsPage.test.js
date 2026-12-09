@@ -2,6 +2,7 @@ import { flushPromises } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { mockEvents } from "../src/mocks/events.js";
+import { HOLD_MINUTES } from "../src/mods/checkout/lib/hold.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import VipTicketsPage from "../src/pages/public/VipTicketsPage.vue";
 import { useAuthStore } from "../src/mods/auth/auth.store.js";
@@ -20,7 +21,9 @@ describe("VipTicketsPage", () => {
         expect(wrapper.get(".vip-tickets-event").text()).toBe(
             `SB19 · Wakas at Simula · ${formatDateMixed(event1.startsAt)} · Gate 1 from 15:00 PHT`,
         );
-        expect(wrapper.get(".vip-tickets-held").text()).toBe("Your spot is held for 30 min");
+        expect(wrapper.get(".vip-tickets-held").text()).toBe(
+            `Your spot is held for ${HOLD_MINUTES.vip} min`,
+        );
         expect(wrapper.get(".vip-tickets-held .vip-label").classes()).toContain("vip-label-dot");
         expect(wrapper.get("h1").text()).toBe("How many in your group?");
         const row = wrapper.get("[data-test=vip-tier-row]").text();
@@ -63,14 +66,14 @@ describe("VipTicketsPage", () => {
         expect(wrapper.text()).not.toContain("Under 12 must be with an adult");
     });
 
-    it("the summary lists the tickets, merch pack and delivery", async () => {
+    it("the summary lists the tickets and delivery, with no merch pack", async () => {
         const { wrapper } = await mountVip();
         const rows = wrapper.findAll(".vip-summary-line").map((r) => r.text());
         expect(rows).toEqual([
             `2 × VIP standing${formatPrice(25000)}`,
-            "Merch packIncluded",
             `Delivery · e-ticket${formatPrice(0)}`,
         ]);
+        expect(wrapper.text()).not.toContain("Merch pack");
         const divider = wrapper.get(".vip-summary-divider");
         expect(divider.classes()).not.toContain("vip-line");
         const button = wrapper.get("[data-test=vip-continue]");

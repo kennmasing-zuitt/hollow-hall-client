@@ -6,7 +6,10 @@ export const GA_TIER_ID = "ga";
 
 export const isVipTier = (tier) => Boolean(tier?.vip);
 
-export const vipTiers = (event) => (event?.tiers ?? []).filter(isVipTier);
+// The VIP tiers a buyer can pick on the page. The server marks the Skybox `vip: true` too, but it is
+// sold by enquiry only (`onRequest`, price null), so it is not a VIP ticket tier.
+export const vipTiers = (event) =>
+    (event?.tiers ?? []).filter((tier) => isVipTier(tier) && !tier.onRequest);
 
 export const hasVip = (event) => vipTiers(event).length > 0;
 
@@ -30,10 +33,12 @@ const isSoldOut = (tier) =>
 // The first tier that is sold by enquiry only (the Skybox), or null.
 export const skyboxTier = (event) => (event?.tiers ?? []).find((tier) => tier.onRequest) ?? null;
 
-// The number in every "TIER n" on the VIP page: the tier's admin order (`sortOrder`), else its
-// place in the event's tier list (from 1). The hero label and the rows both use this.
+// The number in every "TIER n" on the VIP page: the tier's admin order (`sortOrder`) when it is a
+// whole number from 1, else its place in the event's tier list (from 1). A tier the admin never
+// saved arrives with `sortOrder: 0`, which must not print as "TIER 0". The hero label, the rows
+// and the tickets page all use this.
 export function tierNumber(tier, tiers = []) {
-    if (Number.isFinite(tier?.sortOrder)) return tier.sortOrder;
+    if (Number.isInteger(tier?.sortOrder) && tier.sortOrder >= 1) return tier.sortOrder;
     return (
         Math.max(
             0,
@@ -55,7 +60,8 @@ export function rowMeta(tier, number = 1) {
 // Rows for the "Three ways in" list, in the order the event lists its tiers. Tiers sold by
 // enquiry (the Skybox) have their own block and are not rows.
 // kind: "ga" | "vip" | "other".
-// cta: "selected" (the tier picked on the page), "ga" (Choose GA), "waitlist" (sold out) or null.
+// cta: "selected" (the tier picked on the page), "ga" (Choose GA) or null. A sold-out row has no
+// action: the server has no buyer waitlist.
 export function compareRows(event, selectedId = "", now = new Date()) {
     const all = event?.tiers ?? [];
     return all
@@ -69,7 +75,6 @@ export function compareRows(event, selectedId = "", now = new Date()) {
             const selectable = isSelectable(tier, now);
             let cta = null;
             if (selected) cta = "selected";
-            else if (soldOut) cta = "waitlist";
             else if (kind === "ga" && selectable) cta = "ga";
             return {
                 id: tier.id,

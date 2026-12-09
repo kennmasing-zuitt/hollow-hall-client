@@ -3,8 +3,10 @@
     import { totalFor } from "../../bookings/lib/booking.js";
     import PriceText from "../../../components/ui/Price.vue";
 
-    // The VIP ticket-summary stub: "n × tier", merch pack, delivery, the total and Continue.
-    // TODO(EBS-34): the merch pack and delivery lines are static until the tier carries them.
+    // The VIP ticket summary: "n × tier", delivery, the total and Continue.
+    // TODO(EBS-94): Kenneth confirms removing "Merch pack". The server sends no merchandise field;
+    // merchandise shows only when the admin writes it into the tier benefits.
+    // Delivery is always a free e-ticket: the server total is price × quantity.
     const props = defineProps({
         tier: { type: Object, default: null },
         qty: { type: Number, default: 1 },
@@ -22,10 +24,6 @@
             <div v-if="tier" class="vip-summary-line mono">
                 <span>{{ qty }} × {{ tier.name }}</span>
                 <PriceText :amount="total" />
-            </div>
-            <div class="vip-summary-line mono">
-                <span>Merch pack</span>
-                <span>Included</span>
             </div>
             <div class="vip-summary-line mono">
                 <span>Delivery · e-ticket</span>

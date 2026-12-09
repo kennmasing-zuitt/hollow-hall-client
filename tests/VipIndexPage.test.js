@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { flushPromises } from "@vue/test-utils";
+import { describe, expect, it, vi } from "vitest";
+import { api } from "../src/api.js";
 import EventDetailPage from "../src/pages/public/EventDetailPage.vue";
 import VipIndexPage from "../src/pages/public/VipIndexPage.vue";
 import { formatPrice } from "../src/lib/format.js";
@@ -18,6 +20,23 @@ describe("VipIndexPage", () => {
         expect(links).not.toContain("/events/9/vip");
         const first = wrapper.get("a[href='/events/1/vip']");
         expect(first.text()).toContain(formatPrice(12500));
+    });
+
+    it("shows the lowest VIP price per event, never 0 and never the Skybox", async () => {
+        const { wrapper } = await mountIndex();
+        expect(wrapper.get("a[href='/events/6/vip']").text()).toContain(formatPrice(3800));
+        for (const row of wrapper.findAll("a.event-row")) expect(row.text()).not.toContain("₱0");
+    });
+
+    it("an error shows Try again, and it loads the list", async () => {
+        const get = vi.spyOn(api, "get").mockRejectedValueOnce(new Error("offline"));
+        const { wrapper } = await mountIndex();
+        expect(wrapper.text()).toContain("Could not load VIP events");
+        get.mockRestore();
+        await wrapper.get(".state-error button").trigger("click");
+        await flushPromises();
+        expect(wrapper.find(".state-error").exists()).toBe(false);
+        expect(wrapper.find("a.event-row").exists()).toBe(true);
     });
 });
 

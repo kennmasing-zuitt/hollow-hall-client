@@ -95,13 +95,13 @@ describe("VipCompare rows", () => {
         expect(link.find(".text-link__arrow").exists()).toBe(true);
     });
 
-    it("Join waitlist on Gold shows a demo toast and saves nothing", async () => {
+    it("a sold-out row has no waitlist action: no link, no button, no toast, nothing sent", async () => {
         const wrapper = await mountCompare();
-        const button = wrapper.get(".vip-row:nth-child(3) button.text-link");
-        expect(button.text()).toBe("Join waitlist");
-        await button.trigger("click");
-        expect(toasts.open).toHaveBeenCalledTimes(1);
-        expect(toasts.open.mock.calls[0][0].message).toBe("You are on the waitlist (demo)");
+        const gold = wrapper.get(".vip-row:nth-child(3)");
+        expect(gold.get(".vip-row-meta").text()).toBe("SOLD OUT");
+        expect(gold.find("button, a").exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("waitlist");
+        expect(toasts.open).not.toHaveBeenCalled();
     });
 
     it("has no ghost link inside the comparison", async () => {
@@ -115,7 +115,7 @@ describe("VipCompare Skybox block", () => {
         const wrapper = await mountCompare();
         const box = wrapper.get("[data-test=vip-skybox]");
         expect(box.get(".vip-skybox-label").text()).toBe("SKYBOX · 2 OF 6 LEFT /");
-        expect(box.get("h3").text()).toBe("A room above it all, for up to 8");
+        expect(box.get("h3").text()).toBe("A room above it all, for up to 6");
         expect(box.get(".vip-skybox-copy").text()).toBe(
             "Private box with a host, your own bar and restroom, and parking for two cars. 18 and up. Priced on request.",
         );
