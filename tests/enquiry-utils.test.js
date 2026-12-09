@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
     COMPANY_MAX,
     enquiryRef,
+    MOBILE_MESSAGE,
     NOTES_MAX,
+    normalizePhMobile,
     validateEnquiry,
 } from "../src/mods/enquiries/lib/enquiry.js";
 
@@ -52,6 +54,10 @@ describe("validateEnquiry", () => {
     it("checks the Philippine format when a number is given", () => {
         expect(validateEnquiry({ ...good, mobile: "12345" }).mobile).toBeTruthy();
         expect(validateEnquiry({ ...good, mobile: "+63 917 555 0142" })).toEqual({});
+        expect(validateEnquiry({ ...good, mobile: "12345" }).mobile).toBe(
+            "Enter a Philippine mobile number, for example 0917 555 0142.",
+        );
+        expect(MOBILE_MESSAGE).toBe("Enter a Philippine mobile number, for example 0917 555 0142.");
     });
 
     it("limits the notes", () => {
@@ -65,8 +71,46 @@ describe("enquiryRef", () => {
         expect(enquiryRef("2026-04-18T20:00:00+08:00", 93)).toBe("HHE-260418-0093");
     });
 
-    it("uses the event date in Manila time", () => {
+    it("is the date made in Manila time, not the event date", () => {
         // 17:00 UTC on Apr 17 is already Apr 18 in Manila.
         expect(enquiryRef("2026-04-17T17:00:00Z", 1)).toBe("HHE-260418-0001");
+    });
+});
+
+describe("normalizePhMobile", () => {
+    it.each([
+        ["09175550142", "+639175550142"],
+        ["0917 555 0142", "+639175550142"],
+        ["0917-555-0142", "+639175550142"],
+        ["+639175550142", "+639175550142"],
+        ["+63 917 555 0142", "+639175550142"],
+        [" +63-917-555-0142 ", "+639175550142"],
+    ])("turns %j into %s", (input, stored) => {
+        expect(normalizePhMobile(input)).toBe(stored);
+    });
+
+    it.each([
+        "",
+        "   ",
+        "12345",
+        "028 555 0142", // landline
+        "0817 555 0142",
+        "+1 202 555 0142",
+        "0917 555 014a",
+        "09175550142 ext 2",
+        "091755501423",
+        "639175550142", // no plus
+        null,
+        undefined,
+    ])("says no to %j", (input) => {
+        expect(normalizePhMobile(input)).toBeNull();
+    });
+});
+
+describe("enquiryRef counter", () => {
+    it("keeps at least four digits and grows past 9999", () => {
+        expect(enquiryRef("2026-12-09T03:00:00Z", 7)).toBe("HHE-261209-0007");
+        expect(enquiryRef("2026-12-09T03:00:00Z", 9999)).toBe("HHE-261209-9999");
+        expect(enquiryRef("2026-12-09T03:00:00Z", 10000)).toBe("HHE-261209-10000");
     });
 });

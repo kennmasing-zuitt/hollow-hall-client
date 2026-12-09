@@ -101,6 +101,28 @@ describe("mock enquiry references", () => {
         expect(status).toBe(201);
         expect(body.enquiry.ref).toMatch(/^HHE-261210-\d{4,}$/);
         expect(body.enquiry.ref).toMatch(REF.enquiry);
+        expect(body.enquiry.mobile).toBe("+639175550123");
+    });
+
+    it("count on through nextRef and grow to five digits past 9999", () => {
+        vi.setSystemTime(new Date("2026-12-09T03:00:00Z"));
+        expect(nextRef("HHE", ["HHE-261209-0079", "HHE-261208-0500"])).toBe("HHE-261209-0080");
+        expect(nextRef("HHE", ["HHE-261209-9999"])).toBe("HHE-261209-10000");
+        const send = () =>
+            createEnquiry(
+                {
+                    eventId: "1",
+                    tierId: "skybox",
+                    partySize: 4,
+                    occasion: "friends",
+                    mobile: "0917 555 0123",
+                },
+                mockUsers[0],
+            )[1].enquiry.ref;
+        const first = send();
+        const second = send();
+        expect(first).toMatch(/^HHE-261209-\d{4,}$/);
+        expect(Number(second.slice(11))).toBe(Number(first.slice(11)) + 1);
     });
 });
 

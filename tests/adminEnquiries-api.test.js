@@ -161,7 +161,7 @@ describe("POST /admin/enquiries/:ref/replies", () => {
 });
 
 describe("enquiries from buyers reach the inbox", () => {
-    it("shows a new enquiry as New with the buyer's name, and keeps -0093", async () => {
+    it("shows a new enquiry as New with the buyer's name, and a ref of the day made", async () => {
         await signIn(mockUsers[0]);
         const sent = await api.post("/enquiries", {
             eventId: "1",
@@ -171,7 +171,7 @@ describe("enquiries from buyers reach the inbox", () => {
             mobile: "0917 555 0142",
             notes: "Near the stage please.",
         });
-        expect(sent.data.enquiry.ref.endsWith("-0093")).toBe(true);
+        expect(sent.data.enquiry.ref).toMatch(/^HHE-\d{6}-\d{4,}$/);
         await api.post("/auth/sign-out");
         await signInAdmin();
 

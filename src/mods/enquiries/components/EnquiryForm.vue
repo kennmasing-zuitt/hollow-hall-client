@@ -14,6 +14,8 @@
         initialMobile: { type: String, default: "" },
         errors: { type: Object, default: () => ({}) },
         busy: { type: Boolean, default: false },
+        // A message about the whole send (rate limit, network), shown under the button.
+        formError: { type: String, default: "" },
     });
     const emit = defineEmits(["submit", "not-you"]);
 
@@ -167,9 +169,12 @@
         <button type="submit" class="btn btn-primary enquiry-send" :disabled="busy">
             {{ busy ? "Sending" : "Send enquiry" }}
         </button>
+        <p v-if="formError" class="field-error mono enquiry-error" role="alert">
+            {{ formError }}
+        </p>
         <p class="enquiry-foot">
-            Sending this does not reserve a box. The organiser holds one for 48 hours once they
-            reply.
+            Sending this does not reserve a box or take payment. The organiser replies to you by
+            email.
         </p>
     </form>
 </template>
@@ -302,6 +307,9 @@
     .enquiry-send {
         width: 100%;
         justify-content: center;
+    }
+    .enquiry-error {
+        margin: 16px 0 0;
     }
     .enquiry-foot {
         margin: 24px 0 0;
