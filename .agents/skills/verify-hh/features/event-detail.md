@@ -26,7 +26,7 @@ npm run verify -- flow real-events --width 390,1440
 ## What proves it works
 
 - h1 is the event title. Each tier shows a name and a whole-peso price.
-- Real API (EBS-90, `real-events`): the Unlisted event `65f0...0020` is not in the list, search or pick but its link opens it ("VERIFY UNLISTED"); the draft `...0021` and `not-an-id` show "Event not found" with no retry; the sold-out `...0024` shows "Sold out"; the past `...0023` opens with "This event has ended" in the ticket panel and no stepper, total, Book button or phone bar (mock mode: `/events/past-1` the same, because the mock sends `status: "past"` like the server). The server sends no photo URL, so the poster is the neutral red block, not a broken image.
+- Real API (EBS-90, `real-events`): the Unlisted event `65f0...0020` is not in the list, search or pick but its link opens it ("VERIFY UNLISTED"); the draft `...0021` and `not-an-id` show "Event not found" with no retry; the sold-out `...0024` shows "Sold out"; the past `...0023` opens with "This event has ended" in the ticket panel and no stepper, total, Book button or phone bar (mock mode: `/events/past-1` the same, because the mock sends `status: "past"` like the server). Known event and tier photoIds resolve to bundled images and their credits through `src/lib/photos.js`; unknown ids retain the neutral placeholder. `real-events-mockup-photo` proves the seeded WAKAS AT SIMULA poster loads the SB19 image and credit at 390 and 1440.
 - Book with tiers selected goes to /events/<id>/checkout?lines=<tier>:<n>.
 
 ## Gotchas
