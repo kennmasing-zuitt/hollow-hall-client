@@ -88,6 +88,13 @@ export const findHold = find;
 // "active", "expired", "released" or "paid", as the client sees it now.
 export const holdStatus = (hold) => present(hold).status;
 
+// The payment mock says whether a payment of a hold is in flight. Registered by mocks/payments.js
+// (it imports this file, never the other way round).
+let paymentLease = () => false;
+export function setPaymentLease(check) {
+    paymentLease = check;
+}
+
 export function markHoldPaid(hold) {
     hold.status = "paid";
     save();
@@ -227,6 +234,10 @@ export function updateHold(id, body, user) {
     if (!hold) return [404, { message: "Hold not found." }];
     if (present(hold).status !== "active") {
         return [410, { message: "This hold has ended." }];
+    }
+    // The amount of a payment in flight is fixed: the tickets cannot change under it (3A lease).
+    if (paymentLease(hold.id)) {
+        return [409, { message: "A payment for this hold is in progress." }];
     }
     const event = mockEvents.find((e) => e.id === hold.eventId);
     const priced = priceLines(event, linesOf(body));

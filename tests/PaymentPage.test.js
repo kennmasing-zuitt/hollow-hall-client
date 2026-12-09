@@ -3,11 +3,18 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
-import { setMockPaymentProvider } from "../src/mocks/payments.js";
+import { setMockPaymentMethods, setMockPaymentProvider } from "../src/mocks/payments.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import PaymentPage from "../src/pages/account/PaymentPage.vue";
 import { createHold } from "../src/mods/checkout/checkout.api.js";
 import { createTestApp, resetEnvironment } from "./helpers.js";
+
+// Stripe.js is not loaded in a test: the module answers "configured" on demand, with no Stripe.
+const stripe = vi.hoisted(() => ({ configured: false }));
+vi.mock("../src/mods/payments/lib/stripe.js", () => ({
+    stripeConfigured: () => stripe.configured,
+    getStripe: () => Promise.resolve(null),
+}));
 
 const START = new Date("2026-12-01T10:00:00.000Z");
 const CARD = "4242424242424242";
@@ -53,6 +60,7 @@ async function fillCard(wrapper, number = CARD) {
 
 beforeEach(async () => {
     resetEnvironment();
+    stripe.configured = false;
     vi.useFakeTimers({
         toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"],
     });
@@ -79,7 +87,7 @@ describe("PaymentPage ready state", () => {
         expect(wrapper.get("[data-test=hold-time]").text()).toBe("20:00");
         expect(wrapper.text()).toContain("Order summary");
         expect(wrapper.text()).not.toContain("All-in price");
-        expect(wrapper.text()).toContain("Secure checkout · PH payment provider");
+        expect(wrapper.text()).toContain("Secure checkout · Test payments");
         expect(wrapper.text()).toContain(mockUsers[0].email);
     });
 
@@ -93,16 +101,46 @@ describe("PaymentPage ready state", () => {
         expect(wrapper.find("[data-test=card-fields]").exists()).toBe(false);
     });
 
-    it("offers card only with the Stripe fallback", async () => {
+    it("with Stripe, card is the only row that is on; GCash and Maya say Coming soon", async () => {
         setMockPaymentProvider("stripe");
+        stripe.configured = true;
         const { wrapper } = await openHold(await makeHold());
-        expect(radios(wrapper)).toHaveLength(1);
-        expect(radios(wrapper)[0].element.value).toBe("card");
-        expect(radios(wrapper)[0].element.checked).toBe(true);
-        expect(wrapper.text()).not.toContain("GCash");
-        expect(wrapper.text()).not.toContain("Maya");
-        expect(wrapper.find("[data-test=card-fields]").exists()).toBe(true);
+        expect(radios(wrapper)).toHaveLength(3);
+        expect(radios(wrapper).map((r) => r.element.disabled)).toEqual([true, true, false]);
+        expect(radios(wrapper)[2].element.checked).toBe(true);
+        expect(wrapper.findAll(".pay-hint").map((n) => n.text())).toEqual([
+            "Coming soon",
+            "Coming soon",
+            "Visa · Mastercard · JCB",
+        ]);
+        expect(wrapper.find("[data-provider=stripe]").exists()).toBe(true);
         expect(payButton(wrapper).text()).toBe("Pay ₱2,500 by card");
+    });
+
+    it("with Stripe but no key in the build, every row says Coming soon and Pay is off", async () => {
+        setMockPaymentProvider("stripe");
+        stripe.configured = false;
+        const { wrapper } = await openHold(await makeHold());
+        expect(radios(wrapper).every((r) => r.element.disabled)).toBe(true);
+        expect(wrapper.findAll(".pay-hint").map((n) => n.text())).toEqual([
+            "Coming soon",
+            "Coming soon",
+            "Coming soon",
+        ]);
+        expect(payButton(wrapper).attributes("disabled")).toBeDefined();
+    });
+
+    it("shows a row the server does not list as Coming soon, and turns it on when listed", async () => {
+        setMockPaymentMethods(["gcash", "card"]);
+        const hold = await makeHold();
+        const first = await openHold(hold);
+        expect(radios(first.wrapper).map((r) => r.element.disabled)).toEqual([false, true, false]);
+        expect(first.wrapper.findAll(".pay-hint")[1].text()).toBe("Coming soon");
+        first.wrapper.unmount();
+        setMockPaymentMethods(null);
+        const again = await openHold(hold);
+        expect(radios(again.wrapper).map((r) => r.element.disabled)).toEqual([false, false, false]);
+        expect(again.wrapper.findAll(".pay-hint")[1].text()).toBe("Opens the Maya app");
     });
 
     it("changes the button text and opens the card fields when card is picked", async () => {
@@ -292,9 +330,7 @@ describe("PaymentPage Figma layout", () => {
         );
         const panel = wrapper.get("[data-test=summary-panel]");
         expect(panel.get("button.btn-primary").text()).toBe("Pay ₱2,500 with GCash");
-        expect(panel.get("[data-test=pay-secure]").text()).toBe(
-            "Secure checkout · PH payment provider",
-        );
+        expect(panel.get("[data-test=pay-secure]").text()).toBe("Secure checkout · Test payments");
         // Summary is last, so on a phone it comes after the demo link.
         const order = [".payment-main", "[data-test=summary-panel]"].map((sel) =>
             wrapper.html().indexOf(wrapper.get(sel).html().slice(0, 40)),

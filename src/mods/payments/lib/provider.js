@@ -1,17 +1,18 @@
-// The one adapter for the payment provider's card "SDK". Only the provider's hosted card
-// fields should ever see card details; here a local stand-in turns them into a token.
-// Nothing in this file logs or stores the details.
+// The local stand-in for the provider's hosted card fields. It is used only where the provider
+// has no card form of its own: mock mode and the server's `fake` provider (local verify, which
+// charges nobody). With Stripe the card is typed into Stripe.js Elements instead
+// (components/StripeCardFields.vue) and this file is never used. Nothing here logs or stores the
+// details.
 //
 // Test cards: 4242 4242 4242 4242 succeeds, 4000 0000 0000 0002 is declined,
-// 4000 0000 0000 9995 has no funds.
-//
-// TODO(EBS-20): replace with the real PH provider (TSD ARCH-04) or the Stripe Elements fallback.
+// 4000 0000 0000 9995 has no funds, 4000 0000 0000 0259 stays processing (pending).
 
 // For the demo link: a token that makes the mock server fail the payment.
 export const DEMO_TOKEN = "tok_test_demo";
 
 const DECLINED = "4000000000000002";
 const NO_FUNDS = "4000000000009995";
+const PENDING = "4000000000000259";
 
 const digits = (value) => String(value ?? "").replace(/\D/g, "");
 
@@ -58,7 +59,14 @@ export async function createCardToken(fields) {
     if (Object.keys(errors).length) throw Object.assign(new Error("Invalid card"), { errors });
 
     const number = digits(fields.number);
-    const kind = number === DECLINED ? "declined_" : number === NO_FUNDS ? "nofunds_" : "";
+    const kind =
+        number === DECLINED
+            ? "declined_"
+            : number === NO_FUNDS
+              ? "nofunds_"
+              : number === PENDING
+                ? "pending_"
+                : "";
     return {
         token: `tok_test_${kind}${randomPart()}`,
         brand: brandOf(number),

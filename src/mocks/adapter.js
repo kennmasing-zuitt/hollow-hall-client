@@ -349,8 +349,8 @@ const routes = [
         auth: true,
         handle: ({ params }) => releaseHold(decodeURIComponent(params[0]), currentUser()),
     },
-    // The payment step (EBS-20). Done in mocks/payments.js. No card data is ever sent.
-    // TODO(EBS-20): paths and shapes are guesses until the backend exists.
+    // The payment step (EBS-20, EBS-93: the shapes of the server). Done in mocks/payments.js.
+    // No card data is ever sent.
     {
         method: "get",
         path: /^\/holds\/([^/]+)\/payment-options$/,
@@ -361,8 +361,13 @@ const routes = [
         method: "post",
         path: /^\/holds\/([^/]+)\/payments$/,
         auth: true,
-        handle: ({ params, body }) =>
-            createPayment(decodeURIComponent(params[0]), body, currentUser()),
+        handle: ({ params, body, headers }) =>
+            createPayment(
+                decodeURIComponent(params[0]),
+                body,
+                currentUser(),
+                headers?.get?.("Idempotency-Key") ?? undefined,
+            ),
     },
     {
         method: "get",

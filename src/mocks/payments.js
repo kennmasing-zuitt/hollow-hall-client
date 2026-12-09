@@ -1,36 +1,63 @@
-// Mock "server" side of payments (EBS-20). The browser never decides if a payment worked:
-// it starts one, then asks until the server says "succeeded" or "failed". A successful
-// payment makes a pending booking (mocks/bookings.js), which the server confirms later.
+// Mock "server" side of payments, in the shape of hollow-hall-server v1.3.0 (payments module).
+// The browser never decides if a payment worked: it starts one, then asks until the server says
+// "succeeded" or "failed". A successful payment makes a pending booking (mocks/bookings.js),
+// which the server confirms later.
+//
+// What the real server does and this mock copies: `provider` is "fake" (the server's local
+// provider, label "Test payments"), `refs` are HHP-YYMMDD-NNNN from `nextRef`, an
+// Idempotency-Key repeated by the same user answers 200 with the same payment, an e-wallet
+// (GCash, Maya) answers with `nextAction: { type: "redirect", url }`, a failed payment has the
+// provider's short `failureCode`, a hold that has a payment in flight refuses PUT /holds/:id
+// with 409 (the lease, mocks/holds.js), and a token must be `tok_...` or `pm_...`.
 //
 // No provider SDK and no card fields here: the card path only gets a provider token, and
 // the token is not kept. Payments live in this module's memory and are mirrored to
 // sessionStorage ("hh-mock-payments") the same way as holds. resetPayments() clears both.
-//
-// TODO(EBS-20): paths, field names and the payment shape are guesses until the backend exists.
 import { createBooking } from "./bookings.js";
 import { nextRef } from "./refs.js";
-import { findHold, holdStatus, markHoldPaid } from "./holds.js";
+import { findHold, holdStatus, markHoldPaid, setPaymentLease } from "./holds.js";
 
 const STORAGE_KEY = "hh-mock-payments";
+const METHODS_KEY = "hh-mock-payment-methods";
 const SETTLE_MS = 1500;
+const KEY_MESSAGE = "Use 1 to 100 characters.";
+const ALL_METHODS = ["gcash", "maya", "card"];
 
 const PROVIDERS = {
-    ph: { providerLabel: "PH payment provider", methods: ["gcash", "maya", "card"] },
+    fake: { providerLabel: "Test payments", methods: ALL_METHODS },
     stripe: { providerLabel: "Stripe", methods: ["card"] },
 };
 
 let payments = null; // loaded on first use
 let providerOverride = null;
+let methodsOverride = null;
 
-// For tests: "ph" or "stripe". resetPayments() puts it back.
+// For tests: "fake" or "stripe". resetPayments() puts it back.
 export function setMockPaymentProvider(provider) {
     providerOverride = provider;
 }
 
-// TODO(EBS-20): placeholder label for the provider, until the real one is chosen.
+// For tests: the ways to pay the provider lists now (an array), or null for its own list.
+// The verify flow sets the same switch in sessionStorage ("hh-mock-payment-methods", a comma
+// list) to show a row turning on by itself when the options list it again.
+export function setMockPaymentMethods(methods) {
+    methodsOverride = methods;
+}
+
 function provider() {
-    const wanted = providerOverride ?? import.meta.env.VITE_PAYMENT_PROVIDER ?? "ph";
-    return PROVIDERS[wanted] ? wanted : "ph";
+    const wanted = providerOverride ?? import.meta.env.VITE_PAYMENT_PROVIDER ?? "fake";
+    return PROVIDERS[wanted] ? wanted : "fake";
+}
+
+function methods() {
+    if (methodsOverride) return methodsOverride;
+    try {
+        const stored = sessionStorage.getItem(METHODS_KEY);
+        if (stored !== null) return stored.split(",").filter(Boolean);
+    } catch {
+        // no web storage: the provider's own list
+    }
+    return PROVIDERS[provider()].methods;
 }
 
 function load() {
@@ -54,8 +81,10 @@ function save() {
 export function resetPayments() {
     payments = [];
     providerOverride = null;
+    methodsOverride = null;
     try {
         sessionStorage.removeItem(STORAGE_KEY);
+        sessionStorage.removeItem(METHODS_KEY);
     } catch {
         // nothing to clear
     }
@@ -83,7 +112,8 @@ function present(payment) {
 
 // After a short wait the provider has answered. This is the mock "server hears back".
 function settle(payment) {
-    if (payment.status !== "processing" || Date.now() < payment.settleAt) return;
+    // A pending card (token `tok_test_pending_`) waits for ever, like the fake provider's.
+    if (payment.status !== "processing" || payment.pending || Date.now() < payment.settleAt) return;
     if (payment.failureCode) {
         payment.status = "failed";
     } else {
@@ -111,24 +141,64 @@ export function getPaymentOptions(holdId, user) {
             provider: name,
             providerLabel: PROVIDERS[name].providerLabel,
             testMode: true,
-            methods: PROVIDERS[name].methods,
+            methods: methods(),
         },
     ];
 }
 
 // What the token says. The mock provider put the outcome in the test token.
 function failureFor(body) {
-    if (body.simulate === "fail") return "cancelled_in_app";
+    if (body.simulate === "fail") return "cancelled";
     if (body.method !== "card") return null;
     if (body.token.startsWith("tok_test_declined_")) return "card_declined";
     if (body.token.startsWith("tok_test_nofunds_")) return "insufficient_funds";
     return null;
 }
 
-// POST /holds/:id/payments { method, token?, newsOptIn, simulate? }
-export function createPayment(holdId, body, user) {
+// Where the buyer approves an e-wallet payment. The real provider's page is another site; the
+// mock's is this app's own payment page (the same tab, so mock state survives), with the payment
+// id in `return`.
+const redirectOf = (payment) => ({
+    type: "redirect",
+    url: `/events/${payment.eventId}/checkout/payment?hold=${payment.holdId}&return=${payment.id}`,
+});
+
+const answerOf = (payment, status) => [
+    status,
+    {
+        payment: present(payment),
+        ...(payment.method !== "card" && payment.status === "processing"
+            ? { nextAction: redirectOf(payment) }
+            : {}),
+    },
+];
+
+// POST /holds/:id/payments { method, token?, newsOptIn, simulate? }  + Idempotency-Key
+export function createPayment(holdId, body, user, key) {
+    let text;
+    if (key !== undefined && key !== null) {
+        text = String(key).trim();
+        if (!text || text.length > 100) {
+            return [
+                422,
+                {
+                    message: "Check the highlighted fields.",
+                    errors: { "Idempotency-Key": KEY_MESSAGE },
+                },
+            ];
+        }
+    }
     const hold = findHold(holdId, user);
     if (!hold) return [404, { message: "Hold not found." }];
+
+    if (text) {
+        const same = load().find((p) => p.userId === user.id && p.idempotencyKey === text);
+        if (same) {
+            return same.holdId === hold.id
+                ? answerOf(same, 200)
+                : [409, { message: "That Idempotency-Key was used for another hold." }];
+        }
+    }
 
     const status = holdStatus(hold);
     if (status === "expired" || status === "released") {
@@ -143,19 +213,24 @@ export function createPayment(holdId, body, user) {
     }
 
     const method = String(body?.method ?? "");
-    if (!PROVIDERS[provider()].methods.includes(method)) {
+    if (!methods().includes(method)) {
         return [
             422,
             { message: "That way to pay is not available.", errors: { method: "Invalid." } },
         ];
     }
-    if (method === "card" && !/^tok_/.test(String(body?.token ?? ""))) {
+    const cardToken = String(body?.token ?? "");
+    if (method === "card" && !cardToken) {
         return [422, { message: "Card details are missing.", errors: { token: "Required." } }];
+    }
+    if (method === "card" && !/^(tok|pm)_[A-Za-z0-9_]+$/.test(cardToken)) {
+        return [422, { message: "Check the highlighted fields.", errors: { token: "Invalid." } }];
     }
 
     const payment = {
         id: `pay_${randomPart(8)}`,
         holdId: hold.id,
+        eventId: hold.eventId,
         userId: user.id,
         method,
         status: "processing",
@@ -164,12 +239,14 @@ export function createPayment(holdId, body, user) {
             "HHP",
             load().map((p) => p.ref),
         ),
-        failureCode: failureFor({ ...body, method, token: String(body?.token ?? "") }),
+        failureCode: failureFor({ ...body, method, token: cardToken }),
+        pending: method === "card" && cardToken.startsWith("tok_test_pending_"),
         settleAt: Date.now() + SETTLE_MS,
+        ...(text ? { idempotencyKey: text } : {}),
     };
     load().push(payment);
     save();
-    return [201, { payment: present(payment) }];
+    return answerOf(payment, 201);
 }
 
 // GET /payments/:id
@@ -179,3 +256,6 @@ export function getPayment(id, user) {
         ? [200, { payment: present(payment) }]
         : [404, { message: "Payment not found." }];
 }
+
+// The lease the server puts on a hold while a payment of it is in flight (updateHold.ts).
+setPaymentLease((holdId) => load().some((p) => p.holdId === holdId && p.status === "processing"));
