@@ -1,8 +1,8 @@
 <script setup>
     // Step 2: the ticket tiers. The parent owns the tier list (v-model) and the errors.
-    import { ref, watch } from "vue";
+    import { computed, ref, watch } from "vue";
     import TierEditor from "./TierEditor.vue";
-    import { EDITOR_COPY, newTier } from "../lib/adminEvents.js";
+    import { EDITOR_COPY, EVENT_LIMITS, newTier } from "../lib/adminEvents.js";
 
     const props = defineProps({
         modelValue: { type: Array, required: true },
@@ -23,7 +23,10 @@
         },
     );
 
+    const full = computed(() => props.modelValue.length >= EVENT_LIMITS.tiers);
+
     function add() {
+        if (full.value) return;
         const tier = newTier();
         emit("update:modelValue", [...props.modelValue, tier]);
         openId.value = tier.id;
@@ -37,7 +40,7 @@
     }
 
     // The "+ Add tier" link sits in the page's title row, so the page calls this.
-    defineExpose({ add });
+    defineExpose({ add, full });
 
     function remove(id) {
         emit(

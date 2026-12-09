@@ -187,3 +187,36 @@ describe("TierEditor open state", () => {
         expect(remove.attributes("disabled")).toBeDefined();
     });
 });
+
+describe("TierEditor limits and server errors (EBS-97)", () => {
+    it("the name takes 60 characters", () => {
+        const wrapper = show(tier(), { open: true });
+        const name = wrapper
+            .findAll("input")
+            .find((input) => input.element.value === "VIP standing");
+        expect(name.attributes("maxlength")).toBe("60");
+    });
+
+    it("shows the error of each field it is given, from the client or the server", () => {
+        const wrapper = show(tier(), {
+            open: true,
+            errors: {
+                name: "Use 60 characters or fewer.",
+                price: "Price must be above 0.",
+                quantity: "Quantity must be 100,000 or fewer.",
+                salesStartAt: "Enter a valid date and time.",
+                salesEndAt: "Sales must end before the event starts.",
+            },
+        });
+        const text = wrapper.text();
+        for (const message of [
+            "Use 60 characters or fewer.",
+            "Price must be above 0.",
+            "Quantity must be 100,000 or fewer.",
+            "Enter a valid date and time.",
+            "Sales must end before the event starts.",
+        ]) {
+            expect(text).toContain(message);
+        }
+    });
+});

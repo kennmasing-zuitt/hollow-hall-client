@@ -3,10 +3,11 @@
     import { computed, onMounted, ref } from "vue";
 
     const props = defineProps({
-        // How many bookings the system refunds.
+        // How many bookings get a refund.
         bookingCount: { type: Number, default: 0 },
         busy: { type: Boolean, default: false },
-        failed: { type: Boolean, default: false },
+        // Why the last try failed (from the server or a connection text); "" when it did not.
+        error: { type: String, default: "" },
     });
     const emit = defineEmits(["confirm", "close"]);
 
@@ -18,7 +19,9 @@
         const refund =
             n === 0
                 ? "There are no bookings to refund."
-                : `The system refunds all ${n.toLocaleString("en-US")} ${n === 1 ? "booking" : "bookings"}.`;
+                : n === 1
+                  ? "The system starts a refund for the 1 booking."
+                  : `The system starts a refund for each of ${n.toLocaleString("en-US")} bookings.`;
         return `${refund} You cannot undo this.`;
     });
 
@@ -52,9 +55,7 @@
                 Cancel this event?
             </h2>
             <p id="cancel-copy" class="cancel-copy">{{ copy }}</p>
-            <p v-if="failed" class="mono cancel-error" role="alert">
-                We could not cancel the event. Check your connection and try again.
-            </p>
+            <p v-if="error" class="mono cancel-error" role="alert">{{ error }}</p>
             <div class="cancel-actions">
                 <button
                     type="button"

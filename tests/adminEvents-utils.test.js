@@ -14,6 +14,7 @@ import {
     VISIBILITY_OPTIONS,
     parseAdminQuery,
     readyCheck,
+    refundLabel,
     soldLabel,
     statusLabel,
     toAdminQuery,
@@ -24,6 +25,11 @@ import {
     toTimeInput,
     validateDetails,
     validateTier,
+    validateTiers,
+    EVENT_CATEGORIES,
+    EVENT_LIMITS,
+    startsAtOf,
+    tierCountError,
 } from "../src/mods/admin-events/lib/adminEvents.js";
 
 const details = {
@@ -32,8 +38,12 @@ const details = {
     gatesTime: "16:00",
     showTime: "18:00",
     venue: "SMDC Festival Grounds",
+    city: "Parañaque",
     ageLimit: "7 and up",
 };
+
+// The fixtures are dated spring 2026: the clock is pinned before them.
+const NOW = Date.parse("2026-03-01T00:00:00+08:00");
 
 const tier = (extra = {}) => ({
     id: "t1",
@@ -55,6 +65,7 @@ const readyEvent = (extra = {}) => ({
     startsAt: "2026-04-18T18:00:00+08:00",
     gatesAt: "2026-04-18T16:00:00+08:00",
     venue: "SMDC",
+    city: "Parañaque",
     ageLimit: "All ages",
     photoId: "sb19-crimzone",
     tiers: [tier()],
@@ -125,7 +136,7 @@ describe("PHT conversion", () => {
 
 describe("validateDetails", () => {
     it("passes complete details", () => {
-        expect(validateDetails(details)).toEqual({});
+        expect(validateDetails(details, { now: NOW })).toEqual({});
     });
 
     it("flags every empty required field", () => {
@@ -135,10 +146,11 @@ describe("validateDetails", () => {
             gatesTime: "",
             showTime: "",
             venue: "",
+            city: "",
             ageLimit: "",
         });
         expect(Object.keys(errors).sort()).toEqual(
-            ["ageLimit", "date", "gatesTime", "showTime", "title", "venue"].sort(),
+            ["ageLimit", "city", "date", "gatesTime", "showTime", "title", "venue"].sort(),
         );
     });
 
@@ -193,12 +205,12 @@ describe("validateTier", () => {
 
 describe("readyCheck", () => {
     const failing = (event) =>
-        readyCheck(event)
+        readyCheck(event, { now: NOW })
             .filter((item) => !item.ok)
             .map((item) => item.key);
 
     it("is ready when everything is in place", () => {
-        expect(isReady(readyCheck(readyEvent()))).toBe(true);
+        expect(isReady(readyCheck(readyEvent(), { now: NOW }))).toBe(true);
     });
 
     it("needs a cover photo", () => {
@@ -211,9 +223,10 @@ describe("readyCheck", () => {
 
     it("needs at least one tier", () => {
         expect(failing(readyEvent({ tiers: [] }))).toEqual(["tiers"]);
-        expect(readyCheck(readyEvent({ tiers: [] })).find((i) => i.key === "tiers").label).toBe(
-            "At least 1 ticket tier",
-        );
+        expect(
+            readyCheck(readyEvent({ tiers: [] }), { now: NOW }).find((i) => i.key === "tiers")
+                .label,
+        ).toBe("At least 1 ticket tier");
     });
 
     it("needs every tier to be valid", () => {
@@ -228,7 +241,7 @@ describe("readyCheck", () => {
     });
 
     it("has the five lines of the Figma frame, with the tier count in the label", () => {
-        const items = readyCheck(readyEvent({ tiers: [tier(), tier({ id: "t2" })] }));
+        const items = readyCheck(readyEvent({ tiers: [tier(), tier({ id: "t2" })] }), { now: NOW });
         expect(items.map((i) => i.label)).toEqual([
             "Cover photo and credit",
             "Date, gates and venue",
@@ -236,11 +249,11 @@ describe("readyCheck", () => {
             "Cancellation policy: paid tickets via organiser",
             "Seat map (optional, not used)",
         ]);
-        expect(readyCheck(readyEvent())[2].label).toBe("1 tier, prices all-in");
+        expect(readyCheck(readyEvent(), { now: NOW })[2].label).toBe("1 tier, prices all-in");
     });
 
     it("the cancellation line is always ok and the seat map line is neutral", () => {
-        const items = readyCheck(readyEvent({ tiers: [], photoId: "", venue: "" }));
+        const items = readyCheck(readyEvent({ tiers: [], photoId: "", venue: "" }), { now: NOW });
         expect(items.find((i) => i.key === "cancellation").ok).toBe(true);
         const seatMap = items.find((i) => i.key === "seatmap");
         expect(seatMap).toMatchObject({ ok: true, neutral: true });
@@ -431,5 +444,139 @@ describe("visibility and waitlist (EBS-21)", () => {
         );
         expect(payload.visibility).toBe("unlisted");
         expect(payload.tiers[0].waitlist).toBe(true);
+    });
+});
+
+describe("the server's limits (EBS-97)", () => {
+    const over = (n) => "x".repeat(n);
+    const check = (extra) => validateDetails({ ...details, ...extra }, { now: NOW });
+
+    it("states the numbers of the server once", () => {
+        expect(EVENT_LIMITS).toMatchObject({ tiers: 5, tierName: 60, quantity: 100000, acts: 12 });
+        expect(EVENT_CATEGORIES).toEqual(["P-Pop", "OPM", "Bands", "Comedy", "Festivals"]);
+    });
+
+    it("refuses text over each limit and takes the limit itself", () => {
+        for (const [key, max] of [
+            ["title", 120],
+            ["headliner", 80],
+            ["presentedBy", 120],
+            ["description", 200],
+            ["venue", 120],
+            ["city", 60],
+        ]) {
+            expect(check({ [key]: over(max) })[key], `${key} at ${max}`).toBeUndefined();
+            expect(check({ [key]: over(max + 1) })[key], `${key} at ${max + 1}`).toBeTruthy();
+        }
+    });
+
+    it("needs the city, and only a listed category", () => {
+        expect(check({ city: " " }).city).toBe("Enter the city.");
+        expect(check({ category: "" }).category).toBeUndefined();
+        expect(check({ category: "Bands" }).category).toBeUndefined();
+        expect(check({ category: "Opera" }).category).toBeTruthy();
+    });
+
+    it("takes 12 acts of 60 characters, not 13 or 61", () => {
+        const twelve = Array.from({ length: 12 }, (_, i) => `Act ${i}`);
+        expect(check({ acts: twelve }).acts).toBeUndefined();
+        expect(check({ acts: [...twelve, "Act 12"] }).acts).toBeTruthy();
+        expect(check({ acts: [over(60)] }).acts).toBeUndefined();
+        expect(check({ acts: [over(61)] }).acts).toBeTruthy();
+    });
+
+    it("gates must open strictly before the show", () => {
+        expect(check({ gatesTime: "18:00" }).gatesTime).toMatch(/before the show/);
+        expect(check({ gatesTime: "17:59" }).gatesTime).toBeUndefined();
+    });
+
+    it("only a changed start must be in the future, like the server", () => {
+        const saved = { startsAt: "2026-04-18T18:00:00+08:00" };
+        const later = Date.parse("2026-05-01T00:00:00+08:00");
+        expect(validateDetails(details, { now: later }).showTime).toBe(
+            "Pick a time in the future.",
+        );
+        expect(validateDetails(details, { saved, now: later }).showTime).toBeUndefined();
+        expect(
+            validateDetails({ ...details, showTime: "19:00" }, { saved, now: later }).showTime,
+        ).toBe("Pick a time in the future.");
+    });
+
+    it("a tier takes quantity 100,000 but not 100,001, and 60 characters of name but not 61", () => {
+        expect(validateTier(tier({ quantity: 100000 })).quantity).toBeUndefined();
+        expect(validateTier(tier({ quantity: 100001 })).quantity).toBe(
+            "Quantity must be 100,000 or fewer.",
+        );
+        expect(validateTier(tier({ name: over(60) })).name).toBeUndefined();
+        expect(validateTier(tier({ name: over(61) })).name).toBeTruthy();
+    });
+
+    it("a quantity below the tickets sold is refused", () => {
+        expect(validateTier(tier({ quantity: 9, sold: 10 })).quantity).toMatch(/10 tickets/);
+    });
+
+    it("a price has at most 2 decimals", () => {
+        expect(validateTier(tier({ price: 2500.5 })).price).toBeUndefined();
+        expect(validateTier(tier({ price: 19.99 })).price).toBeUndefined();
+        expect(validateTier(tier({ price: 2500.555 })).price).toBe(
+            "Price can have at most 2 decimals.",
+        );
+    });
+
+    it("sales may end at the start of the show, not after it", () => {
+        const startsAt = "2026-04-18T18:00:00+08:00";
+        expect(validateTier(tier({ salesEndAt: startsAt }), startsAt).salesEndAt).toBeUndefined();
+        expect(
+            validateTier(tier({ salesEndAt: "2026-04-18T18:01:00+08:00" }), startsAt).salesEndAt,
+        ).toBe("Sales must end before the event starts.");
+    });
+
+    it("validateTiers names the tiers with a problem by id", () => {
+        const found = validateTiers([tier(), tier({ id: "t2", price: 0 })]);
+        expect(Object.keys(found)).toEqual(["t2"]);
+        expect(found.t2.price).toBeTruthy();
+    });
+
+    it("six tiers are too many; five are fine", () => {
+        const list = (n) => Array.from({ length: n }, (_, i) => tier({ id: `t${i}` }));
+        expect(tierCountError(list(5))).toBe("");
+        expect(tierCountError(list(6))).toBe("Use 5 tiers or fewer.");
+        const ready = (n) => readyCheck(readyEvent({ tiers: list(n) }), { now: NOW });
+        expect(ready(5).find((i) => i.key === "tiers").ok).toBe(true);
+        expect(ready(6).find((i) => i.key === "tiers").ok).toBe(false);
+    });
+
+    it("a draft needs a future start to publish; a published event keeps its own", () => {
+        const late = Date.parse("2026-05-01T00:00:00+08:00");
+        const detailsOk = (opts) =>
+            readyCheck(readyEvent(), opts).find((i) => i.key === "details").ok;
+        expect(detailsOk({ now: late })).toBe(false);
+        expect(detailsOk({ now: late, saved: { ...readyEvent(), status: "draft" } })).toBe(false);
+        expect(detailsOk({ now: late, saved: { ...readyEvent(), status: "on_sale" } })).toBe(true);
+    });
+
+    it("the payload sends the flat venue, city and category, never a venue object", () => {
+        const payload = toPayload(
+            toDraft({ ...readyEvent(), venue: "SMDC", city: "Taguig", category: "OPM" }),
+        );
+        expect(payload).toMatchObject({ venue: "SMDC", city: "Taguig", category: "OPM" });
+        expect(typeof payload.venue).toBe("string");
+        expect(payload).not.toHaveProperty("venueName");
+        expect(startsAtOf(toDraft(readyEvent()))).toBe("2026-04-18T18:00:00+08:00");
+    });
+});
+
+describe("refundLabel (EBS-97)", () => {
+    it("says Refunded only when the server says so and refunds were started", () => {
+        expect(refundLabel({ refunded: true, refundedCount: 40 })).toBe("Refunded");
+    });
+
+    it("says Refunds started while the refunds are not all confirmed", () => {
+        expect(refundLabel({ refunded: false, refundedCount: 12 })).toBe("Refunds started");
+    });
+
+    it("shows a dash when there were no bookings", () => {
+        expect(refundLabel({ refunded: true, refundedCount: 0 })).toBe("—");
+        expect(refundLabel({ refunded: false })).toBe("—");
     });
 });

@@ -5,7 +5,14 @@
     import FormSection from "../../../components/ui/FormSection.vue";
     import ToggleRow from "../../../components/ui/ToggleRow.vue";
     import FormField from "../../../components/ui/FormField.vue";
-    import { AGE_LIMITS, EDITOR_COPY, GOOD_TO_KNOW, WEATHER_OPTIONS } from "../lib/adminEvents.js";
+    import {
+        AGE_LIMITS,
+        EDITOR_COPY,
+        EVENT_CATEGORIES,
+        EVENT_LIMITS,
+        GOOD_TO_KNOW,
+        WEATHER_OPTIONS,
+    } from "../lib/adminEvents.js";
 
     const props = defineProps({
         modelValue: { type: Object, required: true },
@@ -51,26 +58,36 @@
             </FormField>
 
             <div class="details-row details-row--2">
-                <FormField id="event-headliner" label="Headliner">
-                    <template #default="{ id }">
+                <FormField id="event-headliner" label="Headliner" :error="errors.headliner ?? ''">
+                    <template #default="{ id, invalid, describedby }">
                         <input
                             :id="id"
                             class="form-control"
+                            :class="{ 'is-invalid': invalid }"
                             type="text"
-                            maxlength="80"
+                            :maxlength="EVENT_LIMITS.headliner"
                             :value="modelValue.headliner"
+                            :aria-invalid="invalid ? 'true' : undefined"
+                            :aria-describedby="describedby"
                             @input="update('headliner', $event.target.value)"
                         />
                     </template>
                 </FormField>
-                <FormField id="event-presented" label="Presented by">
-                    <template #default="{ id }">
+                <FormField
+                    id="event-presented"
+                    label="Presented by"
+                    :error="errors.presentedBy ?? ''"
+                >
+                    <template #default="{ id, invalid, describedby }">
                         <input
                             :id="id"
                             class="form-control"
+                            :class="{ 'is-invalid': invalid }"
                             type="text"
-                            maxlength="120"
+                            :maxlength="EVENT_LIMITS.presentedBy"
                             :value="modelValue.presentedBy"
+                            :aria-invalid="invalid ? 'true' : undefined"
+                            :aria-describedby="describedby"
                             @input="update('presentedBy', $event.target.value)"
                         />
                     </template>
@@ -134,32 +151,75 @@
                 </FormField>
             </div>
 
-            <FormField id="event-venue" label="Venue" :error="errors.venue ?? ''">
+            <div class="details-row details-row--2">
+                <FormField id="event-venue" label="Venue" :error="errors.venue ?? ''">
+                    <template #default="{ id, invalid, describedby }">
+                        <input
+                            :id="id"
+                            class="form-control"
+                            :class="{ 'is-invalid': invalid }"
+                            type="text"
+                            :maxlength="EVENT_LIMITS.venue"
+                            :value="modelValue.venue"
+                            :aria-invalid="invalid ? 'true' : undefined"
+                            :aria-describedby="describedby"
+                            @input="update('venue', $event.target.value)"
+                        />
+                    </template>
+                </FormField>
+                <FormField id="event-city" label="City" :error="errors.city ?? ''">
+                    <template #default="{ id, invalid, describedby }">
+                        <input
+                            :id="id"
+                            class="form-control"
+                            :class="{ 'is-invalid': invalid }"
+                            type="text"
+                            :maxlength="EVENT_LIMITS.city"
+                            :value="modelValue.city"
+                            :aria-invalid="invalid ? 'true' : undefined"
+                            :aria-describedby="describedby"
+                            @input="update('city', $event.target.value)"
+                        />
+                    </template>
+                </FormField>
+            </div>
+
+            <FormField
+                id="event-description"
+                label="Short description"
+                :error="errors.description ?? ''"
+            >
                 <template #default="{ id, invalid, describedby }">
                     <input
                         :id="id"
                         class="form-control"
                         :class="{ 'is-invalid': invalid }"
                         type="text"
-                        maxlength="120"
-                        :value="modelValue.venue"
+                        :maxlength="EVENT_LIMITS.description"
+                        :value="modelValue.description"
                         :aria-invalid="invalid ? 'true' : undefined"
                         :aria-describedby="describedby"
-                        @input="update('venue', $event.target.value)"
+                        @input="update('description', $event.target.value)"
                     />
                 </template>
             </FormField>
 
-            <FormField id="event-description" label="Short description">
-                <template #default="{ id }">
-                    <input
+            <FormField id="event-category" label="Category" :error="errors.category ?? ''">
+                <template #default="{ id, invalid, describedby }">
+                    <select
                         :id="id"
-                        class="form-control"
-                        type="text"
-                        maxlength="200"
-                        :value="modelValue.description"
-                        @input="update('description', $event.target.value)"
-                    />
+                        class="form-control form-select"
+                        :class="{ 'is-invalid': invalid }"
+                        :value="modelValue.category"
+                        :aria-invalid="invalid ? 'true' : undefined"
+                        :aria-describedby="describedby"
+                        @change="update('category', $event.target.value)"
+                    >
+                        <option value="">Not set</option>
+                        <option v-for="category in EVENT_CATEGORIES" :key="category">
+                            {{ category }}
+                        </option>
+                    </select>
                 </template>
             </FormField>
         </FormSection>

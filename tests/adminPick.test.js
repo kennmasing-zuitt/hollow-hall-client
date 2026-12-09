@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import { resetEnvironment } from "./helpers.js";
@@ -14,7 +14,14 @@ const adminPick = async () => (await api.get("/admin/events/pick")).data.event;
 const publicPick = async () => (await api.get("/events/pick")).data.event;
 const pick = (id, value = true) => api.patch(`/admin/events/${id}`, { pick: value });
 const stored = async (id) => (await api.get(`/admin/events/${id}`)).data.event;
-const yesterday = () => new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+// The server refuses to move a start into the past, so a past event is made by letting the clock
+// run on: the mock reads "now" when it answers.
+const DAY = 24 * 60 * 60 * 1000;
+const letTimePass = (days) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + days * DAY);
+};
+afterEach(() => vi.useRealTimers());
 
 beforeEach(async () => {
     resetEnvironment();
@@ -51,18 +58,19 @@ describe("Pick of the week: admin mock API", () => {
         expect(await publicPick()).toBeNull();
     });
 
-    it("refuses a draft, a cancelled event and a past event with 409", async () => {
-        const message = "Only a published event that is not past can be the Pick of the week.";
-        for (const id of ["a4", "a5"]) {
-            const error = await pick(id).catch((e) => e);
-            expect(error.response.status).toBe(409);
-            expect(error.response.data.message).toBe(message);
-        }
-        await api.patch("/admin/events/a1", { startsAt: yesterday(), gatesAt: yesterday() });
+    it("refuses a draft and a past event with 422 `pick`, a cancelled event with 409", async () => {
+        const message = "Only a published, listed event that has not started can be the pick.";
+        const draft = await pick("a4").catch((e) => e);
+        expect(draft.response.status).toBe(422);
+        expect(draft.response.data.errors.pick).toBe(message);
+        const cancelled = await pick("a5").catch((e) => e);
+        expect(cancelled.response.status).toBe(409);
+        expect(cancelled.response.data.message).toBe("A cancelled event cannot be changed.");
+        letTimePass(60);
         expect((await stored("a1")).status).toBe("past");
-        expect(await statusOf(pick("a1"))).toBe(409);
-        // A refused request changes nothing.
-        expect(await adminPick()).toEqual({ id: "a2", title: "BINI" });
+        expect(await statusOf(pick("a1"))).toBe(422);
+        // A refused request gives nobody the pick.
+        expect((await stored("a1")).pick).toBe(false);
     });
 
     it("cancelling the picked event removes the pick", async () => {
@@ -73,7 +81,8 @@ describe("Pick of the week: admin mock API", () => {
     });
 
     it("an event that is past no longer counts as the pick", async () => {
-        await api.patch("/admin/events/a2", { startsAt: yesterday(), gatesAt: yesterday() });
+        await adminPick(); // the events are made now; the clock moves after
+        letTimePass(60);
         expect(await adminPick()).toBeNull();
         expect((await stored("a2")).pick).toBe(false);
     });

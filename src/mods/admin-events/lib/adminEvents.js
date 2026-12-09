@@ -1,5 +1,6 @@
 // Pure helpers for the organiser pages (EBS-14): forms, checks and labels.
-// The mock "server" uses them today; the real API will do the same checks later.
+// The checks here are early help only: every save and publish still goes to the server
+// (hollow-hall-server v1.3.0), and its answer wins. The mock "server" keeps its own copy of the limits.
 // All times are Manila time (PHT, UTC+8, no daylight saving) and stored as +08:00 ISO strings.
 import { formatPrice } from "../../../lib/format.js";
 
@@ -24,6 +25,23 @@ const STATUS_LABELS = {
     cancelled: "Cancelled",
 };
 const STATUS_KEYS = new Set(Object.keys(STATUS_LABELS));
+
+// The server's limits (eventPatch.dto.ts, tierInput.dto.ts, event.model.ts).
+export const EVENT_LIMITS = {
+    title: 120,
+    description: 200,
+    headliner: 80,
+    presentedBy: 120,
+    venue: 120,
+    city: 60,
+    acts: 12,
+    actLength: 60,
+    tiers: 5,
+    tierName: 60,
+    quantity: 100000,
+};
+// TODO(EBS-97): mirrors the server's fixed list (EVENT_CATEGORIES in event.model.ts).
+export const EVENT_CATEGORIES = ["P-Pop", "OPM", "Bands", "Comedy", "Festivals"];
 
 export const AGE_LIMITS = [
     "All ages",
@@ -283,6 +301,8 @@ export function detailsOf(event) {
         gatesTime: toTimeInput(event.gatesAt),
         showTime: toTimeInput(event.startsAt),
         venue: event.venue ?? "",
+        city: event.city ?? "",
+        category: event.category ?? "",
         ageLimit: event.ageLimit ?? "",
         weather: event.weather ?? "",
         goodToKnow: { ...GOOD_TO_KNOW_DEFAULTS, ...event.goodToKnow },
@@ -326,7 +346,11 @@ export function toPayload(draft) {
         acts: draft.acts,
         startsAt: fromPht(date, normalizeTime(draft.showTime)),
         gatesAt: fromPht(date, normalizeTime(draft.gatesTime)),
+        // Flat venue fields, like the server: venueName/Address/Detail are not sent, so the
+        // stored values stay.
         venue: draft.venue.trim(),
+        city: (draft.city ?? "").trim(),
+        category: draft.category ?? "",
         ageLimit: draft.ageLimit,
         weather: draft.weather ?? "",
         goodToKnow: { ...GOOD_TO_KNOW_DEFAULTS, ...draft.goodToKnow },
@@ -342,12 +366,22 @@ export function toPayload(draft) {
 
 const blank = (value) => !String(value ?? "").trim();
 
-// Errors by field name; {} when the details are complete.
-export function validateDetails(details) {
+// The start of the show as an ISO time, or "" while the date or time is missing.
+export const startsAtOf = (details) =>
+    fromPht(parseDateText(details.date), normalizeTime(details.showTime));
+
+// Errors by field name; {} when the details are complete. `saved` is the event as the server
+// has it: like the server, only a start that CHANGED must be in the future.
+export function validateDetails(details, { saved = null, now = Date.now() } = {}) {
     const errors = {};
+    const over = (key, max, text) => {
+        if (String(details[key] ?? "").trim().length > max) errors[key] = text;
+    };
     if (blank(details.title)) errors.title = "Enter the event title.";
-    else if (details.title.trim().length > 120)
-        errors.title = "Keep the title under 120 characters.";
+    else over("title", EVENT_LIMITS.title, "Keep the title under 120 characters.");
+    over("headliner", EVENT_LIMITS.headliner, "Use 80 characters or fewer.");
+    over("presentedBy", EVENT_LIMITS.presentedBy, "Use 120 characters or fewer.");
+    over("description", EVENT_LIMITS.description, "Use 200 characters or fewer.");
     if (blank(details.date)) errors.date = "Choose the event date.";
     else if (!parseDateText(details.date)) errors.date = "Use a date like Sat, Apr 18, 2026.";
     if (blank(details.gatesTime)) errors.gatesTime = "Enter the time gates open.";
@@ -357,31 +391,56 @@ export function validateDetails(details) {
     if (
         !errors.gatesTime &&
         !errors.showTime &&
-        normalizeTime(details.gatesTime) > normalizeTime(details.showTime)
+        normalizeTime(details.gatesTime) >= normalizeTime(details.showTime)
     ) {
         errors.gatesTime = "Gates must open before the show starts.";
     }
+    if (!errors.date && !errors.showTime) {
+        const startsAt = startsAtOf(details);
+        const changed = Date.parse(startsAt) !== Date.parse(saved?.startsAt ?? "");
+        if (startsAt && changed && Date.parse(startsAt) <= now) {
+            errors.showTime = "Pick a time in the future.";
+        }
+    }
     if (blank(details.venue)) errors.venue = "Enter the venue.";
+    else over("venue", EVENT_LIMITS.venue, "Use 120 characters or fewer.");
+    if (blank(details.city)) errors.city = "Enter the city.";
+    else over("city", EVENT_LIMITS.city, "Use 60 characters or fewer.");
+    if (details.category && !EVENT_CATEGORIES.includes(details.category)) {
+        errors.category = `Choose one of: ${EVENT_CATEGORIES.join(", ")}.`;
+    }
     if (blank(details.ageLimit)) errors.ageLimit = "Choose an age limit.";
+    const acts = details.acts ?? [];
+    if (acts.length > EVENT_LIMITS.acts) errors.acts = "Use 12 items or fewer.";
+    else if (acts.some((act) => String(act).trim().length > EVENT_LIMITS.actLength)) {
+        errors.acts = "Use 60 characters or fewer.";
+    }
     return errors;
 }
 
 // Errors by field name; {} when the tier is complete. `sold` is what the server counted.
 // A Skybox ("enquire") tier has no price or quantity: buyers send an enquiry instead.
-export function validateTier(tier) {
+// `startsAt` (ISO, optional) is the start of the show: sales cannot end after it.
+export function validateTier(tier, startsAt = "") {
     const errors = {};
     const enquire = tier.type === "enquire";
     if (blank(tier.name)) errors.name = "Enter a tier name.";
-    else if (tier.name.trim().length > 60) errors.name = "Keep the name under 60 characters.";
+    else if (tier.name.trim().length > EVENT_LIMITS.tierName) {
+        errors.name = "Keep the name under 60 characters.";
+    }
     if (!TIER_TYPES.some((type) => type.value === tier.type)) {
         errors.type = "Choose General admission, VIP or Skybox.";
     }
     if (!enquire) {
         if (!Number.isFinite(tier.price) || tier.price <= 0) {
             errors.price = "Enter a price above ₱0.";
+        } else if (Math.abs(Math.round(tier.price * 100) - tier.price * 100) > 1e-6) {
+            errors.price = "Price can have at most 2 decimals.";
         }
         if (!Number.isInteger(tier.quantity) || tier.quantity < 1) {
             errors.quantity = "Enter a whole number of tickets, 1 or more.";
+        } else if (tier.quantity > EVENT_LIMITS.quantity) {
+            errors.quantity = "Quantity must be 100,000 or fewer.";
         } else if (tier.quantity < (tier.sold ?? 0)) {
             errors.quantity = `${tier.sold} tickets are already sold. Enter at least that many.`;
         }
@@ -394,9 +453,24 @@ export function validateTier(tier) {
     }
     if (!Number.isNaN(start) && !Number.isNaN(end) && end <= start) {
         errors.salesEndAt = "Sales must end after they start.";
+    } else if (!Number.isNaN(end) && end > Date.parse(startsAt)) {
+        errors.salesEndAt = "Sales must end before the event starts.";
     }
     return errors;
 }
+
+// Errors by tier id for the tiers that have a problem: { [id]: { price: "..." } }.
+export function validateTiers(tiers, startsAt = "") {
+    return Object.fromEntries(
+        tiers
+            .map((tier) => [tier.id, validateTier(tier, startsAt)])
+            .filter(([, errors]) => hasErrors(errors)),
+    );
+}
+
+// The server's text for too many tiers; "" while the count is fine.
+export const tierCountError = (tiers) =>
+    tiers.length > EVENT_LIMITS.tiers ? `Use ${EVENT_LIMITS.tiers} tiers or fewer.` : "";
 
 // A tier with every ticket sold (a Skybox is not counted in tickets).
 export const isSoldOut = (tier) =>
@@ -405,24 +479,25 @@ export const isSoldOut = (tier) =>
 // ---- Publish check ---------------------------------------------------------------------
 
 // What must be true before an event goes on sale. Takes the event as the API shapes it.
-// Returns [{ key, label, ok, neutral? }]. The server repeats this check. A `neutral` line is
-// information only (the optional seat map): it never blocks Publish.
-export function readyCheck(event) {
+// Returns [{ key, label, ok, neutral? }]. The server repeats this check and its answer wins.
+// A `neutral` line is information only (the optional seat map): it never blocks Publish.
+// `saved` is the event as the server has it: one that is already published keeps its start, as on
+// the server (only a draft must start in the future to go on sale).
+export function readyCheck(event, { saved = null, now = Date.now() } = {}) {
     const tiers = event.tiers ?? [];
     const showAt = Date.parse(event.startsAt ?? "");
-    const tiersValid = tiers.length > 0 && tiers.every((tier) => !hasErrors(validateTier(tier)));
-    const windowOk =
+    const tiersValid =
         tiers.length > 0 &&
-        !Number.isNaN(showAt) &&
-        tiers.every(
-            (tier) => tier.type === "enquire" || Date.parse(tier.salesEndAt ?? "") <= showAt,
-        );
+        tiers.length <= EVENT_LIMITS.tiers &&
+        Object.keys(validateTiers(tiers, event.startsAt ?? "")).length === 0;
     return [
         { key: "cover", label: "Cover photo and credit", ok: Boolean(event.photoId) },
         {
             key: "details",
             label: "Date, gates and venue",
-            ok: !hasErrors(validateDetails(detailsOf(event))),
+            ok:
+                !hasErrors(validateDetails(detailsOf(event), { saved: saved ?? event, now })) &&
+                (showAt > now || (saved != null && saved.status !== "draft")),
         },
         {
             key: "tiers",
@@ -430,7 +505,7 @@ export function readyCheck(event) {
                 tiers.length > 0
                     ? `${tiers.length} ${tiers.length === 1 ? "tier" : "tiers"}, prices all-in`
                     : "At least 1 ticket tier",
-            ok: tiersValid && windowOk,
+            ok: tiersValid,
         },
         // TODO(EBS-45): the cancellation policy is fixed (paid tickets go through the organiser).
         {
@@ -442,6 +517,15 @@ export function readyCheck(event) {
         },
         { key: "seatmap", label: "Seat map (optional, not used)", ok: true, neutral: true },
     ];
+}
+
+// What the Refunded column of a cancelled event says. "Refunded" only when the server says every
+// refund is settled; "Refunds started" while the provider has not confirmed them.
+export function refundLabel(event) {
+    const started = Number(event.refundedCount) || 0;
+    if (event.refunded === true && started > 0) return "Refunded";
+    if (started > 0) return "Refunds started";
+    return "—";
 }
 
 export const isReady = (items) => items.every((item) => item.ok);

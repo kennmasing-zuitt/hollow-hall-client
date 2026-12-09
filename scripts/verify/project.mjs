@@ -31,6 +31,7 @@ import { publish } from "./publish.mjs";
 import { paymentFlows } from "./payments-flows.mjs";
 import { vipFlows } from "./vip-flows.mjs";
 import { enquiryFlows } from "./enquiry-flows.mjs";
+import { adminEventsFlows } from "./admin-events-flows.mjs";
 import { seedMockup } from "./seed-mockup.mjs";
 
 const USERS = Object.fromEntries(
@@ -1953,6 +1954,8 @@ Object.assign(flows, paymentFlows({ signIn, go, settle, click, button, realUsers
 Object.assign(flows, vipFlows({ signIn, go, click, button, realUsers }));
 // The Skybox enquiry flows (EBS-95) live in enquiry-flows.mjs.
 Object.assign(flows, enquiryFlows({ signIn, go, settle, click, button, realUsers, ROUTER }));
+// The organiser events flows (EBS-97) live in admin-events-flows.mjs.
+Object.assign(flows, adminEventsFlows({ signIn, go, settle, click, button, realUsers }));
 
 // Every route in the feature map, as the user who may open it. `expect` is where it should land
 // (a RegExp source) when that differs from the path. `from` reads a real id from a list page.

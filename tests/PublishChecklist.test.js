@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import PublishChecklist from "../src/mods/admin-events/components/PublishChecklist.vue";
 import { isReady, readyCheck } from "../src/mods/admin-events/lib/adminEvents.js";
 
+const NOW = Date.parse("2026-03-01T00:00:00+08:00"); // the fixtures are dated spring 2026
 const mounted = [];
 afterEach(() => mounted.splice(0).forEach((wrapper) => wrapper.unmount()));
 
@@ -22,6 +23,7 @@ const event = (extra = {}) => ({
     startsAt: "2026-04-18T18:00:00+08:00",
     gatesAt: "2026-04-18T15:00:00+08:00",
     venue: "SMDC",
+    city: "Parañaque",
     ageLimit: "All ages",
     photoId: "sb19-crimzone",
     tiers: [tier, { ...tier, id: "t2" }, { ...tier, id: "t3" }, { ...tier, id: "t4" }],
@@ -36,7 +38,7 @@ function show(items) {
 
 describe("PublishChecklist", () => {
     it("shows READY CHECK / and the five lines, with the tier count in the label", () => {
-        const wrapper = show(readyCheck(event()));
+        const wrapper = show(readyCheck(event(), { now: NOW }));
         expect(wrapper.get(".form-section-label").text()).toBe("Ready check /");
         expect(wrapper.findAll(".checklist-label").map((i) => i.text())).toEqual([
             "Cover photo and credit",
@@ -52,7 +54,7 @@ describe("PublishChecklist", () => {
     });
 
     it("done lines have a green tick; the seat map line is a neutral dash", () => {
-        const wrapper = show(readyCheck(event()));
+        const wrapper = show(readyCheck(event(), { now: NOW }));
         const items = wrapper.findAll("[data-test=ready-item]");
         for (const item of items.slice(0, 4)) {
             expect(item.classes()).toContain("is-ok");
@@ -64,14 +66,14 @@ describe("PublishChecklist", () => {
     });
 
     it("the neutral line never blocks Publish", () => {
-        expect(isReady(readyCheck(event()))).toBe(true);
-        const items = readyCheck(event({ photoId: "" }));
+        expect(isReady(readyCheck(event(), { now: NOW }))).toBe(true);
+        const items = readyCheck(event({ photoId: "" }), { now: NOW });
         expect(isReady(items)).toBe(false);
         expect(items.find((i) => i.key === "seatmap").ok).toBe(true);
     });
 
     it("a missing line has a cross, and there are no dividers or extra sentence", () => {
-        const wrapper = show(readyCheck(event({ photoId: "" })));
+        const wrapper = show(readyCheck(event({ photoId: "" }), { now: NOW }));
         const first = wrapper.get("[data-test=ready-item]");
         expect(first.classes()).toContain("is-missing");
         expect(first.get("i").classes()).toContain("bi-x");
