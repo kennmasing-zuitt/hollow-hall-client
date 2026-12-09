@@ -1,6 +1,6 @@
-// Organiser refunds (EBS-23). Everything goes through the single API client. Only
-// administrators may call these: the server answers 403 to anyone else.
-// TODO(EBS-23): paths and shapes are guesses until the backend exists.
+// Organiser refunds (EBS-23, EBS-100). Everything goes through the single API client. Only
+// administrators may call these: the server answers 403 to anyone else. Paths and shapes are
+// those of hollow-hall-server v1.3.0 (src/mods/refunds), amounts in pesos.
 import { api } from "../../api.js";
 
 // One page: { items, page, pageSize, total, totalPages, counts: { all, pending, refunded, failed } }.

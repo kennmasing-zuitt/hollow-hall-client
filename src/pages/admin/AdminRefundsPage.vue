@@ -2,7 +2,8 @@
     // Organiser: refunds. Filter by status and retry a failed one. The address holds the status
     // filter and the page. The status shown is always what the server says: a retry puts the
     // refund back to "pending" and it only reads "Refunded" once the payment provider confirms,
-    // so the page keeps asking quietly while any refund is pending.
+    // so the page keeps asking quietly while any refund is pending. A retry that the server
+    // accepted is only "started": the list is read again and decides what the row says.
     import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { useRoute, useRouter } from "vue-router";
     import AdminRefundRow from "../../mods/admin-refunds/components/AdminRefundRow.vue";
@@ -17,6 +18,7 @@
         STATUS_FILTERS,
         parseRefundsQuery,
         refundFilterLabel,
+        retryMessage,
         toRefundsQuery,
     } from "../../mods/admin-refunds/lib/adminRefunds.js";
 
@@ -31,7 +33,15 @@
     const query = computed(() => toRefundsQuery(state.value));
     const stateKey = computed(() => JSON.stringify(query.value));
 
+    // The server's sentence for a 403, or "" for any other failure.
+    const refusal = (error) =>
+        error?.response?.status === 403
+            ? String(error.response.data?.message || "Administrators only.")
+            : "";
+
     const status = ref("loading"); // loading | ready | error
+    // The server's own sentence for a 403 on the list: trying again cannot help, so no retry.
+    const forbidden = ref("");
     const result = ref({
         items: [],
         page: 1,
@@ -58,13 +68,20 @@
         try {
             const data = await listAdminRefunds(toRefundsQuery(wanted));
             if (!alive || id !== requestId) return;
+            forbidden.value = "";
             result.value = data;
             loaded.value = true;
             status.value = "ready";
             // A page number past the end (an old link) moves to the last page.
             if (data.page !== wanted.page) go({ ...wanted, page: data.page });
-        } catch {
+        } catch (error) {
             if (!alive || id !== requestId || quiet) return;
+            // The server refused the page number (too large): start again from the first page.
+            if (error?.response?.status === 422 && wanted.page > 1) {
+                go({ ...wanted, page: 1 });
+                return;
+            }
+            forbidden.value = refusal(error);
             status.value = "error";
         }
     }
@@ -121,32 +138,42 @@
     // ---- Retry ---------------------------------------------------------------------------
 
     const busyRefs = ref([]);
-    const errors = ref({}); // ref -> the server's message
+    const errors = ref({}); // ref -> the sentence under that row
+    // The same list, read synchronously: two clicks in one tick must send one request.
+    const sending = new Set();
 
     async function retry(refundRef) {
-        if (busyRefs.value.includes(refundRef)) return;
+        if (sending.has(refundRef)) return;
+        sending.add(refundRef);
         busyRefs.value = [...busyRefs.value, refundRef];
         errors.value = { ...errors.value, [refundRef]: "" };
+        // A list read that starts after this point is newer than the answer below.
+        const readBefore = requestId;
         try {
             const row = await retryRefund(refundRef);
             if (!alive) return;
-            // What the server answered (pending), never a status worked out here.
-            result.value = {
-                ...result.value,
-                items: result.value.items.map((item) => (item.ref === refundRef ? row : item)),
-            };
-            notify().success("Refund sent again");
+            // What the server answered (pending), never a status worked out here, and never
+            // over a list read that is newer than the request.
+            if (requestId === readBefore) {
+                result.value = {
+                    ...result.value,
+                    items: result.value.items.map((item) => (item.ref === refundRef ? row : item)),
+                };
+            }
+            // Accepted, not settled: only a later read can say "Refunded".
+            notify().success("Retry started");
             polls = 0;
-            load({ quiet: true }); // the counts and the order catch up
+            load({ quiet: true }); // the counts, the order and the status catch up
         } catch (error) {
             if (!alive) return;
-            errors.value = {
-                ...errors.value,
-                [refundRef]:
-                    error?.response?.data?.message ?? "We could not retry this refund. Try again.",
-            };
+            // Only a row that is still on the page shows the sentence.
+            if (result.value.items.some((item) => item.ref === refundRef)) {
+                errors.value = { ...errors.value, [refundRef]: retryMessage(error) };
+            }
+            polls = 0;
             load({ quiet: true });
         } finally {
+            sending.delete(refundRef);
             busyRefs.value = busyRefs.value.filter((item) => item !== refundRef);
         }
     }
@@ -157,8 +184,8 @@
     <ErrorState
         v-else-if="status === 'error'"
         title="We could not load the refunds"
-        message="Check your connection and try again."
-        retryable
+        :message="forbidden || 'Check your connection and try again.'"
+        :retryable="!forbidden"
         @retry="load"
     />
     <EmptyState

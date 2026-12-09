@@ -177,7 +177,7 @@ describe("Retry a failed refund", () => {
         await retryButton(wrapper, FAILED).trigger("click");
         await settle();
 
-        expect(toasts.success).toHaveBeenCalledWith("Refund sent again");
+        expect(toasts.success).toHaveBeenCalledWith("Retry started");
         expect(statusOf(wrapper, FAILED)).toBe("Refund pending");
         expect(retryButton(wrapper, FAILED).exists()).toBe(false);
         expect(chip(wrapper, "Failed").text()).toBe("Failed · 2");
@@ -238,15 +238,111 @@ describe("Retry a failed refund", () => {
         expect(statusOf(wrapper, FAILED)).toBe("Refund pending");
     });
 
-    it("shows a message on the row when the request fails", async () => {
+    it("says the outcome is unknown when there is no answer, and reads the list again", async () => {
         vi.spyOn(service, "retryRefund").mockRejectedValueOnce(new Error("network"));
+        const { wrapper } = await open();
+        const list = vi.spyOn(service, "listAdminRefunds");
+        await retryButton(wrapper, FAILED).trigger("click");
+        await settle();
+        expect(rowFor(wrapper, FAILED).find("[data-test=row-error]").text()).toBe(
+            "We could not confirm the retry. Checking the refund status.",
+        );
+        expect(toasts.success).not.toHaveBeenCalled();
+        expect(list).toHaveBeenCalledTimes(1);
+        // Never called "failed" by the page itself: the status is whatever the list says.
+        expect(statusOf(wrapper, FAILED)).toBe("Refund failed");
+    });
+
+    it("says the outcome is unknown on a 5xx answer", async () => {
+        vi.spyOn(service, "retryRefund").mockRejectedValueOnce({
+            response: { status: 503, data: { message: "Service unavailable." } },
+        });
         const { wrapper } = await open();
         await retryButton(wrapper, FAILED).trigger("click");
         await settle();
         expect(rowFor(wrapper, FAILED).find("[data-test=row-error]").text()).toBe(
-            "We could not retry this refund. Try again.",
+            "We could not confirm the retry. Checking the refund status.",
         );
+        expect(toasts.success).not.toHaveBeenCalled();
+    });
+
+    it("shows the server's sentence for a refund that is not found", async () => {
+        vi.spyOn(service, "retryRefund").mockRejectedValueOnce({
+            response: { status: 404, data: { message: "Refund not found." } },
+        });
+        const { wrapper } = await open();
+        await retryButton(wrapper, FAILED).trigger("click");
+        await settle();
+        expect(rowFor(wrapper, FAILED).find("[data-test=row-error]").text()).toBe(
+            "Refund not found.",
+        );
+    });
+
+    it("sends one request for a double click", async () => {
+        const spy = vi.spyOn(service, "retryRefund");
+        const { wrapper } = await open();
+        const button = retryButton(wrapper, FAILED);
+        // Both clicks land before the page has drawn the disabled button.
+        const first = button.trigger("click");
+        const second = button.trigger("click");
+        await Promise.all([first, second]);
+        await settle();
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(
+            (await api.get("/admin/refunds")).data.items.find((i) => i.ref === FAILED),
+        ).toMatchObject({ status: "pending", attempts: 2 });
+    });
+
+    it("does not let a late retry answer overwrite a newer list read", async () => {
+        let finish;
+        vi.spyOn(service, "retryRefund").mockReturnValueOnce(
+            new Promise((resolve) => {
+                finish = resolve;
+            }),
+        );
+        const { wrapper } = await open();
+        const real = service.listAdminRefunds;
+        let calls = 0;
+        // The first read after the click is the newer one; the quiet read after the answer hangs,
+        // so only the answer itself could change the row.
+        vi.spyOn(service, "listAdminRefunds").mockImplementation((...args) => {
+            calls += 1;
+            return calls === 2 ? new Promise(() => {}) : real(...args);
+        });
+        await retryButton(wrapper, FAILED).trigger("click");
+        await flushPromises();
+        await chip(wrapper, "Failed").trigger("click"); // a newer read starts (and hangs)
+        await settle();
+        const failedRow = (await api.get("/admin/refunds")).data.items.find(
+            (i) => i.ref === FAILED,
+        );
+        finish({ ...failedRow, status: "pending", attempts: 2 });
+        await settle();
         expect(statusOf(wrapper, FAILED)).toBe("Refund failed");
+        expect(toasts.success).toHaveBeenCalledWith("Retry started");
+    });
+
+    it("drops the answer of a read that a newer one replaced", async () => {
+        const { wrapper } = await open();
+        const real = service.listAdminRefunds;
+        let late;
+        let calls = 0;
+        vi.spyOn(service, "listAdminRefunds").mockImplementation((...args) => {
+            calls += 1;
+            if (calls === 1) {
+                return new Promise((resolve) => {
+                    late = () => resolve(real(...args));
+                });
+            }
+            return real(...args);
+        });
+        await chip(wrapper, "Failed").trigger("click"); // read 1 hangs
+        await chip(wrapper, "Refunded").trigger("click"); // read 2 answers
+        await settle();
+        late();
+        await settle();
+        expect(rows(wrapper)).toHaveLength(4);
+        expect(chip(wrapper, "Refunded").attributes("aria-pressed")).toBe("true");
     });
 
     it("stops asking when the page closes", async () => {
@@ -260,6 +356,23 @@ describe("Retry a failed refund", () => {
 });
 
 describe("Refunds states", () => {
+    it("shows the server's 403 sentence without Try again", async () => {
+        vi.spyOn(service, "listAdminRefunds").mockRejectedValueOnce({
+            response: { status: 403, data: { message: "Administrators only." } },
+        });
+        const { wrapper } = await open();
+        expect(wrapper.text()).toContain("We could not load the refunds");
+        expect(wrapper.text()).toContain("Administrators only.");
+        expect(wrapper.text()).not.toContain("Check your connection");
+        expect(wrapper.findAll("button").some((b) => b.text() === "Try again")).toBe(false);
+    });
+
+    it("goes back to the first page when the server refuses the page number", async () => {
+        const { wrapper, router } = await open("/admin/refunds?page=100001");
+        expect(router.currentRoute.value.query).toEqual({});
+        expect(rows(wrapper)).toHaveLength(9);
+    });
+
     it("shows an error with Try again when the list cannot load", async () => {
         const spy = vi.spyOn(service, "listAdminRefunds").mockRejectedValueOnce(new Error("x"));
         const { wrapper } = await open();
