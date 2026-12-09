@@ -100,7 +100,35 @@ describe("GET /admin/refunds", () => {
             // The counts do not change with the filter.
             expect(found.counts).toEqual(all.counts);
         }
-        expect((await list({ status: "nope" })).total).toBe(9);
+    });
+
+    it("answers 422 with the server's sentences for a bad status or page", async () => {
+        await signInAdmin();
+        const ask = (params) => api.get("/admin/refunds", { params, validateStatus: () => true });
+        const bad = await ask({ status: "nope" });
+        expect(bad.status).toBe(422);
+        expect(bad.data).toEqual({
+            message: "Check the highlighted fields.",
+            errors: { status: "Choose a valid status." },
+        });
+        expect((await ask({ page: 0 })).data.errors).toEqual({ page: "Page must be 1 or more." });
+        expect((await ask({ page: "x" })).data.errors).toEqual({
+            page: "Page must be a whole number.",
+        });
+        expect((await ask({ page: 1.5 })).data.errors).toEqual({
+            page: "Page must be a whole number.",
+        });
+        expect((await ask({ page: 100001 })).data.errors).toEqual({ page: "Page is too large." });
+        expect((await ask({ status: "nope", page: 0 })).data.errors).toEqual({
+            status: "Choose a valid status.",
+            page: "Page must be 1 or more.",
+        });
+    });
+
+    it("treats an empty status or page as not set", async () => {
+        await signInAdmin();
+        const found = await list({ status: "", page: "" });
+        expect(found).toMatchObject({ page: 1, total: 9 });
     });
 
     it("gives 12 a page", async () => {
@@ -111,6 +139,7 @@ describe("GET /admin/refunds", () => {
         expect(first.items).toHaveLength(12);
         expect((await list({ page: 2 })).items).toHaveLength(11);
         expect((await list({ page: 99 })).page).toBe(2);
+        expect((await list({ page: 9 })).items).toHaveLength(11); // past the end = last page
     });
 });
 

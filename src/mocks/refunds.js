@@ -2,7 +2,9 @@
 // (mocks/bookings.js); this file lists, filters and pages them, and retries a failed one.
 // Nothing here ever writes "refunded": only the mock provider clock does (settleRefund).
 //
-// TODO(EBS-23): paths, query names and shapes are guesses until the backend exists.
+// Answers like hollow-hall-server v1.3.0 (src/mods/refunds, EBS-100): 12 a page, newest first, a
+// page past the end is the last page, an empty filter means "not set", and a bad status or page
+// is a 422 with `errors`. `counts` ignore the filter.
 import { REFUND_STATUSES } from "../mods/admin-refunds/lib/adminRefunds.js";
 import { paginate } from "../mods/events/lib/eventSearch.js";
 import { allBookings, retryRefund } from "./bookings.js";
@@ -27,9 +29,29 @@ function toRefundRow(booking) {
     };
 }
 
+const unset = (value) => value === undefined || value === null || value === "";
+
+// The server's query rules, as { errors } (field -> sentence) for status and page.
+function queryProblems(query) {
+    const errors = {};
+    if (!unset(query.status) && !REFUND_STATUSES.includes(query.status)) {
+        errors.status = "Choose a valid status.";
+    }
+    if (!unset(query.page)) {
+        const number = Number(query.page);
+        if (!Number.isInteger(number)) errors.page = "Page must be a whole number.";
+        else if (number < 1) errors.page = "Page must be 1 or more.";
+        else if (number > 100_000) errors.page = "Page is too large.";
+    }
+    return errors;
+}
+
 // GET /admin/refunds?status=&page=
 export function listAdminRefunds(query = {}) {
-    const status = REFUND_STATUSES.includes(query.status) ? query.status : "";
+    const errors = queryProblems(query);
+    if (Object.keys(errors).length)
+        return [422, { message: "Check the highlighted fields.", errors }];
+    const status = unset(query.status) ? "" : query.status;
     const rows = allBookings()
         .filter((booking) => booking.refund)
         .map(toRefundRow)
@@ -39,7 +61,7 @@ export function listAdminRefunds(query = {}) {
         counts[name] = rows.filter((row) => row.status === name).length;
     }
     const found = status ? rows.filter((row) => row.status === status) : rows;
-    return [200, { ...paginate(found, query.page), counts }];
+    return [200, { ...paginate(found, unset(query.page) ? 1 : query.page), counts }];
 }
 
 // POST /admin/refunds/:ref/retry. The body is not read.

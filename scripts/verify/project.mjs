@@ -33,6 +33,7 @@ import { vipFlows } from "./vip-flows.mjs";
 import { enquiryFlows } from "./enquiry-flows.mjs";
 import { adminBookingsFlows } from "./admin-bookings-flows.mjs";
 import { adminEnquiriesFlows } from "./admin-enquiries-flows.mjs";
+import { adminRefundsFlows } from "./admin-refunds-flows.mjs";
 import { adminEventsFlows } from "./admin-events-flows.mjs";
 import { seedMockup } from "./seed-mockup.mjs";
 
@@ -1975,6 +1976,9 @@ Object.assign(
 
 // The organiser enquiries flows (EBS-99) live in admin-enquiries-flows.mjs.
 Object.assign(flows, adminEnquiriesFlows({ signIn, go, settle, realUsers }));
+
+// The organiser refunds flows (EBS-100) live in admin-refunds-flows.mjs.
+Object.assign(flows, adminRefundsFlows({ signIn, go, settle, realUsers }));
 
 // Every route in the feature map, as the user who may open it. `expect` is where it should land
 // (a RegExp source) when that differs from the path. `from` reads a real id from a list page.

@@ -1,7 +1,6 @@
-// Pure helpers for the organiser Refunds page (EBS-23): status filters, reason labels, whether
-// a refund can be retried, and the list address.
-//
-// TODO(EBS-23): statuses, reason keys and the query names are guesses until the backend exists.
+// Pure helpers for the organiser Refunds page (EBS-23, EBS-100): status filters, reason labels,
+// whether a refund can be retried, the list address and the words for a retry that did not work.
+// Statuses, reason keys and query names are those of hollow-hall-server v1.3.0.
 export const REFUND_STATUSES = ["pending", "refunded", "failed"];
 
 export const STATUS_FILTERS = [
@@ -52,4 +51,20 @@ export function toRefundsQuery(state = {}) {
     if (clean.status) query.status = clean.status;
     if (clean.page > 1) query.page = String(clean.page);
     return query;
+}
+
+// What the server may or may not have done is unknown: no answer at all, or a 5xx.
+export const UNKNOWN_RETRY_MESSAGE = "We could not confirm the retry. Checking the refund status.";
+const FALLBACK_RETRY_MESSAGE = "We could not retry this refund. Try again.";
+
+// The sentence under a row after a retry failed. 404 and 409 carry the server's own words; no
+// response or a 5xx means the retry may still have been accepted, so it is never called failed.
+export function retryMessage(error) {
+    const response = error?.response;
+    if (!response || response.status >= 500) return UNKNOWN_RETRY_MESSAGE;
+    const text = response.data?.message;
+    if ((response.status === 404 || response.status === 409) && typeof text === "string" && text) {
+        return text;
+    }
+    return FALLBACK_RETRY_MESSAGE;
 }
