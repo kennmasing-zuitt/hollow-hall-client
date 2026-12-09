@@ -689,10 +689,14 @@ export function getBooking(ref, user) {
 }
 
 // POST /bookings/:ref/cancel: cancels the whole booking (any body is ignored) and starts the
-// refund of everything paid. 404 when it is not this user's, 409 when it cannot be cancelled.
-// TODO(EBS-22): path, field names and refund states are guesses until the backend exists.
+// refund of everything paid. Like hollow-hall-server v1.3.0: 404 when it is not this user's (or
+// the reference is malformed), 409 { code: "not_cancellable" | "cancel_closed" } when it cannot
+// be cancelled, 200 { booking } with a pending refund (null when nothing was paid), never a
+// refund that is already settled.
 export function cancelBooking(ref, user) {
-    const booking = load().find((b) => b.ref === ref && b.userId === user.id);
+    const booking = REF_PATTERN.test(ref)
+        ? load().find((b) => b.ref === ref && b.userId === user.id)
+        : null;
     if (!booking) return [404, { message: "Booking not found." }];
     present(booking); // applies a confirmation that is already due
     if (booking.status !== "confirmed") {

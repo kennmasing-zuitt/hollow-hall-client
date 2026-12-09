@@ -3,7 +3,10 @@ import {
     cancelState,
     canCancel,
     cancelCutoffMs,
+    cancelClosed,
+    cancelOutcome,
     refundLabel,
+    refundView,
 } from "../src/mods/refunds/lib/cancel.js";
 
 const HOUR = 3600000;
@@ -51,6 +54,100 @@ describe("canCancel", () => {
 
     it("is false when the server says it is not cancellable", () => {
         expect(canCancel(booking({ cancellable: false }), START - 100 * HOUR)).toBe(false);
+    });
+});
+
+describe("canCancel and what was paid (EBS-96)", () => {
+    it("ignores the total: paid, free and missing totals all follow the server", () => {
+        for (const total of [0, 1500, 9000, undefined]) {
+            expect(canCancel(booking({ total }), START - 30 * HOUR)).toBe(true);
+            expect(canCancel(booking({ total, cancellable: false }), START - 30 * HOUR)).toBe(
+                false,
+            );
+        }
+    });
+});
+
+const fail = (status, data) => ({ response: status ? { status, data } : undefined });
+
+describe("cancelOutcome", () => {
+    it("sorts what the server answered", () => {
+        expect(cancelOutcome(fail(409, { code: "cancel_closed" }))).toBe("refresh");
+        expect(cancelOutcome(fail(409, { code: "not_cancellable" }))).toBe("refresh");
+        expect(cancelOutcome(fail(404, { message: "Booking not found." }))).toBe("gone");
+        expect(cancelOutcome(fail(401, {}))).toBe("session");
+    });
+
+    it("calls anything without a clear server answer unknown (the cancel may have happened)", () => {
+        expect(cancelOutcome(fail(0))).toBe("unknown"); // no response: network, timeout
+        expect(cancelOutcome(fail(500, {}))).toBe("unknown");
+        expect(cancelOutcome(fail(502, {}))).toBe("unknown");
+        expect(cancelOutcome(fail(503, {}))).toBe("unknown");
+        expect(cancelOutcome(fail(403, { message: "Forbidden." }))).toBe("unknown");
+        expect(cancelOutcome(fail(422, {}))).toBe("unknown");
+        expect(cancelOutcome(fail(429, {}))).toBe("unknown");
+        expect(cancelOutcome(new Error("boom"))).toBe("unknown");
+        expect(cancelOutcome(undefined)).toBe("unknown");
+    });
+});
+
+describe("cancelClosed", () => {
+    it("is true only for 409 cancel_closed", () => {
+        expect(cancelClosed(fail(409, { code: "cancel_closed" }))).toBe(true);
+        expect(cancelClosed(fail(409, { code: "not_cancellable" }))).toBe(false);
+        expect(cancelClosed(fail(404, { code: "cancel_closed" }))).toBe(false);
+        expect(cancelClosed(fail(0))).toBe(false);
+    });
+});
+
+describe("refundView", () => {
+    const cancelled = (refund, extra = {}) => ({
+        status: "cancelled",
+        payment: { method: "Card" },
+        refund,
+        ...extra,
+    });
+
+    it("is null when there is no refund (nothing was paid) or no booking", () => {
+        expect(refundView(cancelled(null))).toBeNull();
+        expect(refundView(cancelled(undefined))).toBeNull();
+        expect(refundView(null)).toBeNull();
+    });
+
+    it("reads each refund state from refund.status only", () => {
+        expect(refundView(cancelled({ status: "pending", amount: 3000 }))).toEqual({
+            status: "pending",
+            label: "Refund pending",
+            line: "Your refund of ₱3,000 is being processed.",
+        });
+        expect(refundView(cancelled({ status: "refunded", amount: 3000 }))).toEqual({
+            status: "refunded",
+            label: "Refunded",
+            line: "₱3,000 was refunded to your Card.",
+        });
+        expect(refundView(cancelled({ status: "failed", amount: 3000 }))).toEqual({
+            status: "failed",
+            label: "Refund failed",
+            line: "The refund of ₱3,000 did not go through.",
+        });
+    });
+
+    it("never says Refunded because the booking is cancelled: a pending refund stays pending", () => {
+        const view = refundView(cancelled({ status: "pending", amount: 3000 }));
+        expect(view.label).not.toBe("Refunded");
+        expect(view.line).not.toMatch(/was refunded/);
+    });
+
+    it("shows nothing for a status the server does not send", () => {
+        for (const status of ["settled", "constructor", "", undefined]) {
+            expect(refundView(cancelled({ status, amount: 3000 }))).toBeNull();
+        }
+        expect(refundLabel("constructor")).toBe("");
+    });
+
+    it("says it without the payment method when the server sent none", () => {
+        const view = refundView(cancelled({ status: "refunded", amount: 3000 }, { payment: null }));
+        expect(view.line).toBe("₱3,000 was refunded.");
     });
 });
 

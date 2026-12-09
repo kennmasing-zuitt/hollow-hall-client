@@ -1,7 +1,7 @@
 <script setup>
     // The refund state with a dot, like BookingStatus: Refund pending / Refunded / Refund failed.
     // Ash while it is pending, bone when done, signal when it failed. Green stays for a
-    // confirmed booking only.
+    // confirmed booking only. A status the server does not send renders nothing.
     import { computed } from "vue";
     import { refundLabel } from "../lib/cancel.js";
 
@@ -13,7 +13,12 @@
 </script>
 
 <template>
-    <span class="label refund-status" :class="`refund-status--${status}`" data-test="refund-status">
+    <span
+        v-if="label"
+        class="label refund-status"
+        :class="`refund-status--${status}`"
+        data-test="refund-status"
+    >
         <span class="refund-status-dot" aria-hidden="true"></span>
         <span>{{ label }}</span>
     </span>
