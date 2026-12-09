@@ -1,8 +1,9 @@
 <script setup>
     // Organiser: create or edit an event in three steps (details, tickets, publish).
     // This page holds the whole draft, so moving between steps loses nothing.
-    import { computed, ref, watch } from "vue";
+    import { computed, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink, useRoute, useRouter } from "vue-router";
+    import CancelEventDialog from "../../mods/admin-events/components/CancelEventDialog.vue";
     import EditorFooterBar from "../../mods/admin-events/components/EditorFooterBar.vue";
     import EventDetailsForm from "../../mods/admin-events/components/EventDetailsForm.vue";
     import EventStepNav from "../../mods/admin-events/components/EventStepNav.vue";
@@ -14,23 +15,32 @@
     import ErrorState from "../../components/ui/ErrorState.vue";
     import LoadingState from "../../components/ui/LoadingState.vue";
     import {
+        cancelEvent,
         fetchAdminEvent,
         fetchAdminPick,
         publishEvent,
         saveEvent,
     } from "../../mods/admin-events/admin-events.api.js";
     import { notify } from "../../lib/notify.js";
-    import { mapServerErrors } from "../../mods/auth/lib/authForm.js";
     import {
         hasErrors,
         isReady,
         readyCheck,
+        startsAtOf,
         STEPS,
+        tierCountError,
         toDraft,
         toPayload,
         validateDetails,
-        validateTier,
+        validateTiers,
     } from "../../mods/admin-events/lib/adminEvents.js";
+    import {
+        CONNECTION_TEXT,
+        errorKind,
+        failureText,
+        mapEventErrors,
+        serverMessage,
+    } from "../../mods/admin-events/lib/serverErrors.js";
     import { useUnsavedGuard } from "../../lib/useUnsavedGuard.js";
 
     const route = useRoute();
@@ -40,7 +50,8 @@
     const step = computed(() => String(route.params.step));
     const stepInfo = computed(() => STEPS.find((item) => item.key === step.value) ?? STEPS[0]);
 
-    const state = ref("loading"); // loading | ready | error | missing
+    const state = ref("loading"); // loading | ready | error | missing | forbidden
+    const loadMessage = ref(""); // the server's sentence when it refused the load (403)
     const event = ref(null); // the event as the server has it
     const draft = ref(null); // what the form shows
     const currentPick = ref(null); // { id, title } of the event that has the highlight, or null
@@ -50,7 +61,11 @@
     const detailErrors = ref({});
     const tierErrors = ref({});
     const saving = ref(false);
-    const publishProblems = ref([]);
+    const cancelOpen = ref(false); // the "Cancel this event?" dialog
+    const cancelling = ref(false);
+    const cancelError = ref("");
+    // Lines the server sent that no field on screen shows (publish problems, tier count, lineup...).
+    const problems = ref([]);
     // True while GO LIVE or SALES START holds text that is not a date (the Publish step sets it).
     const datesInvalid = ref(false);
 
@@ -73,11 +88,25 @@
         }
     }
 
-    // Only the latest load may change the page.
+    // Only the latest load may change the page, and an answer to a request made for another event
+    // (or after this page is gone) is dropped: `loadId` changes with every load, `alive` on leave.
     let loadId = 0;
+    let alive = true;
+    onBeforeUnmount(() => {
+        alive = false;
+    });
+    const stale = (mine) => !alive || mine !== loadId;
+
     async function load() {
         const mine = ++loadId;
         state.value = "loading";
+        saving.value = false;
+        detailErrors.value = {};
+        tierErrors.value = {};
+        problems.value = [];
+        cancelOpen.value = false;
+        cancelling.value = false;
+        cancelError.value = "";
         try {
             const [found, pick] = await Promise.allSettled([
                 fetchAdminEvent(eventId.value),
@@ -91,7 +120,10 @@
             state.value = "ready";
         } catch (error) {
             if (mine !== loadId) return;
-            state.value = error?.response?.status === 404 ? "missing" : "error";
+            const kind = errorKind(error);
+            loadMessage.value = kind === "forbidden" ? serverMessage(error) : "";
+            state.value =
+                kind === "missing" ? "missing" : kind === "forbidden" ? "forbidden" : "error";
         }
     }
     watch(eventId, load, { immediate: true });
@@ -102,19 +134,23 @@
     useUnsavedGuard(dirty);
 
     const isCancelled = computed(() => event.value?.status === "cancelled");
-    const readyItems = computed(() => (draft.value ? readyCheck(toPayload(draft.value)) : []));
+    const readyItems = computed(() =>
+        draft.value ? readyCheck(toPayload(draft.value), { saved: event.value }) : [],
+    );
     const ready = computed(() => isReady(readyItems.value));
 
-    const tierProblems = (tiers) =>
-        Object.fromEntries(
-            tiers.map((tier) => [tier.id, validateTier(tier)]).filter(([, e]) => hasErrors(e)),
-        );
+    // Early checks only: the server checks again on every save and its answer wins.
+    const tierProblems = (tiers) => validateTiers(tiers, startsAtOf(draft.value));
+    const detailProblems = () => validateDetails(draft.value, { saved: event.value });
 
     const done = computed(() => {
         if (!draft.value) return {};
         return {
-            details: !hasErrors(validateDetails(draft.value)),
-            tickets: draft.value.tiers.length > 0 && !hasErrors(tierProblems(draft.value.tiers)),
+            details: !hasErrors(detailProblems()),
+            tickets:
+                draft.value.tiers.length > 0 &&
+                !tierCountError(draft.value.tiers) &&
+                !hasErrors(tierProblems(draft.value.tiers)),
             publish: ["on_sale", "past"].includes(event.value?.status),
         };
     });
@@ -129,7 +165,7 @@
         }
         detailErrors.value = rest;
         draft.value = next;
-        publishProblems.value = [];
+        problems.value = [];
     }
 
     function onTiers(tiers) {
@@ -140,7 +176,7 @@
         }
         tierErrors.value = rest;
         draft.value = { ...draft.value, tiers };
-        publishProblems.value = [];
+        problems.value = [];
     }
 
     // Unlisted events cannot have the Pick of the week, so choosing Unlisted turns it off.
@@ -150,7 +186,7 @@
             visibility,
             pick: visibility === "unlisted" ? false : draft.value.pick,
         };
-        publishProblems.value = [];
+        problems.value = [];
     }
 
     // The address anyone can open, shown for an unlisted event. Only events that already have a
@@ -165,6 +201,24 @@
     });
 
     // ---- Saving ----
+
+    // Puts what the server refused on screen: field errors where the step shows them, a line in the
+    // "server found problems" block for the rest and for fields of another step.
+    function showServerErrors(error) {
+        const mapped = mapEventErrors(error, draft.value);
+        detailErrors.value = mapped.details;
+        tierErrors.value = mapped.tiers;
+        const lines = [...mapped.other];
+        if (step.value !== "details") {
+            lines.push(...Object.values(mapped.details).map((text) => `Details: ${text}`));
+        }
+        if (step.value !== "tickets") {
+            for (const errors of Object.values(mapped.tiers)) {
+                lines.push(...Object.values(errors).map((text) => `Tickets: ${text}`));
+            }
+        }
+        problems.value = [...new Set(lines)];
+    }
 
     // Saves the draft (PATCH; the status does not change). True when it was saved.
     async function save({ quiet = false } = {}) {
@@ -181,23 +235,26 @@
             }
             return false;
         }
+        const mine = loadId;
         saving.value = true;
         try {
-            adopt(await saveEvent(eventId.value, toPayload(draft.value)));
+            const saved = await saveEvent(eventId.value, toPayload(draft.value));
+            if (stale(mine)) return false;
+            adopt(saved);
+            problems.value = [];
             if (!quiet) notify().success("Draft saved");
             loadPick();
             return true;
         } catch (error) {
-            if (error?.response?.status === 409 && error.response.data?.message) {
-                notify().error(error.response.data.message);
-                return false;
-            }
-            const fields = mapServerErrors(error);
-            if (Object.keys(fields).length) detailErrors.value = fields;
-            notify().error("We could not save. Check your connection and try again.");
+            if (stale(mine)) return false;
+            const kind = errorKind(error);
+            // A 401 already sent the user to sign in (api.js).
+            if (kind === "session") return false;
+            if (kind === "invalid") showServerErrors(error);
+            notify().error(failureText(error, `We could not save. ${CONNECTION_TEXT}`));
             return false;
         } finally {
-            saving.value = false;
+            if (!stale(mine)) saving.value = false;
         }
     }
 
@@ -206,11 +263,13 @@
 
     async function saveAndContinue() {
         if (step.value === "details") {
-            detailErrors.value = validateDetails(draft.value);
+            detailErrors.value = detailProblems();
             if (hasErrors(detailErrors.value)) return;
         } else if (step.value === "tickets") {
             tierErrors.value = tierProblems(draft.value.tiers);
-            if (hasErrors(tierErrors.value)) return;
+            const count = tierCountError(draft.value.tiers);
+            problems.value = count ? [count] : [];
+            if (hasErrors(tierErrors.value) || count) return;
         }
         if (await save())
             goToStep(STEPS[STEPS.findIndex((item) => item.key === step.value) + 1].key);
@@ -218,21 +277,30 @@
 
     async function publish() {
         if (!ready.value || saving.value || datesInvalid.value) return;
-        publishProblems.value = [];
+        problems.value = [];
         // The server checks the saved event, so save what is on screen first.
         if (dirty.value && !(await save({ quiet: true }))) return;
+        const mine = loadId;
         saving.value = true;
         try {
             const wasLive = event.value.status !== "draft";
-            adopt(await publishEvent(eventId.value));
+            const published = await publishEvent(eventId.value);
+            if (stale(mine)) return;
+            adopt(published);
             notify().success(wasLive ? "Changes published" : "Event published");
             router.push({ name: "AdminEvents" });
         } catch (error) {
-            const problems = error?.response?.data?.problems;
-            publishProblems.value = Array.isArray(problems) ? problems : [];
-            notify().error("The event could not be published.");
+            if (stale(mine)) return;
+            if (errorKind(error) === "session") return;
+            const list = error?.response?.data?.problems;
+            problems.value = Array.isArray(list) ? list : [];
+            notify().error(
+                errorKind(error) === "invalid"
+                    ? "The event could not be published."
+                    : failureText(error, "The event could not be published."),
+            );
         } finally {
-            saving.value = false;
+            if (!stale(mine)) saving.value = false;
         }
     }
 
@@ -246,9 +314,43 @@
         return event.value?.status === "draft" ? "Publish event" : "Publish changes";
     });
 
-    // TODO(EBS-45): Figma has no "Cancel event" button in the editor, so there is no way to cancel
-    // an event from the UI right now. The cancelEvent service and CancelEventDialog are kept; ask
-    // Kenneth where cancelling should live (for example the Events list row).
+    // ---- Cancelling the event ----
+
+    // Only an event that is on sale can be cancelled here.
+    const canCancel = computed(() => event.value?.status === "on_sale");
+    // Bookings the cancel starts a refund for.
+    const bookingCount = computed(() => Number(event.value?.bookingCount) || 0);
+    // Refunds the server has started (it counts started, not confirmed).
+    const startedRefunds = computed(() => Number(event.value?.refundedCount) || 0);
+    const bookingsText = (n) => `${n.toLocaleString("en-US")} ${n === 1 ? "booking" : "bookings"}`;
+
+    async function confirmCancel() {
+        if (cancelling.value) return;
+        const mine = loadId;
+        cancelling.value = true;
+        cancelError.value = "";
+        try {
+            const answer = await cancelEvent(eventId.value);
+            if (stale(mine)) return;
+            adopt(answer.event);
+            cancelOpen.value = false;
+            const started = Number(answer.refundedCount) || 0;
+            notify().success(
+                started > 0
+                    ? `Event cancelled. Refunds started for ${bookingsText(started)}.`
+                    : "Event cancelled.",
+            );
+        } catch (error) {
+            if (stale(mine)) return;
+            if (errorKind(error) === "session") return;
+            cancelError.value = failureText(
+                error,
+                `We could not cancel the event. ${CONNECTION_TEXT}`,
+            );
+        } finally {
+            if (!stale(mine)) cancelling.value = false;
+        }
+    }
 </script>
 
 <template>
@@ -261,6 +363,11 @@
     >
         <RouterLink class="btn btn-outline" :to="{ name: 'AdminEvents' }">All events</RouterLink>
     </EmptyState>
+    <ErrorState
+        v-else-if="state === 'forbidden'"
+        title="We could not load this event"
+        :message="loadMessage"
+    />
     <ErrorState
         v-else-if="state === 'error'"
         title="We could not load this event"
@@ -285,18 +392,39 @@
                 <h1 class="display page-title page-title--admin edit-title">
                     {{ stepInfo.label }}
                 </h1>
-                <button
-                    v-if="step === 'tickets' && !isCancelled"
-                    type="button"
-                    class="label edit-add-tier"
-                    @click="tiersStep?.add()"
-                >
-                    + Add tier
-                </button>
+                <div class="edit-actions">
+                    <button
+                        v-if="step === 'tickets' && !isCancelled"
+                        type="button"
+                        class="label edit-action"
+                        data-test="add-tier"
+                        :disabled="tiersStep?.full"
+                        @click="tiersStep?.add()"
+                    >
+                        + Add tier
+                    </button>
+                    <button
+                        v-if="canCancel"
+                        type="button"
+                        class="label edit-action"
+                        data-test="cancel-event"
+                        @click="cancelOpen = true"
+                    >
+                        Cancel event
+                    </button>
+                </div>
             </div>
 
-            <p v-if="isCancelled" class="mono edit-banner" role="status">
-                This event is cancelled and every booking was refunded. It cannot be changed.
+            <p
+                v-if="isCancelled"
+                class="mono edit-banner"
+                role="status"
+                data-test="cancelled-banner"
+            >
+                This event is cancelled. It cannot be changed.
+                <template v-if="startedRefunds > 0">
+                    Refunds started for {{ bookingsText(startedRefunds) }}.
+                </template>
             </p>
 
             <fieldset class="edit-fields" :disabled="isCancelled">
@@ -332,15 +460,15 @@
                         :pick-known="pickKnown"
                         :event-id="eventId"
                     />
-                    <div v-if="publishProblems.length" class="edit-problems" role="alert">
-                        <p class="label-lg">The server found problems</p>
-                        <ul>
-                            <li v-for="problem in publishProblems" :key="problem">
-                                {{ problem }}
-                            </li>
-                        </ul>
-                    </div>
                 </template>
+                <div v-if="problems.length" class="edit-problems" role="alert">
+                    <p class="label-lg">The server found problems</p>
+                    <ul>
+                        <li v-for="problem in problems" :key="problem">
+                            {{ problem }}
+                        </li>
+                    </ul>
+                </div>
             </fieldset>
         </div>
 
@@ -353,6 +481,14 @@
             :primary-disabled="step === 'publish' && (!ready || datesInvalid)"
             @save-draft="save()"
             @primary="onPrimary"
+        />
+        <CancelEventDialog
+            v-if="cancelOpen"
+            :booking-count="bookingCount"
+            :busy="cancelling"
+            :error="cancelError"
+            @confirm="confirmCancel"
+            @close="cancelOpen = false"
         />
     </div>
 </template>
@@ -378,16 +514,23 @@
     .edit-title {
         margin: 0;
     }
-    .edit-add-tier {
+    .edit-actions {
+        display: flex;
         flex: none;
+        gap: 24px;
         margin-top: 14px;
+    }
+    .edit-action {
         padding: 6px 0;
         border: 0;
         background: transparent;
         color: var(--ah-bone);
     }
-    .edit-add-tier:hover {
+    .edit-action:hover:not(:disabled) {
         color: var(--ah-signal);
+    }
+    .edit-action:disabled {
+        color: var(--ah-ash);
     }
     .edit-fields {
         min-width: 0;
@@ -414,6 +557,17 @@
     .edit-problems {
         margin-top: 32px;
         color: var(--ah-signal);
+    }
+    /* On a phone the actions sit under the title: they do not fit beside it. */
+    @media (max-width: 575.98px) {
+        .edit-titlerow {
+            flex-direction: column;
+            gap: 8px;
+        }
+        .edit-actions {
+            flex-wrap: wrap;
+            margin-top: 0;
+        }
     }
     @media (max-width: 991.98px) {
         .edit {

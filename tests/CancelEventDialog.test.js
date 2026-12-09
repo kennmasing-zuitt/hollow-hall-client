@@ -2,8 +2,7 @@ import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
 import CancelEventDialog from "../src/mods/admin-events/components/CancelEventDialog.vue";
 
-// The editor no longer opens this dialog (Figma has no Cancel event button; TODO(EBS-45) to
-// re-home it), but the dialog itself stays and keeps its behaviour.
+// The editor's "Cancel event" button opens this dialog (EBS-97).
 const mounted = [];
 afterEach(() => mounted.splice(0).forEach((wrapper) => wrapper.unmount()));
 
@@ -15,11 +14,38 @@ function show(props = {}) {
 const button = (wrapper, text) => wrapper.findAll("button").find((b) => b.text() === text);
 
 describe("CancelEventDialog", () => {
-    it("asks first, says the refunds and that it cannot be undone", () => {
+    it("asks first, says refunds are started and that it cannot be undone", () => {
         const wrapper = show();
         expect(wrapper.text()).toContain("Cancel this event?");
-        expect(wrapper.text()).toContain("The system refunds all 9,800 bookings.");
-        expect(wrapper.text()).toContain("You cannot undo this.");
+        expect(wrapper.text()).toContain(
+            "The system starts a refund for each of 9,800 bookings. You cannot undo this.",
+        );
+    });
+
+    it("never says the bookings are refunded", () => {
+        for (const bookingCount of [0, 1, 9800]) {
+            const text = show({ bookingCount }).text();
+            expect(text).not.toMatch(/refunds all|refunded|all \d/i);
+        }
+    });
+
+    it("says it for one booking", () => {
+        expect(show({ bookingCount: 1 }).text()).toContain(
+            "The system starts a refund for the 1 booking.",
+        );
+    });
+
+    it("shows the reason a try failed", () => {
+        const wrapper = show({ error: "This event is already cancelled." });
+        expect(wrapper.get("[role=alert]").text()).toBe("This event is already cancelled.");
+        expect(show().find("[role=alert]").exists()).toBe(false);
+    });
+
+    it("disables both buttons while it is cancelling", () => {
+        const wrapper = show({ busy: true });
+        expect(wrapper.findAll("button").every((b) => b.attributes("disabled") !== undefined)).toBe(
+            true,
+        );
     });
 
     it("says so when there is nothing to refund", () => {

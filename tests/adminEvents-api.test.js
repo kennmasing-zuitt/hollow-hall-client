@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { api } from "../src/api.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
+import { daysFromNow } from "../src/mocks/events.js";
 import { resetEnvironment } from "./helpers.js";
 
 const signIn = (user) => api.post("/auth/sign-in", { email: user.email, password: MOCK_PASSWORD });
@@ -98,16 +99,18 @@ describe("admin events API: create, save, publish, cancel", () => {
             price: 500,
             quantity: 40,
             sold: 999,
-            salesStartAt: "2026-05-01T10:00:00+08:00",
-            salesEndAt: "2026-05-30T10:00:00+08:00",
+            salesStartAt: daysFromNow(2, "10:00"),
+            salesEndAt: daysFromNow(30, "10:00"),
             benefits: ["Entry", " "],
         };
         const saved = await api.patch(`/admin/events/${id}`, {
             title: "  New Show ",
             acts: ["A", "B"],
-            startsAt: "2026-06-01T20:00:00+08:00",
-            gatesAt: "2026-06-01T19:00:00+08:00",
+            startsAt: daysFromNow(31, "20:00"),
+            gatesAt: daysFromNow(31, "19:00"),
             venue: "The Basement",
+            city: "Manila",
+            category: "Bands",
             ageLimit: "All ages",
             photoId: "band",
             tiers: [tier],
@@ -119,6 +122,8 @@ describe("admin events API: create, save, publish, cancel", () => {
             capacity: 40,
             sold: 0, // the client cannot set tickets sold
             venue: "The Basement",
+            city: "Manila",
+            category: "Bands",
         });
         expect(saved.data.event.tiers[0].benefits).toEqual(["Entry"]);
         expect(saved.data.event.photo.id).toBe("band");
@@ -137,9 +142,11 @@ describe("admin events API: create, save, publish, cancel", () => {
         ]);
     });
 
-    it("PATCH refuses a blank title", async () => {
-        const res = await api.patch("/admin/events/a4", { title: " " }).catch((e) => e.response);
+    it("PATCH takes a blank title on a draft and refuses it on a published event", async () => {
+        expect((await api.patch("/admin/events/a4", { title: " " })).data.event.title).toBe("");
+        const res = await api.patch("/admin/events/a2", { title: " " }).catch((e) => e.response);
         expect(res.status).toBe(422);
+        expect(res.data.message).toBe("Check the highlighted fields.");
         expect(res.data.errors.title).toBeTruthy();
     });
 
@@ -154,7 +161,16 @@ describe("admin events API: create, save, publish, cancel", () => {
             .catch((e) => e.response);
         expect(res.status).toBe(422);
         expect(res.data.problems.length).toBeGreaterThan(0);
-        expect(res.data.problems).toContain("Cover photo and credit");
+        expect(res.data.message).toBe("This event is not ready to publish.");
+        expect(res.data.problems).toEqual(
+            expect.arrayContaining([
+                "Add a title.",
+                "Add the venue.",
+                "Add the city.",
+                "Set the start time.",
+                "Add at least one ticket tier.",
+            ]),
+        );
         const read = await api.get(`/admin/events/${data.event.id}`);
         expect(read.data.event.status).toBe("draft");
     });
@@ -166,11 +182,13 @@ describe("admin events API: create, save, publish, cancel", () => {
         expect(list.data.total).toBe(4);
     });
 
-    it("cancel sets the status and refunds the bookings", async () => {
+    it("cancel starts a refund for each booking and does not say refunded", async () => {
         const { data } = await api.post("/admin/events/a1/cancel");
         expect(data.event.status).toBe("cancelled");
-        expect(data.event.refunded).toBe(true);
         expect(data.refundedCount).toBe(9800);
+        expect(data.event.refundedCount).toBe(9800);
+        // Started is not confirmed: the server only says refunded when nothing is still open.
+        expect(data.event.refunded).toBe(false);
         expect(await statusOf(api.post("/admin/events/a1/cancel"))).toBe(409);
         // A cancelled event cannot be changed or published.
         expect(await statusOf(api.patch("/admin/events/a1", { title: "x" }))).toBe(409);
@@ -262,7 +280,7 @@ describe("admin events API: the Figma sample (EBS-45)", () => {
         const { data } = await api.get("/admin/events/a4");
         const tiers = [
             { ...data.event.tiers[0], ageRule: "18 and up", releaseLabel: "Tier 2" },
-            { id: "box", name: "Skybox", type: "enquire", price: 5000, quantity: 9, boxes: 4 },
+            { id: "box", name: "Skybox", type: "enquire", price: null, quantity: null, boxes: 4 },
         ];
         const saved = await patch("a4", { tiers });
         expect(saved.status).toBe(200);
@@ -317,10 +335,10 @@ describe("admin events API: waitlist and visibility (EBS-21)", () => {
         expect((await api.get("/admin/events/a1")).data.event.visibility).toBe("public");
     });
 
-    it("answers 409 when an unlisted event is asked to be the pick", async () => {
-        expect((await patch("a1", { visibility: "unlisted", pick: true })).status).toBe(409);
+    it("answers 422 when an unlisted event is asked to be the pick", async () => {
+        expect((await patch("a1", { visibility: "unlisted", pick: true })).status).toBe(422);
         await patch("a1", { visibility: "unlisted" });
-        expect((await patch("a1", { pick: true })).status).toBe(409);
+        expect((await patch("a1", { pick: true })).data.errors.pick).toBeTruthy();
     });
 
     it("an event that becomes unlisted loses the pick", async () => {
@@ -328,5 +346,161 @@ describe("admin events API: waitlist and visibility (EBS-21)", () => {
         await patch("a2", { visibility: "unlisted" });
         expect((await api.get("/admin/events/a2")).data.event.pick).toBe(false);
         expect((await api.get("/admin/events/pick")).data.event).toBeNull();
+    });
+});
+
+describe("admin events API: the server's limits (EBS-97)", () => {
+    beforeEach(() => signIn(admin));
+    const patch = (id, body) =>
+        api.patch(`/admin/events/${id}`, body, { validateStatus: () => true });
+    const mk = (id, extra = {}) => ({
+        id,
+        name: id,
+        type: "ga",
+        price: 100,
+        quantity: 10,
+        salesStartAt: daysFromNow(1, "10:00"),
+        salesEndAt: daysFromNow(10, "10:00"),
+        ...extra,
+    });
+    const refused = async (id, body, key) => {
+        const res = await patch(id, body);
+        expect(res.status, JSON.stringify(body).slice(0, 80)).toBe(422);
+        expect(res.data.message).toBe("Check the highlighted fields.");
+        expect(Object.keys(res.data.errors)).toContain(key);
+        return res.data.errors;
+    };
+
+    it("refuses a sixth tier with errors.tiers, and takes five", async () => {
+        const six = ["a", "b", "c", "d", "e", "f"].map((id) => mk(id));
+        await refused("a4", { tiers: six }, "tiers");
+        expect((await patch("a4", { tiers: six.slice(0, 5) })).status).toBe(200);
+    });
+
+    it("refuses a quantity of 100,001 and a quantity below the tickets sold", async () => {
+        await refused("a4", { tiers: [mk("a", { quantity: 100001 })] }, "tiers.0.quantity");
+        expect((await patch("a4", { tiers: [mk("a", { quantity: 100000 })] })).status).toBe(200);
+        const { data } = await api.get("/admin/events/a2");
+        const tiers = data.event.tiers.map((t, i) => (i === 0 ? { ...t, quantity: 10 } : t));
+        await refused("a2", { tiers }, "tiers.0.quantity");
+    });
+
+    it("refuses a tier name of 61 characters and an empty one", async () => {
+        await refused("a4", { tiers: [mk("a", { name: "x".repeat(61) })] }, "tiers.0.name");
+        await refused("a4", { tiers: [mk("a", { name: " " })] }, "tiers.0.name");
+        expect((await patch("a4", { tiers: [mk("a", { name: "x".repeat(60) })] })).status).toBe(
+            200,
+        );
+    });
+
+    it("refuses an enquiry tier with a price, and a price with 3 decimals", async () => {
+        await refused("a4", { tiers: [mk("a", { type: "enquire", price: 5 })] }, "tiers.0.price");
+        await refused("a4", { tiers: [mk("a", { price: 10.555 })] }, "tiers.0.price");
+    });
+
+    it("refuses text over the limits, naming each field", async () => {
+        const errors = await refused(
+            "a4",
+            {
+                title: "x".repeat(121),
+                headliner: "x".repeat(81),
+                presentedBy: "x".repeat(121),
+                description: "x".repeat(201),
+                venue: "x".repeat(121),
+                city: "x".repeat(61),
+            },
+            "title",
+        );
+        expect(Object.keys(errors).sort()).toEqual(
+            ["city", "description", "headliner", "presentedBy", "title", "venue"].sort(),
+        );
+        expect(errors.title).toBe("Use 120 characters or fewer.");
+    });
+
+    it("refuses 13 acts, an act of 61 characters, and a category outside the list", async () => {
+        await refused("a4", { acts: Array.from({ length: 13 }, (_, i) => `Act ${i}`) }, "acts");
+        const errors = await refused("a4", { acts: ["ok", "x", "x", "y".repeat(61)] }, "acts.3");
+        expect(errors["acts.3"]).toBe("Use 60 characters or fewer.");
+        await refused("a4", { category: "Opera" }, "category");
+        expect((await patch("a4", { category: "OPM" })).data.event.category).toBe("OPM");
+        expect((await patch("a4", { category: "" })).data.event.category).toBe("");
+    });
+
+    it("refuses a start in the past, gates at or after the start, and sales ending after it", async () => {
+        const past = daysFromNow(-1, "18:00");
+        expect((await refused("a4", { startsAt: past }, "startsAt"))["startsAt"]).toBe(
+            "Pick a time in the future.",
+        );
+        await refused(
+            "a4",
+            { startsAt: daysFromNow(30, "18:00"), gatesAt: daysFromNow(30, "18:00") },
+            "gatesAt",
+        );
+        await refused(
+            "a4",
+            {
+                startsAt: daysFromNow(5, "18:00"),
+                tiers: [mk("a", { salesEndAt: daysFromNow(6, "10:00") })],
+            },
+            "tiers.0.salesEndAt",
+        );
+        await refused(
+            "a4",
+            {
+                tiers: [
+                    mk("a", {
+                        salesStartAt: daysFromNow(3, "10:00"),
+                        salesEndAt: daysFromNow(2, "10:00"),
+                    }),
+                ],
+            },
+            "tiers.0.salesEndAt",
+        );
+    });
+
+    it("a start that is sent back unchanged is not refused", async () => {
+        const { data } = await api.get("/admin/events/a4");
+        expect((await patch("a4", { startsAt: data.event.startsAt })).status).toBe(200);
+    });
+
+    it("publish names what is missing in the server's words, and needs no cover photo", async () => {
+        const { data } = await api.post("/admin/events");
+        const id = data.event.id;
+        await patch(id, {
+            title: "Show",
+            venue: "Hall",
+            startsAt: daysFromNow(9, "18:00"),
+            gatesAt: daysFromNow(9, "17:00"),
+            tiers: [mk("a", { salesEndAt: daysFromNow(8, "10:00") })],
+        });
+        const res = await api.post(`/admin/events/${id}/publish`, null, {
+            validateStatus: () => true,
+        });
+        expect(res.status).toBe(422);
+        expect(res.data.problems).toEqual(["Add the city."]);
+        await patch(id, { city: "Manila" });
+        const done = await api.post(`/admin/events/${id}/publish`);
+        expect(done.data.event).toMatchObject({ status: "on_sale", photoId: "", city: "Manila" });
+    });
+
+    it("keeps the flat venue, city and category after a save", async () => {
+        const saved = await patch("a4", { venue: "Hall", city: "Pasay", category: "Bands" });
+        expect(saved.data.event).toMatchObject({ venue: "Hall", city: "Pasay", category: "Bands" });
+        expect((await api.get("/admin/events/a4")).data.event).toMatchObject({ city: "Pasay" });
+    });
+
+    it("refused saves change nothing", async () => {
+        const before = (await api.get("/admin/events/a4")).data.event;
+        await patch("a4", { title: "Changed", city: "x".repeat(61) });
+        expect((await api.get("/admin/events/a4")).data.event).toEqual(before);
+    });
+
+    it("cancel: a seeded cancelled event with settled refunds says refunded", async () => {
+        const { data } = await api.get("/admin/events/a5");
+        expect(data.event).toMatchObject({
+            status: "cancelled",
+            refunded: true,
+            refundedCount: 40,
+        });
     });
 });

@@ -442,6 +442,7 @@ describe("Admin event editor: create an event in three steps", () => {
         await field(wrapper, "Gates open (PHT)").setValue("19:00");
         await field(wrapper, "Show starts (PHT)").setValue("20:30");
         await field(wrapper, "Venue").setValue("The Basement");
+        await field(wrapper, "City").setValue("Manila");
         await field(wrapper, "Age limit").setValue("18 and up");
         // TODO(EBS-45): the upload is mock-wired; choosing a file gives the draft a cover.
         const file = wrapper.get("[data-test=cover-file]");
@@ -455,6 +456,7 @@ describe("Admin event editor: create an event in three steps", () => {
         expect(event.startsAt).toBe("2099-09-12T20:30:00+08:00");
         expect(event.gatesAt).toBe("2099-09-12T19:00:00+08:00");
         expect(event.status).toBe("draft");
+        expect(event).toMatchObject({ venue: "The Basement", city: "Manila" });
 
         await click(wrapper, "+ Add tier");
         await fillTier(wrapper, { name: "General admission", price: 1200, quantity: 300 });
@@ -470,20 +472,132 @@ describe("Admin event editor: create an event in three steps", () => {
     });
 });
 
-describe("Admin event editor: no cancel button (Figma)", () => {
-    it("has no Cancel event button on any step, for a live event", async () => {
+describe("Admin event editor: cancel the event (EBS-97)", () => {
+    const dialog = (wrapper) => wrapper.find("[role=dialog]");
+
+    it("offers Cancel event on every step of a live event, and on nothing else", async () => {
         for (const step of ["details", "tickets", "publish"]) {
             const { wrapper } = await edit(`/admin/events/a1/${step}`);
+            expect(button(wrapper, "Cancel event")).toBeDefined();
+        }
+        for (const id of ["a4", "a5"]) {
+            const { wrapper } = await edit(`/admin/events/${id}/details`);
             expect(button(wrapper, "Cancel event")).toBeUndefined();
-            expect(wrapper.text()).not.toMatch(/cancel event/i);
         }
     });
 
-    it("a cancelled event cannot be edited", async () => {
+    it("asks first; Back closes it and nothing is cancelled", async () => {
+        const { wrapper } = await edit("/admin/events/a1/details");
+        await click(wrapper, "Cancel event");
+        expect(dialog(wrapper).text()).toContain(
+            "The system starts a refund for each of 9,800 bookings. You cannot undo this.",
+        );
+        await button(dialog(wrapper), "Back").trigger("click");
+        expect(dialog(wrapper).exists()).toBe(false);
+        expect((await stored("a1")).status).toBe("on_sale");
+    });
+
+    it("cancels, says refunds were started, and never says refunded", async () => {
+        const { wrapper } = await edit("/admin/events/a1/details");
+        await click(wrapper, "Cancel event");
+        await button(dialog(wrapper), "Cancel event").trigger("click");
+        await settle();
+        expect(dialog(wrapper).exists()).toBe(false);
+        expect((await stored("a1")).status).toBe("cancelled");
+        const banner = wrapper.get("[data-test=cancelled-banner]").text();
+        expect(banner).toContain("This event is cancelled. It cannot be changed.");
+        expect(banner).toContain("Refunds started for 9,800 bookings.");
+        expect(wrapper.text()).not.toMatch(/was refunded|booking was refunded/i);
+        expect(toasts.success).toHaveBeenCalledWith(
+            "Event cancelled. Refunds started for 9,800 bookings.",
+        );
+        expect(button(wrapper, "Cancel event")).toBeUndefined();
+        expect(wrapper.get("fieldset").attributes("disabled")).toBeDefined();
+    });
+
+    it("shows the server's sentence when the event was already cancelled elsewhere", async () => {
+        const { wrapper } = await edit("/admin/events/a1/details");
+        await api.post("/admin/events/a1/cancel");
+        await click(wrapper, "Cancel event");
+        await button(dialog(wrapper), "Cancel event").trigger("click");
+        await settle();
+        expect(dialog(wrapper).get("[role=alert]").text()).toBe("This event is already cancelled.");
+        expect(wrapper.find("[data-test=cancelled-banner]").exists()).toBe(false);
+    });
+
+    it("a cancelled event cannot be edited and says what the server started", async () => {
         const { wrapper } = await edit("/admin/events/a5/details");
-        expect(wrapper.text()).toContain("This event is cancelled");
+        expect(wrapper.text()).toContain("This event is cancelled. It cannot be changed.");
+        expect(wrapper.text()).toContain("Refunds started for 40 bookings.");
         expect(button(wrapper, "Save draft")).toBeUndefined();
         expect(wrapper.get("fieldset").attributes("disabled")).toBeDefined();
+    });
+});
+
+describe("Admin event editor: the server's rules (EBS-97)", () => {
+    it("the Details step has City and Category beside the venue, with the limits", async () => {
+        const { wrapper } = await edit("/admin/events/a1/details");
+        expect(field(wrapper, "City").element.value).toBe("Parañaque");
+        expect(field(wrapper, "City").attributes("maxlength")).toBe("60");
+        expect(field(wrapper, "Venue").attributes("maxlength")).toBe("120");
+        const category = field(wrapper, "Category");
+        expect(category.element.value).toBe("P-Pop");
+        expect([...category.element.options].map((o) => o.value)).toEqual([
+            "",
+            "P-Pop",
+            "OPM",
+            "Bands",
+            "Comedy",
+            "Festivals",
+        ]);
+    });
+
+    it("Save and continue asks for the city", async () => {
+        const created = await api.post("/admin/events");
+        const { wrapper } = await edit(`/admin/events/${created.data.event.id}/details`);
+        await field(wrapper, "Venue").setValue("The Basement");
+        await click(wrapper, "Save and continue");
+        expect(wrapper.text()).toContain("Enter the city.");
+    });
+
+    it("saves the city and category as flat fields", async () => {
+        const { wrapper } = await edit("/admin/events/a4/details");
+        await field(wrapper, "City").setValue("Pasay");
+        await field(wrapper, "Category").setValue("OPM");
+        await click(wrapper, "Save draft");
+        expect(await stored("a4")).toMatchObject({ city: "Pasay", category: "OPM" });
+    });
+
+    it("Add tier turns off at five tiers", async () => {
+        const { wrapper } = await edit("/admin/events/a1/tickets");
+        const add = wrapper.get("[data-test=add-tier]");
+        expect(add.attributes("disabled")).toBeUndefined();
+        await add.trigger("click");
+        await settle();
+        expect(wrapper.findAll("[data-test=tier]")).toHaveLength(5);
+        expect(wrapper.get("[data-test=add-tier]").attributes("disabled")).toBeDefined();
+        await wrapper.get("[data-test=add-tier]").trigger("click");
+        expect(wrapper.findAll("[data-test=tier]")).toHaveLength(5);
+    });
+
+    it("shows what the server refused under the field, even when the client let it pass", async () => {
+        const { wrapper } = await edit("/admin/events/a4/details");
+        // Save draft only checks the title on the client; the server checks the rest.
+        await field(wrapper, "Headliner").setValue("x".repeat(81));
+        await click(wrapper, "Save draft");
+        expect(wrapper.text()).toContain("Use 80 characters or fewer.");
+        expect(toasts.error).toHaveBeenCalledWith("Check the highlighted fields.");
+        expect(wrapper.text()).not.toContain("Check your connection");
+        expect((await stored("a4")).headliner ?? "").toBe("");
+    });
+
+    it("puts a tier error from the server on that tier", async () => {
+        const { wrapper } = await edit("/admin/events/a4/tickets");
+        await wrapper.get("[data-test=tier] button.tier-toggle").trigger("click");
+        await field(wrapper, "Quantity").setValue("100001");
+        await click(wrapper, "Save draft");
+        expect(wrapper.text()).toContain("Quantity must be 100,000 or fewer.");
+        expect(toasts.error).toHaveBeenCalledWith("Check the highlighted fields.");
     });
 });
 
@@ -550,12 +664,13 @@ describe("Admin event editor: Pick of the week", () => {
         const { wrapper } = await edit("/admin/events/a1/publish");
         await sw(wrapper).setValue(true);
         // The event went past while the page was open.
-        await api.patch("/admin/events/a1", {
-            startsAt: new Date(Date.now() - 86400000).toISOString(),
-        });
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(Date.now() + 60 * 86400000);
         await click(wrapper, "Save draft");
-        expect(toasts.error).toHaveBeenCalledWith(
-            "Only a published event that is not past can be the Pick of the week.",
+        vi.useRealTimers();
+        expect(toasts.error).toHaveBeenCalledWith("Check the highlighted fields.");
+        expect(wrapper.get(".edit-problems").text()).toContain(
+            "Pick of the week: Only a published, listed event that has not started can be the pick.",
         );
     });
 });
@@ -626,7 +741,7 @@ describe("Admin event editor: Figma tickets and publish steps (EBS-45)", () => {
         expect(wrapper.get("h1").text()).toBe("Tickets and VIP tiers");
         const row = wrapper.get(".edit-titlerow");
         expect(row.get("h1").exists()).toBe(true);
-        expect(row.get(".edit-add-tier").text()).toBe("+ Add tier");
+        expect(row.get("[data-test=add-tier]").text()).toBe("+ Add tier");
         expect(wrapper.text()).toContain(
             "Perks you add here fill the Compare table on the VIP page. Prices are all-in (fees included).",
         );

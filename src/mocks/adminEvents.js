@@ -6,19 +6,17 @@
 // ("hh-mock-admin-events"), so a page reload in dev finds the same events. This is mock server
 // memory only: app code stores nothing. resetAdminEvents() clears both.
 //
-// TODO(EBS-14): paths, field names and shapes are guesses until the backend exists.
+// The paths, shapes, limits, messages and status codes follow hollow-hall-server v1.3.0 (EBS-97):
+// 422 { message, errors: { field: text } }, publish 422 { message, problems: [text] }, 409 { message }.
+// The limits below are written out again on purpose: the mock must not borrow the client's own
+// rules, or a wrong client rule would pass against it.
 // TODO(EBS-14): this store is separate from the public mock events (mocks/events.js):
 // publishing here does not add the event to the public listing yet.
 // TODO(EBS-19): the `pick` field and the /admin/events/pick path are guesses until the backend
 // exists. Admin events link to public mock events through `publicId`; new drafts have none, so
 // they cannot reach the public listing until the two stores merge (the EBS-14 gap above).
 import { matchesQuery, paginate } from "../mods/events/lib/eventSearch.js";
-import {
-    GOOD_TO_KNOW,
-    isReady,
-    readyCheck,
-    VISIBILITY_OPTIONS,
-} from "../mods/admin-events/lib/adminEvents.js";
+import { GOOD_TO_KNOW, VISIBILITY_OPTIONS } from "../mods/admin-events/lib/adminEvents.js";
 import { daysFromNow } from "./events.js";
 import { getPhoto } from "./photos.js";
 
@@ -116,6 +114,8 @@ function seed() {
             startsAt: daysFromNow(20, "18:00"),
             gatesAt: daysFromNow(20, "15:00"),
             venue: "SMDC Festival Grounds, Aseana City, Parañaque",
+            city: "Parañaque",
+            category: "P-Pop",
             ageLimit: "7 and up",
             weather: "Open-air",
             goodToKnow: { idRequired: false, filmed: true, parking: true, pwd: true },
@@ -141,6 +141,8 @@ function seed() {
             startsAt: daysFromNow(21, "18:00"),
             gatesAt: daysFromNow(21, "16:30"),
             venue: "Philippine Arena",
+            city: "Bocaue",
+            category: "P-Pop",
             ageLimit: "All ages",
             photoId: "bini",
             status: "on_sale",
@@ -158,6 +160,8 @@ function seed() {
             startsAt: daysFromNow(30, "19:30"),
             gatesAt: daysFromNow(30, "18:30"),
             venue: "Hollow Hall · Main Hall",
+            city: "Manila",
+            category: "Comedy",
             ageLimit: "18 and up",
             photoId: "comedy",
             status: "on_sale",
@@ -175,6 +179,8 @@ function seed() {
             startsAt: daysFromNow(28, "20:00"),
             gatesAt: daysFromNow(28, "19:00"),
             venue: "The Basement",
+            city: "Manila",
+            category: "Bands",
             ageLimit: "18 and up",
             photoId: "band",
             status: "draft",
@@ -194,10 +200,14 @@ function seed() {
             startsAt: daysFromNow(27, "14:00"),
             gatesAt: daysFromNow(27, "12:00"),
             venue: "BGC, Taguig",
+            city: "Taguig",
+            category: "Festivals",
             ageLimit: "All ages",
             photoId: "crowd",
             status: "cancelled",
             bookingCount: 0,
+            // Its refunds were started and the provider confirmed them all.
+            refundedCount: 40,
             tiers: [tier("ga", "General admission", "ga", 1500, 8000, 0, 27)],
         }),
     ];
@@ -249,7 +259,10 @@ function present(event) {
         capacity: event.totals?.capacity ?? sum(event.tiers, (t) => t.quantity ?? 0),
         sold: event.totals?.sold ?? sum(event.tiers, (t) => t.sold),
         gross: event.totals?.gross ?? sum(event.tiers, (t) => (t.price ?? 0) * t.sold),
-        refunded: event.status === "cancelled",
+        city: event.city ?? "",
+        category: event.category ?? "",
+        // Like the server: true only when no refund of the cancel is still open.
+        refunded: event.status === "cancelled" && !(event.refundsOpen > 0),
         photo: event.photoId ? getPhoto(event.photoId) : null,
     };
 }
@@ -353,6 +366,86 @@ const finite = (value) => (Number.isFinite(value) ? value : null);
 const cleanGoodToKnow = (input) =>
     Object.fromEntries(GOOD_TO_KNOW.map(({ key }) => [key, input[key] === true]));
 
+// ---- The server's rules (hollow-hall-server v1.3.0), written out again ----
+const MAX_TIERS = 5;
+const MAX_QUANTITY = 100000;
+const CATEGORIES = ["P-Pop", "OPM", "Bands", "Comedy", "Festivals"];
+const TEXT_LIMITS = {
+    title: 120,
+    headliner: 80,
+    presentedBy: 120,
+    description: 200,
+    venue: 120,
+    city: 60,
+    category: 60,
+    ageLimit: 40,
+    weather: 120,
+    photoId: 80,
+    photoCredit: 120,
+};
+const TOO_LONG = (max) => `Use ${max} characters or fewer.`;
+const invalid = (errors) => [422, { message: "Check the highlighted fields.", errors }];
+const validInstant = (value) =>
+    value === undefined ||
+    value === "" ||
+    value === null ||
+    Number.isFinite(Date.parse(String(value)));
+const atTime = (value) => (value ? Date.parse(value) : NaN);
+
+// What the request validator refuses before the service runs (eventPatch.dto.ts, tierInput.dto.ts).
+function checkShape(input) {
+    const errors = {};
+    for (const [key, max] of Object.entries(TEXT_LIMITS)) {
+        if (typeof input[key] === "string" && input[key].trim().length > max) {
+            errors[key] = TOO_LONG(max);
+        }
+    }
+    if ("visibility" in input && !VISIBILITY_OPTIONS.some((o) => o.value === input.visibility)) {
+        errors.visibility = "Choose public or unlisted.";
+    }
+    for (const key of ["startsAt", "gatesAt", "salesStartAt"]) {
+        if (key in input && !validInstant(input[key])) errors[key] = "Enter a valid date and time.";
+    }
+    if (Array.isArray(input.acts)) {
+        if (input.acts.length > 12) errors.acts = "Use 12 items or fewer.";
+        input.acts.forEach((act, index) => {
+            if (text(act).length > 60) errors[`acts.${index}`] = TOO_LONG(60);
+        });
+    }
+    if (Array.isArray(input.tiers)) {
+        if (input.tiers.length > MAX_TIERS) errors.tiers = `Use ${MAX_TIERS} tiers or fewer.`;
+        input.tiers.forEach((tier, index) => {
+            const at = (field, message) => (errors[`tiers.${index}.${field}`] = message);
+            if (!text(tier.name)) at("name", "Enter a tier name.");
+            else if (text(tier.name).length > 60) at("name", TOO_LONG(60));
+            if (!["ga", "vip", "enquire"].includes(tier.type)) at("type", "Choose a tier type.");
+            if (tier.type === "enquire") {
+                if (tier.price != null) at("price", "An enquiry tier has no price.");
+            } else {
+                if (tier.price == null) at("price", "Enter a price.");
+                else if (!(tier.price > 0)) at("price", "Price must be above 0.");
+                else if (Math.abs(Math.round(tier.price * 100) - tier.price * 100) > 1e-6) {
+                    at(
+                        "price",
+                        "Price can have at most 2 decimals and must be a reasonable amount.",
+                    );
+                }
+                if (tier.quantity == null) at("quantity", "Enter a quantity.");
+                else if (!Number.isInteger(tier.quantity)) {
+                    at("quantity", "Quantity must be a whole number.");
+                } else if (tier.quantity < 1) at("quantity", "Quantity must be at least 1.");
+                else if (tier.quantity > MAX_QUANTITY) {
+                    at("quantity", "Quantity must be 100,000 or fewer.");
+                }
+            }
+            for (const key of ["salesStartAt", "salesEndAt"]) {
+                if (!validInstant(tier[key])) at(key, "Enter a valid date and time.");
+            }
+        });
+    }
+    return errors;
+}
+
 function cleanTier(input, before) {
     return {
         id: text(input.id) || `tier_${Math.random().toString(36).slice(2, 10)}`,
@@ -376,36 +469,75 @@ function cleanTier(input, before) {
     };
 }
 
+// The rules of the model and of the write itself, on the event as it would be after the save.
+function checkChange(event, input, next) {
+    const errors = {};
+    const now = Date.now();
+    for (const key of ["startsAt", "gatesAt"]) {
+        if (key in input && input[key] && Date.parse(input[key]) !== atTime(event[key])) {
+            if (Date.parse(input[key]) <= now) errors[key] = "Pick a time in the future.";
+        }
+    }
+    const touched = ["startsAt", "gatesAt", "tiers"].some((key) => key in input);
+    if (
+        ("gatesAt" in input || "startsAt" in input || (touched && event.status !== "draft")) &&
+        atTime(next.gatesAt) >= atTime(next.startsAt)
+    ) {
+        errors.gatesAt = "Gates must open before the event starts.";
+    }
+    if ("category" in input && input.category && !CATEGORIES.includes(text(input.category))) {
+        errors.category = `Choose one of: ${CATEGORIES.join(", ")}.`;
+    }
+    if (event.status !== "draft") {
+        if ("venue" in input && !text(input.venue)) errors.venue = "Enter the venue.";
+        if ("city" in input && !text(input.city)) errors.city = "Enter the city.";
+    }
+    if (Array.isArray(input.tiers)) {
+        if (event.status !== "draft" && input.tiers.length < 1) {
+            errors.tiers = "Add at least one ticket tier.";
+        }
+        input.tiers.forEach((tier, index) => {
+            const before = event.tiers.find((x) => x.id === tier.id);
+            const start = atTime(tier.salesStartAt);
+            const end = atTime(tier.salesEndAt);
+            if (start && end && end <= start) {
+                errors[`tiers.${index}.salesEndAt`] = "Sales must end after they start.";
+            } else if (end > atTime(next.startsAt)) {
+                errors[`tiers.${index}.salesEndAt`] = "Sales must end before the event starts.";
+            }
+            if (tier.type !== "enquire" && before && tier.quantity < (before.sold ?? 0)) {
+                errors[`tiers.${index}.quantity`] = "Quantity cannot be below the tickets sold.";
+            }
+        });
+    }
+    const visibility = "visibility" in input ? input.visibility : (event.visibility ?? "public");
+    const startsAt = "startsAt" in input ? atTime(input.startsAt) : atTime(event.startsAt);
+    if (
+        input.pick === true &&
+        !(event.status === "on_sale" && visibility === "public" && startsAt >= now)
+    ) {
+        errors.pick = "Only a published, listed event that has not started can be the pick.";
+    }
+    return errors;
+}
+
 // PATCH /admin/events/:id: saves details and/or tiers. It never changes the status.
-// A draft may be incomplete; only the title cannot be blank.
+// A draft may be incomplete; the checks run on what the request changes.
 export function updateAdminEvent(id, body) {
     const event = find(id);
     if (!event) return notFound();
     const input = body ?? {};
-    const visibility = "visibility" in input ? input.visibility : (event.visibility ?? "public");
-    if ("visibility" in input && !VISIBILITY_OPTIONS.some((o) => o.value === input.visibility)) {
-        return [422, { errors: { visibility: "Choose Public or Unlisted." } }];
-    }
-    if (input.pick === true && visibility === "unlisted") {
-        return [409, { message: "An unlisted event cannot be the Pick of the week." }];
-    }
-    if (input.pick === true && statusOf(event) !== "on_sale") {
-        return [
-            409,
-            { message: "Only a published event that is not past can be the Pick of the week." },
-        ];
-    }
+    const shape = checkShape(input);
+    if (Object.keys(shape).length) return invalid(shape);
     if (event.status === "cancelled") {
         return [409, { message: "A cancelled event cannot be changed." }];
     }
-    if ("title" in input && !text(input.title)) {
-        return [422, { errors: { title: "Enter the event title." } }];
-    }
+    const visibility = "visibility" in input ? input.visibility : (event.visibility ?? "public");
 
     let tiers = event.tiers;
     if (Array.isArray(input.tiers)) {
         const kept = new Set(input.tiers.map((t) => t.id));
-        if (event.tiers.some((t) => t.sold > 0 && !kept.has(t.id))) {
+        if (event.tiers.some((t) => (t.sold > 0 || t.booked > 0) && !kept.has(t.id))) {
             return [409, { message: "A tier with tickets sold cannot be removed." }];
         }
         // The list order is the admin's order, so it is saved as `sortOrder` 1..n.
@@ -418,6 +550,33 @@ export function updateAdminEvent(id, body) {
             sortOrder: index + 1,
         }));
     }
+    const fields = {
+        ...("title" in input ? { title: text(input.title) } : {}),
+        ...(Array.isArray(input.acts) ? { acts: input.acts.map(text).filter(Boolean) } : {}),
+        ...("startsAt" in input ? { startsAt: input.startsAt || "" } : {}),
+        ...("gatesAt" in input ? { gatesAt: input.gatesAt || "" } : {}),
+        ...("venue" in input ? { venue: text(input.venue) } : {}),
+        ...("city" in input ? { city: text(input.city) } : {}),
+        ...("category" in input ? { category: text(input.category) } : {}),
+        ...("ageLimit" in input ? { ageLimit: text(input.ageLimit) } : {}),
+        ...("headliner" in input ? { headliner: text(input.headliner) } : {}),
+        ...("presentedBy" in input ? { presentedBy: text(input.presentedBy) } : {}),
+        ...("description" in input ? { description: text(input.description) } : {}),
+        ...("weather" in input ? { weather: text(input.weather) } : {}),
+        ...(input.goodToKnow && typeof input.goodToKnow === "object"
+            ? { goodToKnow: { ...event.goodToKnow, ...cleanGoodToKnow(input.goodToKnow) } }
+            : {}),
+        ...("photoId" in input ? { photoId: text(input.photoId) } : {}),
+        ...("photoCredit" in input ? { photoCredit: text(input.photoCredit) } : {}),
+        ...("goLive" in input ? { goLive: input.goLive || "now" } : {}),
+        ...("salesStartAt" in input ? { salesStartAt: input.salesStartAt || null } : {}),
+    };
+    const problems = checkChange(event, input, { ...event, ...fields });
+    // The title is required once the event is published (a draft may be blank).
+    if ("title" in input && !text(input.title) && event.status !== "draft") {
+        problems.title = "Path `title` is required.";
+    }
+    if (Object.keys(problems).length) return invalid(problems);
 
     // One pick at a time: choosing this event takes the highlight from every other one.
     if (visibility === "unlisted") {
@@ -429,23 +588,7 @@ export function updateAdminEvent(id, body) {
     }
 
     Object.assign(event, {
-        ...("title" in input ? { title: text(input.title) } : {}),
-        ...(Array.isArray(input.acts) ? { acts: input.acts.map(text).filter(Boolean) } : {}),
-        ...("startsAt" in input ? { startsAt: input.startsAt || "" } : {}),
-        ...("gatesAt" in input ? { gatesAt: input.gatesAt || "" } : {}),
-        ...("venue" in input ? { venue: text(input.venue) } : {}),
-        ...("ageLimit" in input ? { ageLimit: text(input.ageLimit) } : {}),
-        ...("headliner" in input ? { headliner: text(input.headliner) } : {}),
-        ...("presentedBy" in input ? { presentedBy: text(input.presentedBy) } : {}),
-        ...("description" in input ? { description: text(input.description) } : {}),
-        ...("weather" in input ? { weather: text(input.weather) } : {}),
-        ...(input.goodToKnow && typeof input.goodToKnow === "object"
-            ? { goodToKnow: cleanGoodToKnow(input.goodToKnow) }
-            : {}),
-        ...("photoId" in input ? { photoId: text(input.photoId) } : {}),
-        ...("photoCredit" in input ? { photoCredit: text(input.photoCredit) } : {}),
-        ...("goLive" in input ? { goLive: input.goLive || "now" } : {}),
-        ...("salesStartAt" in input ? { salesStartAt: input.salesStartAt || null } : {}),
+        ...fields,
         visibility,
         tiers,
         updatedAt: new Date().toISOString(),
@@ -454,23 +597,51 @@ export function updateAdminEvent(id, body) {
     return [200, { event: present(event) }];
 }
 
-// POST /admin/events/:id/publish: the server repeats the ready check.
-// Publishing an event that is already on sale answers 200 again ("Publish changes").
+// What stops a draft going on sale, in the server's words (readiness.ts).
+function publishProblems(event) {
+    const problems = [];
+    const startsAt = atTime(event.startsAt);
+    if (!text(event.title)) problems.push("Add a title.");
+    if (!text(event.venue)) problems.push("Add the venue.");
+    if (!text(event.city)) problems.push("Add the city.");
+    if (!startsAt) problems.push("Set the start time.");
+    else if (startsAt <= Date.now()) problems.push("The start time must be in the future.");
+    if (atTime(event.gatesAt) >= startsAt)
+        problems.push("Gates must open before the event starts.");
+    const tiers = event.tiers ?? [];
+    if (tiers.length < 1) problems.push("Add at least one ticket tier.");
+    if (tiers.length > MAX_TIERS) problems.push(`Use ${MAX_TIERS} tiers or fewer.`);
+    for (const tier of tiers) {
+        const label = `Tier "${tier.name}"`;
+        if (tier.type !== "enquire") {
+            if (!(tier.price > 0)) problems.push(`${label}: set a price above 0.`);
+            if (!(tier.quantity >= 1 && tier.quantity <= MAX_QUANTITY)) {
+                problems.push(`${label}: set a quantity from 1 to 100,000.`);
+            }
+        }
+        const start = atTime(tier.salesStartAt);
+        const end = atTime(tier.salesEndAt);
+        if (start && end && end <= start)
+            problems.push(`${label}: sales must end after they start.`);
+        if (end && startsAt && end > startsAt) {
+            problems.push(`${label}: sales must end before the event starts.`);
+        }
+    }
+    return problems;
+}
+
+// POST /admin/events/:id/publish. An event that is already on sale answers 200 as it is
+// ("Publish changes" sends the edits first with PATCH).
 export function publishAdminEvent(id) {
     const event = find(id);
     if (!event) return notFound();
     if (event.status === "cancelled") {
         return [409, { message: "A cancelled event cannot be published." }];
     }
-    const checks = readyCheck(event);
-    if (!isReady(checks)) {
-        return [
-            422,
-            {
-                message: "This event is not ready to publish.",
-                problems: checks.filter((item) => !item.ok).map((item) => item.label),
-            },
-        ];
+    if (event.status === "on_sale") return [200, { event: present(event) }];
+    const problems = publishProblems(event);
+    if (problems.length) {
+        return [422, { message: "This event is not ready to publish.", problems }];
     }
     event.status = "on_sale";
     event.updatedAt = new Date().toISOString();
@@ -478,7 +649,8 @@ export function publishAdminEvent(id) {
     return [200, { event: present(event) }];
 }
 
-// POST /admin/events/:id/cancel: the system refunds every booking.
+// POST /admin/events/:id/cancel: the system STARTS a refund for each booking. `refundedCount`
+// counts started refunds; `refunded` stays false while any is open (the mock never settles them).
 export function cancelAdminEvent(id) {
     const event = find(id);
     if (!event) return notFound();
@@ -488,6 +660,7 @@ export function cancelAdminEvent(id) {
     event.status = "cancelled";
     event.pick = false;
     event.refundedCount = event.bookingCount;
+    event.refundsOpen = event.bookingCount;
     event.updatedAt = new Date().toISOString();
     save();
     return [200, { event: present(event), refundedCount: event.refundedCount }];

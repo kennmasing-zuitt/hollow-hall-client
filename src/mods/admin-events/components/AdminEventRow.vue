@@ -7,6 +7,7 @@
     import {
         formatGross,
         PICK_COPY,
+        refundLabel,
         soldLabel,
         statusLabel,
         VISIBILITY_COPY,
@@ -31,9 +32,9 @@
             ? Math.min(100, Math.round((props.event.sold / props.event.capacity) * 100))
             : 0,
     );
-    // Draft: no sales yet. Cancelled: every booking was refunded.
+    // Draft: no sales yet. Cancelled: what the server says about the refunds, never more.
     const gross = computed(() => {
-        if (props.event.status === "cancelled") return "Refunded";
+        if (props.event.status === "cancelled") return refundLabel(props.event);
         if (props.event.status === "draft") return "—";
         return formatGross(props.event.gross);
     });

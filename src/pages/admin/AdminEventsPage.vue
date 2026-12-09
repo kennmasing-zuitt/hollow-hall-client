@@ -12,6 +12,7 @@
     import { useAdminCreate } from "../../layouts/adminChrome.js";
     import { listAdminEvents } from "../../mods/admin-events/admin-events.api.js";
     import { parseAdminQuery, toAdminQuery } from "../../mods/admin-events/lib/adminEvents.js";
+    import { errorKind, serverMessage } from "../../mods/admin-events/lib/serverErrors.js";
 
     const SEARCH_DELAY_MS = 300;
 
@@ -22,7 +23,8 @@
     const state = computed(() => parseAdminQuery(route.query));
     const stateKey = computed(() => JSON.stringify(toAdminQuery(state.value)));
 
-    const status = ref("loading"); // loading | ready | error
+    const status = ref("loading"); // loading | ready | error | forbidden
+    const refusal = ref(""); // the server's sentence for a 403
     const result = ref({ items: [], page: 1, totalPages: 1, total: 0, counts: {} });
     // The first answer has arrived. After that, searching keeps the tools on screen.
     const loaded = ref(false);
@@ -43,9 +45,12 @@
             status.value = "ready";
             // A page number past the end (an old link) moves to the last page.
             if (data.page !== wanted.page) go({ ...wanted, page: data.page });
-        } catch {
+        } catch (error) {
             if (!alive || id !== requestId) return;
-            status.value = "error";
+            // A 401 already sent the user to sign in (api.js); a 403 is not a connection problem.
+            const forbidden = errorKind(error) === "forbidden";
+            refusal.value = forbidden ? serverMessage(error) : "";
+            status.value = forbidden ? "forbidden" : "error";
         }
     }
 
@@ -117,6 +122,11 @@
 
 <template>
     <LoadingState v-if="status === 'loading' && !loaded" label="Loading events" />
+    <ErrorState
+        v-else-if="status === 'forbidden'"
+        title="We could not load the events"
+        :message="refusal"
+    />
     <ErrorState
         v-else-if="status === 'error'"
         title="We could not load the events"
