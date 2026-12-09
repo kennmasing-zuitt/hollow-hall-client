@@ -1,6 +1,6 @@
 <script setup>
     import EventPhoto from "../../components/ui/EventPhoto.vue";
-    import { getPhoto } from "../../mocks/photos.js";
+    import { getPhoto } from "../../lib/photos.js";
 
     // Developer-only page (route registered only in dev). Shows every photo
     // look and state so the ticket can be checked in the browser.

@@ -8,7 +8,7 @@
     import EventPhoto from "../../components/ui/EventPhoto.vue";
     import TicketSummary from "../../components/ui/TicketSummary.vue";
     import { useMocks } from "../../api.js";
-    import { getPhoto } from "../../mocks/photos.js";
+    import { getPhoto } from "../../lib/photos.js";
     import { useAuthStore } from "../../mods/auth/auth.store.js";
     import {
         mapServerErrors,

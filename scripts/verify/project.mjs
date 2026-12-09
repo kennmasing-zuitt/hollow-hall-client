@@ -26,6 +26,7 @@ import {
 } from "./core.mjs";
 import { MOCK_PASSWORD, mockUsers } from "../../src/mocks/users.js";
 import { publish } from "./publish.mjs";
+import { seedMockup } from "./seed-mockup.mjs";
 
 const USERS = Object.fromEntries(
     mockUsers.map((u) => [u.role, { email: u.email, password: MOCK_PASSWORD, name: u.name }]),
@@ -186,30 +187,35 @@ const flows = {
             const list = await call("/events");
             const listIds = list.body?.map((e) => e.id) ?? [];
             check(
-                "GET /events: 18 listed, no draft, unlisted or past",
+                "GET /events: server fixtures plus mock-up events, no draft, unlisted or past",
                 list.status === 200 &&
-                    list.body.length === 18 &&
+                    list.body.length >= 18 &&
                     ![ID.draft, ID.unlisted, ID.past].some((x) => listIds.includes(x)),
                 { status: list.status, count: list.body?.length },
             );
             const first = await call("/events/search?when=any");
             const second = await call("/events/search?when=any&page=2");
+            const last = await call(`/events/search?when=any&page=${first.body.totalPages}`);
+            const liveCount = list.body.filter((e) => e.status !== "cancelled").length;
             check(
-                "GET /events/search: total 18, 12 on page 1, 6 on page 2, cancelled last",
+                "GET /events/search: complete paginated API, server pick first, cancelled last",
                 first.status === 200 &&
-                    first.body.total === 18 &&
+                    first.body.total === list.body.length &&
                     first.body.pageSize === 12 &&
                     first.body.items.length === 12 &&
                     second.status === 200 &&
-                    second.body.items.length === 6 &&
-                    second.body.items.at(-1).id === ID.cancelled &&
+                    second.body.items.length === Math.min(12, list.body.length - 12) &&
+                    last.body.items.every(
+                        (e) => e.status === "cancelled" || e.status === "scheduled",
+                    ) &&
+                    last.body.items.at(-1).status === "cancelled" &&
                     first.body.items[0].id === ID.pick,
                 { page1: first.body?.items?.length, page2: second.body?.items?.length },
             );
             const sb19 = await call("/events/search?when=any&q=sb19");
             check(
-                "search q=sb19: one event",
-                sb19.status === 200 && sb19.body.total === 1,
+                "search q=sb19: includes server fixture",
+                sb19.status === 200 && sb19.body.items.some((e) => e.id === ID.pick),
                 sb19.body?.total,
             );
             const none = await call("/events/search?when=any&q=zzzz");
@@ -221,8 +227,12 @@ const flows = {
             const cheap = await call("/events/search?when=any&price=under-1000&sort=price");
             const cheapPrices = cheap.body?.items?.map((e) => e.tiers[0].price) ?? [];
             check(
-                "search price=under-1000&sort=price: 500, 750, then the cancelled 900",
-                cheap.status === 200 && cheapPrices.join() === "500,750,900",
+                "search price=under-1000&sort=price: preserves 500/750 fixtures, ascending live prices",
+                cheap.status === 200 &&
+                    [500, 750].every((price) => cheapPrices.includes(price)) &&
+                    cheap.body.items
+                        .filter((e) => e.status !== "cancelled")
+                        .every((e, i, all) => !i || all[i - 1].tiers[0].price <= e.tiers[0].price),
                 cheapPrices,
             );
             for (const bad of ["when=soon", "date=2026-02-30", "page=0"]) {
@@ -278,6 +288,28 @@ const flows = {
                 files.push(...(await shot(name)));
                 return where;
             };
+            const mockup = list.body.find((e) => e.title === "WAKAS AT SIMULA");
+            check("mock-up event was published through admin API", Boolean(mockup), mockup?.id);
+            if (mockup) {
+                const originalWidth = await page.run("innerWidth");
+                await go(page, `/events/${mockup.id}`);
+                for (const width of [390, 1440]) {
+                    await page.setWidth(width);
+                    await settle(page);
+                    const image = await page.run(
+                        `(() => { const img = document.querySelector('.poster-photo img'); return { src: img?.getAttribute('src'), loaded: Boolean(img?.complete && img.naturalWidth > 0), credit: document.querySelector('.poster-photo')?.textContent }; })()`,
+                    );
+                    check(
+                        `mock-up bundled image and credit at ${width}`,
+                        image.loaded &&
+                            image.src?.includes("sb19-crimzone") &&
+                            image.credit?.toLowerCase().includes("aprienne jc"),
+                        image,
+                    );
+                }
+                await page.setWidth(originalWidth);
+                files.push(...(await shot("real-events-mockup-photo")));
+            }
             await open("/", "real-events-home");
             const home = await main();
             check(
@@ -292,10 +324,10 @@ const flows = {
             const featured = await titles(".featured");
             const cards = await titles(".events-grid .event-card-name");
             check(
-                "Events: h1 counts the 17 live events, the pick leads, 16 cards, cancelled apart",
-                /^17 events/.test(count) &&
+                "Events: h1 counts live API events, server pick leads, all cards, cancelled apart",
+                count.startsWith(`${liveCount} events`) &&
                     /wakas at simula/i.test(featured[0] ?? "") &&
-                    cards.length === 16 &&
+                    cards.length === liveCount - 1 &&
                     (await main()).includes("verify cancelled"),
                 { count, featured: featured[0]?.slice(0, 40), cards: cards.length },
             );
@@ -303,16 +335,16 @@ const flows = {
             await go(page, "/events?when=any&q=sb19");
             const sb19Cards = await titles(".featured, .events-grid .event-card-name");
             check(
-                "Events ?q=sb19: only Wakas at Simula",
-                sb19Cards.length === 1 && /wakas at simula/i.test(sb19Cards[0]),
+                "Events ?q=sb19: server fixture plus matching mock-up events",
+                sb19Cards.length === sb19.body.total && /wakas at simula/i.test(sb19Cards[0]),
                 sb19Cards,
             );
 
             await go(page, "/events?when=any&price=under-1000&sort=price");
             const cheapCards = await titles(".events-grid .event-card-name");
             check(
-                "Events price + sort: 500 then 750 (Parañaque Nights, Verify Show 02), cancelled apart",
-                cheapCards.join("|") === "Parañaque Nights|Verify Show 02",
+                "Events price + sort: includes Parañaque Nights and Verify Show 02, cancelled apart",
+                ["Parañaque Nights", "Verify Show 02"].every((title) => cheapCards.includes(title)),
                 cheapCards,
             );
 
@@ -322,7 +354,7 @@ const flows = {
             await go(page, "/events?when=any&price=free");
             check(
                 "Events ?price=free from an old link: no Free option, the full list",
-                /^17 events/.test(await heading()),
+                (await heading()).startsWith(`${liveCount} events`),
             );
 
             await open(`/events/${ID.pick}`, "real-events-detail");
@@ -1034,12 +1066,11 @@ const flows = {
                 (!tier.salesStartAt || Date.parse(tier.salesStartAt) <= now) &&
                 (!tier.salesEndAt || Date.parse(tier.salesEndAt) > now);
             const onSale = (e) => (e.tiers ?? []).filter(usable);
-            // An event with two tiers on sale lets the mixed cases run; the seed may have none.
-            const pick =
-                events.find((e) => onSale(e).length > 1) ?? events.find((e) => onSale(e).length);
+            // Mandatory mock-up fixture: mixed tiers AND server-owned low stock, never skipped.
+            const pick = events.find((e) => e.title === "WAKAS AT SIMULA" && onSale(e).length >= 2);
             check("a seeded event has a tier on sale", pick, pick?.title);
             if (!pick) return { ok: false, checks };
-            const [ga, other] = onSale(pick);
+            const [ga, other] = onSale(pick).sort((a, b) => b.remaining - a.remaining);
             const stock = {
                 [ga.id]: ga.remaining,
                 ...(other ? { [other.id]: other.remaining } : {}),
@@ -1097,7 +1128,7 @@ const flows = {
                 } else
                     check(
                         "two tiers, 2 + 4 (skipped: the seed has no event with two tiers on sale)",
-                        true,
+                        false,
                         stock,
                     );
 
@@ -1131,13 +1162,16 @@ const flows = {
                     const over = await hold([line(scarce, scarce.remaining + 1)]);
                     check(
                         `a tier with ${scarce.remaining} left refuses ${scarce.remaining + 1} (total under 6)`,
-                        over.status === 422,
+                        over.status === 422 &&
+                            over.body?.message ===
+                                `Choose between 1 and ${scarce.remaining} tickets.` &&
+                            over.body?.errors?.qty === over.body.message,
                         over.body,
                     );
                 } else
                     check(
                         "stock over remaining (skipped: no seeded tier has fewer than 6 left)",
-                        true,
+                        false,
                         stock,
                     );
 
@@ -1805,6 +1839,8 @@ export default {
         ]);
         const base = `http://127.0.0.1:${port}/`;
         await waitForHttp(base, "vite preview");
+        if (runtime.mocks === "off" && !args.api)
+            runtime.mockupSeed = await seedMockup(base, runtime.serverDir);
         return {
             ...proc,
             base,
@@ -1859,6 +1895,7 @@ export default {
 
     help: [
         "up --mocks on|off [--api <local origin>]  defaults to mocks on; off starts the local server verify stack unless --api is supplied",
+        "seed-mockup                       explicitly seed a running external local API through this instance",
         "signin --as customer|admin         sign in through the sign-in page (mode-specific demo fixtures)",
         "signout                            sign out (store action, no reload)",
         "flow <name> [--width 390,1440]     run a whole journey with screenshots; `flow --list` names them",
@@ -1868,6 +1905,15 @@ export default {
 
     commands: {
         publish,
+        "seed-mockup"(args, { instance }) {
+            const state = instance.require();
+            if (state.runtime?.mocks !== "off")
+                throw new VerifyError("seed-mockup requires --mocks off.");
+            return seedMockup(state.base, state.runtime.serverDir).then((seed) => ({
+                ok: true,
+                seed,
+            }));
+        },
 
         signin(args, { withPage }) {
             return withPage(async (page, state) => ({

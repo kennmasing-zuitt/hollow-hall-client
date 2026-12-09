@@ -3,7 +3,7 @@
     // the photo credit. The parent owns the draft (v-model with photoId and photoCredit).
     import { computed, onBeforeUnmount, ref } from "vue";
     import EventPhoto from "../../../components/ui/EventPhoto.vue";
-    import { getPhoto, mockPhotos } from "../../../mocks/photos.js";
+    import { getPhoto, mockPhotos } from "../../../lib/photos.js";
     import { COVER_LOOKS, EDITOR_COPY } from "../lib/adminEvents.js";
 
     const props = defineProps({

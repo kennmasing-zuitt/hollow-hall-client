@@ -2,24 +2,25 @@
 // The shapes below are the hollow-hall-server v1.3.0 contract. A failed call throws: the pages
 // show their error state, never other data. Event ids are 24-character strings.
 import { api } from "../../api.js";
+import { withBundledPhotos } from "../../lib/photos.js";
 
 // Upcoming listed events (at most 100), earliest first. Returns an array.
 export async function fetchUpcomingEvents() {
     const { data } = await api.get("/events");
-    return data;
+    return data.map(withBundledPhotos);
 }
 
 // One event with its tiers and details. A draft, an unknown or a malformed id rejects with a
 // 404 `{ message }`. An Unlisted event and a past event open by their link.
 export async function fetchEvent(id) {
     const { data } = await api.get(`/events/${encodeURIComponent(id)}`);
-    return data;
+    return withBundledPhotos(data);
 }
 
 // The team's Pick of the week, or null when nobody has set one (`{ event: null }`).
 export async function fetchPickOfWeek() {
     const { data } = await api.get("/events/pick");
-    return data?.event ?? null;
+    return withBundledPhotos(data?.event ?? null);
 }
 
 // One page of the Events list. `params` is { q, when, date, venue, price, category, area, sort,
@@ -29,5 +30,5 @@ export async function fetchPickOfWeek() {
 // `{ message, errors }`. Returns { items, page, pageSize, total, totalPages, venues, categories }.
 export async function searchEvents(params = {}) {
     const { data } = await api.get("/events/search", { params });
-    return data;
+    return { ...data, items: data.items.map(withBundledPhotos) };
 }
