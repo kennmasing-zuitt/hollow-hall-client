@@ -12,8 +12,9 @@ const REF = /^HHE-(\d{6})-(\d{4,})$/;
 const MOBILE_MESSAGE = "Enter a Philippine mobile number, for example 0917 555 0142.";
 const FOOT =
     "Sending this does not reserve a box or take payment. The organiser replies to you by email.";
-// What the old copy promised: a 48-hour hold and a payment link.
-const PROMISE = /48|payment link|secure link|hold a box|holds one|gcash|maya/i;
+// What the old copy promised: a 48-hour hold and a payment link. Not a bare "48": that also
+// matches the run's email stamp, the ref counter and the mobile.
+const PROMISE = /48[ -]?hours?|payment link|secure link|hold(s)? (a box|one)|gcash|maya/i;
 
 // "261209": today in Asia/Manila, worked out here and not by the client's own helper.
 function manilaToday() {
