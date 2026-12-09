@@ -18,7 +18,9 @@ Status notes compare with the group Event Booking System TSD, where some of thes
 | `/vip`                                               | [VIP experiences](vip.md)                                       | EBS-7, EBS-34, EBS-35, EBS-36, EBS-94                  |
 | `/events/:id/vip`                                    | [VIP experiences](vip.md)                                       | EBS-7, EBS-34, EBS-35, EBS-36, EBS-94                  |
 | `/events/:id/vip/tickets`                            | [VIP experiences](vip.md)                                       | EBS-7, EBS-34, EBS-35, EBS-36, EBS-94                  |
-| `/sign-in`                                           | [Sign in and registration](sign-in.md)                          | EBS-3, EBS-8, EBS-37                                   |
+| `/sign-in`                                           | [Sign in and registration](sign-in.md)                          | EBS-3, EBS-8, EBS-37, EBS-104                          |
+| `/forgot-password`                                   | [Password recovery](password-recovery.md)                       | EBS-104                                                |
+| `/reset-password`                                    | [Password recovery](password-recovery.md)                       | EBS-104                                                |
 | `/account`                                           | [Account and profile](account.md)                               | EBS-9, EBS-38                                          |
 | `/account/profile`                                   | [Account and profile](account.md)                               | EBS-9, EBS-38, EBS-89                                  |
 | `/account/security`                                  | [Account and profile](account.md)                               | EBS-9, EBS-38                                          |

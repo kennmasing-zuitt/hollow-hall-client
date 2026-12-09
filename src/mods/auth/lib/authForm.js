@@ -11,7 +11,9 @@ export const PASSWORD_HINT = "8–72 characters";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EMAIL_INVALID = "Enter a valid email address, like name@example.com.";
 const PASSWORD_TOO_LONG = "Password is too long.";
-const PASSWORD_RANGE = "Use 8–72 characters.";
+export const PASSWORD_RANGE = "Use 8–72 characters.";
+// A request that never got an answer (offline, 5xx, a refused write): no claim about what happened.
+export const NETWORK_ERROR = "We could not reach Hollow Hall. Check your connection and try again.";
 
 // The server counts bytes, not characters: "ñ" is 2 bytes and an emoji is 4.
 export function utf8Bytes(value) {

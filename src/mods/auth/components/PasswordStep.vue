@@ -1,4 +1,5 @@
 <script setup>
+    import { RouterLink } from "vue-router";
     import AuthSubmit from "./AuthSubmit.vue";
     import EmailChip from "./EmailChip.vue";
     import FormField from "../../../components/ui/FormField.vue";
@@ -40,5 +41,8 @@
             :submitting="submitting"
             :error="formError"
         />
+        <p class="signin-forgot">
+            <RouterLink to="/forgot-password" class="recovery-back">Forgot password?</RouterLink>
+        </p>
     </form>
 </template>

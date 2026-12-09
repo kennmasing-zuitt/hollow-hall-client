@@ -31,6 +31,8 @@ async function titleAt(path, user = 0) {
 describe("shared solid page titles", () => {
     it.each([
         ["/sign-in", null],
+        ["/forgot-password", null],
+        ["/reset-password", null],
         ["/events", 0],
         ["/my-bookings", 0],
         ["/account/profile", 0],

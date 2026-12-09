@@ -21,6 +21,8 @@ const NO_SESSION_REDIRECT = new Set([
     "/auth/csrf",
     "/auth/lookup",
     "/auth/register",
+    "/auth/forgot-password",
+    "/auth/reset-password",
 ]);
 
 // Mocks are on unless VITE_USE_MOCKS is "false".
@@ -80,8 +82,15 @@ export function setUnauthorizedHandler(handler) {
     onUnauthorized = handler;
 }
 
-// A new session (sign-in) or no session (sign-out) means the CSRF token is stale.
-const CHANGES_SESSION = new Set(["/auth/sign-in", "/auth/sign-out", "/auth/register"]);
+// A new session (sign-in) or no session (sign-out) means the CSRF token is stale. A password reset
+// ends every session of the user on the server, so it moves the epoch too: a poll or a private
+// answer that was already on its way is dropped.
+const CHANGES_SESSION = new Set([
+    "/auth/sign-in",
+    "/auth/sign-out",
+    "/auth/register",
+    "/auth/reset-password",
+]);
 
 api.interceptors.response.use(
     (response) => {

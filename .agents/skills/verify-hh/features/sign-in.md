@@ -1,6 +1,6 @@
 # Sign in and registration
 
-Tickets: EBS-3, EBS-8, EBS-37, EBS-88. Status: wired to the server v1.3.0 `/auth/*` contract (cookie session + CSRF header) in both modes: mocks answer like the server.
+Tickets: EBS-3, EBS-8, EBS-37, EBS-88, EBS-104. Status: wired to the server v1.3.0 `/auth/*` contract (cookie session + CSRF header) in both modes: mocks answer like the server.
 
 Routes: `/sign-in`
 
@@ -10,6 +10,7 @@ Routes: `/sign-in`
 - Return to the page that asked for sign-in (?redirect=).
 - Create account asks for First name and Last name (1 to 50 characters each, trimmed) and a password of 8–72 characters, counted in UTF-8 bytes (the server limit). A password over the limit reads "Password is too long."; nothing is cut silently.
 - Sign out clears the screen only after the server ended the session; if the call fails the user stays signed in and a message says so.
+- The password step has a "Forgot password?" link to `/forgot-password` (see `password-recovery.md`).
 - The "Demo:" lines (sign-in, payment, admin bookings) show in mock mode only.
 
 ## How to get to it (user POV)
@@ -36,6 +37,8 @@ npm run verify -- flow real-auth --width 390,1440
 - Real API: 37 × "ñ" shows exactly "Password is too long." under the field with the hint "8–72 characters", and the page never says "bytes".
 - Real API: a full reload keeps the session; Sign out makes `/auth/me` 401 and the header shows Sign in; the same password signs in again; a wrong password shows "Wrong password. Check it and try again." under the field, stays on /sign-in and adds no history entry.
 - Real API: no `.signin-demo` on /sign-in and no "Demo:" text on /admin/bookings as admin. Mock `flow tour` still shows the demo lines.
+
+- `flow recovery` (mocks) opens the password step and finds the "Forgot password?" link, then follows it to the Forgot password screen.
 
 ## Gotchas
 
