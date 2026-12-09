@@ -2,7 +2,6 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
-import AdminBookingsNote from "../src/mods/admin-bookings/components/AdminBookingsNote.vue";
 import { createHold } from "../src/mods/checkout/checkout.api.js";
 import PaymentPage from "../src/pages/account/PaymentPage.vue";
 import SignInPage from "../src/pages/public/SignInPage.vue";
@@ -23,13 +22,6 @@ describe("demo links are for mock mode only", () => {
         expect(wrapper.find(".signin-demo").exists()).toBe(false);
         expect(wrapper.text()).not.toContain("Demo:");
         expect(wrapper.get("#signin-email").element.value).toBe("");
-    });
-
-    it("the admin bookings note has no demo link", () => {
-        const wrapper = mount(AdminBookingsNote, { props: { text: "NEEDS A REPLY: 1 MESSAGE" } });
-        expect(wrapper.find("[data-test=demo-no-results]").exists()).toBe(false);
-        expect(wrapper.text()).not.toContain("Demo:");
-        expect(wrapper.get("[data-test=needs-reply]").exists()).toBe(true);
     });
 
     it("the payment page has no demo link, for any method", async () => {

@@ -1,16 +1,14 @@
 <script setup>
-    // The Bookings tools (Figma 80-2463 and 103-3873). Row 1: search, BUYERS / ATTENDEES and the
-    // default slot (the page puts Export CSV there). Row 2: the Event, date and Status chips and
+    // The Bookings tools (Figma 80-2463 and 103-3873). Row 1: BUYERS / ATTENDEES and the default
+    // slot (the page puts Export CSV there). The server has no text search, so there is no search
+    // box (TODO EBS-64 on the server). Row 2: the Event, date and Status chips and
     // the `count` slot. The page owns the state: this only shows it and reports what changed.
     import { computed } from "vue";
     import AdminFilterChip from "../../../components/ui/AdminFilterChip.vue";
     import AdminSegmentToggle from "../../../components/ui/AdminSegmentToggle.vue";
     import { DATE_FILTERS, STATUS_FILTERS } from "../lib/adminBookings.js";
-    import { useMediaQuery } from "../../../lib/useMediaQuery.js";
 
     const props = defineProps({
-        // The text in the search box (v-model:search).
-        search: { type: String, default: "" },
         // BUYERS or ATTENDEES (v-model:mode).
         mode: { type: String, default: "buyers" },
         // { event, date, status }
@@ -18,11 +16,12 @@
         // [{ id, title }] for the Event chip.
         events: { type: Array, default: () => [] },
     });
-    const emit = defineEmits(["update:search", "update:mode", "change"]);
+    const emit = defineEmits(["update:mode", "change"]);
 
+    // TODO(EBS-98): Attendees stays off until the server has an attendees list.
     const MODES = [
         { key: "buyers", label: "Buyers" },
-        { key: "attendees", label: "Attendees" },
+        { key: "attendees", label: "Attendees", disabled: true },
     ];
 
     const eventOptions = computed(() => [
@@ -41,30 +40,11 @@
         const name = props.filters.status && optionLabel(STATUS_FILTERS, props.filters.status);
         return `Status: ${name || "All"}`;
     });
-
-    const isNarrow = useMediaQuery("(max-width: 767.98px)");
 </script>
 
 <template>
     <div class="bookings-filters">
         <div class="filters-top">
-            <div class="filters-search">
-                <i class="bi bi-search filters-search-icon" aria-hidden="true" />
-                <label class="visually-hidden" for="bookings-search">Search bookings</label>
-                <input
-                    id="bookings-search"
-                    class="form-control"
-                    type="search"
-                    :value="search"
-                    :placeholder="
-                        isNarrow
-                            ? 'Booking no., email or name'
-                            : 'Search booking no., email or name'
-                    "
-                    autocomplete="off"
-                    @input="emit('update:search', $event.target.value)"
-                />
-            </div>
             <div class="filters-actions">
                 <AdminSegmentToggle
                     :model-value="mode"
@@ -121,29 +101,10 @@
         align-items: center;
         gap: 12px;
     }
-    .filters-search {
-        position: relative;
-        flex: 1 1 auto;
-        min-width: 0;
-    }
-    .filters-search .form-control {
-        height: 46px;
-        padding-left: 36px;
-        font: 400 0.875rem/1.4 var(--ah-font-sans);
-        letter-spacing: 0;
-    }
-    .filters-search-icon {
-        position: absolute;
-        top: 50%;
-        left: 16px;
-        color: var(--ah-ash);
-        font-size: 0.75rem;
-        transform: translateY(-50%);
-        pointer-events: none;
-    }
     .filters-actions {
         display: flex;
-        flex: none;
+        flex: 1 1 auto;
+        justify-content: space-between;
         align-items: center;
         gap: 12px;
     }
@@ -177,9 +138,6 @@
         .filters-top {
             flex-wrap: wrap;
             gap: 16px;
-        }
-        .filters-search {
-            flex: 1 0 100%;
         }
         .filters-actions {
             flex: 1 1 100%;

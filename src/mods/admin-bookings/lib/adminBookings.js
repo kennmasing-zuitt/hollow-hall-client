@@ -1,15 +1,15 @@
 // Pure helpers for the organiser Bookings page (EBS-15): filters, the list address and labels.
-// The mock "server" uses bookingDateRange today; the real API will do the same work later.
+// The mock "server" uses bookingDateRange; the real server (v1.3.0) does the same work.
 // All days are Manila days (PHT, UTC+8, no daylight saving).
 import { manilaDay } from "../../events/lib/events.js";
+import { formatPrice } from "../../../lib/format.js";
 
-// Figma (EBS-46) lists Message and Enquiry next to the booking statuses: they are things that
-// need a reply, shown in the same list. Order is the order of the Status chip menu.
+// The statuses the server filters by (pending | confirmed | failed | cancelled). Message and
+// Enquiry are not booking statuses: enquiries live on the Enquiries pages. Order is the order of
+// the Status chip menu.
 export const STATUS_FILTERS = [
     { key: "", label: "All" },
-    { key: "message", label: "Message" },
     { key: "confirmed", label: "Confirmed" },
-    { key: "enquiry", label: "Enquiry" },
     { key: "pending", label: "Pending" },
     { key: "failed", label: "Failed" },
     { key: "cancelled", label: "Cancelled" },
@@ -35,10 +35,31 @@ export function statusLabel(status) {
     return STATUS_FILTERS.find((item) => item.key === status)?.label ?? "";
 }
 
-// "2 × VIP", "1 × GA". Other tiers keep their own name.
-export function ticketsLabel(qty, tier) {
-    const name = tier?.vip ? "VIP" : tier?.name === "General admission" ? "GA" : (tier?.name ?? "");
-    return `${qty} × ${name}`.trim();
+// "GA" for General admission, "VIP" for a VIP tier; other tiers keep their own name.
+const shortTier = (name, vip) => (vip ? "VIP" : name === "General admission" ? "GA" : (name ?? ""));
+
+// The list summary: one part per order line, "2× GA, 1× VIP". A booking without `items` falls
+// back to its first tier and the total quantity.
+// TODO(EBS-98): Kenneth confirms the spelling "2× GA" (card text) over "2 × GA" (Figma sample).
+export function ticketsLabel(booking) {
+    const lines = Array.isArray(booking?.items) ? booking.items : [];
+    if (!lines.length) {
+        return `${booking?.qty ?? 0}× ${shortTier(booking?.tier?.name, booking?.tier?.vip)}`.trim();
+    }
+    return lines
+        .map((line) => `${line.qty}× ${shortTier(line.name, line.type === "vip")}`.trim())
+        .join(", ");
+}
+
+// The details: one line per order line, "2 × General admission · ₱2,500 each · ₱5,000". A booking
+// without `items` gets one line from its first tier.
+export function ticketLines(booking) {
+    const lines = Array.isArray(booking?.items) ? booking.items : [];
+    if (!lines.length) return [`${booking?.qty ?? 0} × ${booking?.tier?.name ?? ""}`.trim()];
+    return lines.map(
+        (line) =>
+            `${line.qty} × ${line.name} · ${formatPrice(line.unitPrice)} each · ${formatPrice(line.lineTotal)}`,
+    );
 }
 
 // The time range a date filter means, as { from, to } in milliseconds: `from` is included and
@@ -59,14 +80,13 @@ const text = (value, max) => {
     return typeof item === "string" ? item.trim().slice(0, max) : "";
 };
 
-// ?q=&event=&date=&status=&page= for the Bookings list. Junk values fall back to defaults.
+// ?event=&date=&status=&page= for the Bookings list. Junk values fall back to defaults.
 // A list address without `date` means the last 7 days.
 export function parseBookingsQuery(query = {}) {
     const date = text(query.date, 10);
     const status = text(query.status, 10);
     const page = Number(first(query.page));
     return {
-        q: text(query.q, 100),
         event: text(query.event, 50),
         date: DATE_KEYS.has(date) ? date : DEFAULT_DATE,
         status: STATUS_KEYS.has(status) ? status : "",
@@ -77,7 +97,6 @@ export function parseBookingsQuery(query = {}) {
 export function toBookingsQuery(state = {}) {
     const clean = parseBookingsQuery(state);
     const query = {};
-    if (clean.q) query.q = clean.q;
     if (clean.event) query.event = clean.event;
     if (clean.date !== DEFAULT_DATE) query.date = clean.date;
     if (clean.status) query.status = clean.status;
@@ -86,10 +105,24 @@ export function toBookingsQuery(state = {}) {
 }
 
 // What the list asks the API for: the address, plus the date always spelled out, so the server
-// never has to know the page default. There is no page: the list shows the first page only.
+// never has to know the page default.
 export function toBookingsParams(state = {}) {
-    const clean = parseBookingsQuery({ ...state, page: 1 });
+    const clean = parseBookingsQuery(state);
     return { ...toBookingsQuery(clean), date: clean.date };
+}
+
+// What the export asks the API for: the active filters only. The export is every match, not a page.
+export function toExportParams(state = {}) {
+    return toBookingsParams({ ...state, page: 1 });
+}
+
+// The sentence of a refused request (422): the server's own text for the first field that is
+// wrong ("Choose a valid status."), else its `message`. "" when the server did not send one.
+export function refusalText(error) {
+    const data = error?.response?.data;
+    const field = Object.values(data?.errors ?? {}).find((item) => typeof item === "string");
+    if (field) return field;
+    return typeof data?.message === "string" ? data.message : "";
 }
 
 // "APR 1 · 21:04" in Manila time (Figma 80-2463).
@@ -102,23 +135,18 @@ export function bookedLabel(iso) {
     return `${MONTHS[pht.getUTCMonth()]} ${pht.getUTCDate()} · ${clock}`;
 }
 
-// "7 OF 2,418 · NEWEST FIRST". `all` is every booking ever made, not only the ones matching.
-export function countLabel(shown, all) {
-    return `${shown.toLocaleString("en-US")} OF ${all.toLocaleString("en-US")} · NEWEST FIRST`;
-}
-
-// "NEEDS A REPLY: 1 MESSAGE · 1 SKYBOX ENQUIRY". Empty when nothing waits for a reply.
-export function needsReplyNote({ message = 0, enquiry = 0 } = {}) {
-    const parts = [];
-    if (message > 0) parts.push(`${message} ${message === 1 ? "MESSAGE" : "MESSAGES"}`);
-    if (enquiry > 0) parts.push(`${enquiry} SKYBOX ${enquiry === 1 ? "ENQUIRY" : "ENQUIRIES"}`);
-    return parts.length ? `NEEDS A REPLY: ${parts.join(" · ")}` : "";
+// "7 OF 2,418 · NEWEST FIRST". `total` is every booking that matches the filters, `all` is every
+// booking ever made.
+export function countLabel(total, all) {
+    return `${total.toLocaleString("en-US")} OF ${all.toLocaleString("en-US")} · NEWEST FIRST`;
 }
 
 // ---- CSV export (EBS-21) -----------------------------------------------------------------
 
-// The only columns an export may have. Buyers' passwords, tokens, user ids and payment details
-// are never read: toBookingsCsv takes these fields one by one (an allow-list, not a copy).
+// The columns of the server's export (hollow-hall-server v1.3.0, bookingsCsv.ts), in its order.
+// Real mode downloads the server's file; this builds the same file for the mock. Buyers' passwords,
+// tokens, user ids and payment details are never read: toBookingsCsv takes these fields one by
+// one (an allow-list, not a copy).
 export const CSV_COLUMNS = [
     "Booking",
     "Buyer name",
@@ -126,8 +154,10 @@ export const CSV_COLUMNS = [
     "Event",
     "Event date (PHT)",
     "Tier",
-    "Quantity",
-    "Total (PHP)",
+    "Qty",
+    "Unit price (PHP)",
+    "Line total (PHP)",
+    "Booking total (PHP)",
     "Status",
     "Booked at (PHT)",
 ];
@@ -154,20 +184,35 @@ const pesos = (amount) => {
     return Number.isInteger(number) ? String(number) : number.toFixed(2);
 };
 
-// The bookings as CSV text: a header row, then one row per booking, lines ended by CRLF.
+// The bookings as CSV text: a header row, then one row per order line, lines ended by CRLF. The
+// booking total is on the first line of each booking only.
 export function toBookingsCsv(bookings = []) {
-    const rows = bookings.map((booking) => [
-        booking.ref,
-        booking.name,
-        booking.email,
-        booking.event?.title,
-        phtStamp(booking.event?.startsAt),
-        booking.tier?.name,
-        booking.qty,
-        pesos(booking.total),
-        statusLabel(booking.status) || booking.status,
-        phtStamp(booking.createdAt),
-    ]);
+    const rows = bookings.flatMap((booking) => {
+        const lines = booking.items?.length
+            ? booking.items
+            : [
+                  {
+                      name: booking.tier?.name,
+                      qty: booking.qty,
+                      unitPrice: booking.qty ? Number(booking.total) / booking.qty : booking.total,
+                      lineTotal: booking.total,
+                  },
+              ];
+        return lines.map((line, index) => [
+            booking.ref,
+            booking.name,
+            booking.email,
+            booking.event?.title,
+            phtStamp(booking.event?.startsAt),
+            line.name,
+            line.qty,
+            pesos(line.unitPrice),
+            pesos(line.lineTotal),
+            index === 0 ? pesos(booking.total) : "",
+            statusLabel(booking.status) || booking.status,
+            phtStamp(booking.createdAt),
+        ]);
+    });
     return [CSV_COLUMNS, ...rows].map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 
