@@ -12,6 +12,7 @@
         maxQtyFor,
         tierAvailability,
     } from "../../mods/bookings/lib/booking.js";
+    import { HOLD_MINUTES } from "../../mods/checkout/lib/hold.js";
     import { useVipEvent } from "../../mods/vip/composables/useVipEvent.js";
     import { resolveVipTierId, stripLine, tierNumber, vipTiers } from "../../mods/vip/lib/vip.js";
 
@@ -62,10 +63,9 @@
                     </div>
                     <div class="mono vip-tickets-event">{{ stripLine(event) }}</div>
                 </div>
-                <!-- TODO(EBS-34): the hold length is static copy until the holds API gives it. -->
                 <div v-if="tier" class="label vip-tickets-held">
                     <span class="vip-label vip-label-dot" aria-hidden="true"></span>
-                    Your spot is held for 30 min
+                    Your spot is held for {{ HOLD_MINUTES.vip }} min
                 </div>
             </div>
 

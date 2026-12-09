@@ -23,6 +23,7 @@ const ga = (price, extra = {}) => ({
     id: "ga",
     name: "General admission",
     type: "ga",
+    sortOrder: 1,
     price,
     soldOut: false,
     inclusions: ["Entry to the event", "E-ticket by email"],
@@ -36,6 +37,7 @@ const vip = (price, extra = {}) => ({
     id: "vip",
     name: "VIP",
     type: "vip",
+    sortOrder: 2,
     price,
     soldOut: false,
     vip: true,
@@ -196,13 +198,18 @@ export const mockEvents = [
                 sortOrder: 4,
                 price: null,
                 soldOut: false,
+                // The server sends the Skybox as vip: true, onRequest: true, price: null.
+                vip: true,
                 onRequest: true,
+                description:
+                    "Private box with a host, your own bar and restroom, and parking for two cars. 18 and up. Priced on request.",
                 photoId: "skybox",
                 // TODO(EBS-17): maxParty, benefits, boxesLeft and boxesTotal are guesses until
                 // the backend exists.
-                maxParty: 8,
+                // The server caps an order at 6, so the Skybox party is 6 too.
+                maxParty: 6,
                 benefits: [
-                    "Private box for up to 8",
+                    "Private box for up to 6",
                     "Host service and own bar",
                     "Private restroom",
                     "Parking for 2 cars",

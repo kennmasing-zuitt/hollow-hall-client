@@ -21,6 +21,16 @@ describe("VipPage content", () => {
         wrapper.unmount();
     });
 
+    it("shows the same tier number in the hero label and its row, and no waitlist action", async () => {
+        const one = await mountVip();
+        expect(one.wrapper.get("[data-test=vip-tier-line]").text()).toContain("TIER 1");
+        expect(one.wrapper.get(".vip-row.is-selected .vip-row-meta").text()).toContain("TIER 1");
+        expect(one.wrapper.text()).not.toMatch(/waitlist/i);
+        const six = await mountVip("/events/6/vip");
+        expect(six.wrapper.get("[data-test=vip-tier-line]").text()).toContain("TIER 2");
+        expect(six.wrapper.get(".vip-row.is-selected .vip-row-meta").text()).toContain("TIER 2");
+    });
+
     it("has no Pick a tier block or tier cards", async () => {
         const { wrapper } = await mountVip();
         expect(wrapper.text()).not.toMatch(/pick a tier/i);

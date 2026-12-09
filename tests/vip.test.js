@@ -75,16 +75,16 @@ describe("VIP helpers", () => {
         expect(rows[1].selectable).toBe(false);
     });
 
-    it("compareRows picks the CTA: selected, GA link, waitlist, or none", () => {
+    it("compareRows picks the CTA: selected, GA link or none (no waitlist)", () => {
         const rows = compareRows(event, "vip", now);
         expect(rows.map((r) => [r.id, r.cta, r.selected])).toEqual([
             ["ga", "ga", false],
-            ["vip-lounge", "waitlist", false],
+            ["vip-lounge", null, false],
             ["vip", "selected", true],
         ]);
-        expect(compareRows(event, "", now).map((r) => r.cta)).toEqual(["ga", "waitlist", null]);
+        expect(compareRows(event, "", now).map((r) => r.cta)).toEqual(["ga", null, null]);
         const gaSoldOut = { tiers: [{ id: "ga", name: "GA", price: 1, soldOut: true }] };
-        expect(compareRows(gaSoldOut, "", now)[0].cta).toBe("waitlist");
+        expect(compareRows(gaSoldOut, "", now)[0].cta).toBeNull();
         expect(compareRows(null)).toEqual([]);
     });
 
@@ -116,6 +116,54 @@ describe("VIP helpers", () => {
             { id: "ga", sortOrder: 1 },
         ];
         expect(reversed.map((t) => tierNumber(t, reversed))).toEqual([2, 1]);
+    });
+
+    it("tierNumber never prints 0: the server sends sortOrder 0 for a tier the admin never saved", () => {
+        const zeros = [
+            { id: "ga", sortOrder: 0 },
+            { id: "vip", sortOrder: 0, vip: true },
+            { id: "sky", sortOrder: 0, vip: true, onRequest: true },
+        ];
+        expect(zeros.map((t) => tierNumber(t, zeros))).toEqual([1, 2, 3]);
+        // VIP saved at 1 but listed after GA keeps TIER 1 in the hero and in its row.
+        const late = [
+            { id: "ga", sortOrder: 2 },
+            { id: "vip", sortOrder: 1, vip: true },
+        ];
+        expect(tierNumber(late[1], late)).toBe(1);
+        expect(compareRows({ tiers: late }, "vip", now)[1].meta).toBe("TIER 1");
+        // Mixed 0 and numbers; a fraction or a negative is not an admin order.
+        const mixed = [
+            { id: "ga", sortOrder: 3 },
+            { id: "vip", sortOrder: 0 },
+            { id: "x", sortOrder: -1 },
+        ];
+        expect(mixed.map((t) => tierNumber(t, mixed))).toEqual([3, 2, 3]);
+        expect(tierNumber({ id: "a", sortOrder: 1.5 }, [{ id: "a" }])).toBe(1);
+        expect(tierNumber(undefined, [])).toBe(1);
+    });
+
+    it("vipTiers leaves out the Skybox: the server marks it vip but it is sold by enquiry", () => {
+        const sky = { id: "sky", vip: true, onRequest: true, price: null };
+        const event = { tiers: [{ id: "ga" }, { id: "vip", vip: true, price: 5000 }, sky] };
+        expect(vipTiers(event).map((t) => t.id)).toEqual(["vip"]);
+        expect(defaultVipTierId({ tiers: [sky] }, now)).toBe("");
+        expect(resolveVipTierId(event, "sky", now)).toBe("vip");
+        // Only a Skybox: no VIP tickets, so the event is not a VIP event.
+        expect(hasVip({ tiers: [{ id: "ga" }, sky] })).toBe(false);
+        expect(skyboxTier(event).id).toBe("sky");
+    });
+
+    it("the hero label, the row and the tickets page get the same number", () => {
+        const e = {
+            tiers: [
+                { id: "ga", sortOrder: 0 },
+                { id: "vip", sortOrder: 0, vip: true, name: "VIP", remaining: 4 },
+            ],
+        };
+        const n = tierNumber(e.tiers[1], e.tiers);
+        expect(tierLine(e.tiers[1], n, now)).toContain("TIER 2");
+        expect(compareRows(e, "vip", now)[1].meta).toBe("TIER 2 · 4 LEFT");
     });
 
     it("skyboxTier is the first tier on request", () => {

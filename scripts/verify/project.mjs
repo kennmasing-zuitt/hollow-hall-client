@@ -29,6 +29,7 @@ import {
 import { MOCK_PASSWORD, mockUsers } from "../../src/mocks/users.js";
 import { publish } from "./publish.mjs";
 import { paymentFlows } from "./payments-flows.mjs";
+import { vipFlows } from "./vip-flows.mjs";
 import { seedMockup } from "./seed-mockup.mjs";
 
 const USERS = Object.fromEntries(
@@ -1947,6 +1948,8 @@ const flows = {
 
 // The payment journeys (EBS-93) live in payments-flows.mjs.
 Object.assign(flows, paymentFlows({ signIn, go, settle, click, button, realUsers, ROUTER }));
+// The VIP flows (EBS-94) live in vip-flows.mjs.
+Object.assign(flows, vipFlows({ signIn, go, click, button, realUsers }));
 
 // Every route in the feature map, as the user who may open it. `expect` is where it should land
 // (a RegExp source) when that differs from the path. `from` reads a real id from a list page.
@@ -2168,11 +2171,13 @@ export default {
                 const list = widths(args.width, "1440");
                 const width = list[0];
                 await page.setWidth(width);
-                const shot = async (name) => {
+                // `prepare(page)` runs after each width is set (a resize can move the scroll position).
+                const shot = async (name, prepare) => {
                     const files = [];
                     for (const w of list) {
                         if (w !== width) await page.setWidth(w);
                         await settle(page);
+                        if (prepare) await prepare(page);
                         files.push(
                             ...(await page.screenshot(
                                 join(root, state.evidence, `${name}-${w}.png`),

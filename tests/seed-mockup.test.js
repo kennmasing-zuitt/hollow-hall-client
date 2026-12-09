@@ -28,8 +28,9 @@ describe("mock-up seed mapping", () => {
             type: "enquire",
             photoId: "skybox",
         });
-        expect(payload.tiers.find((t) => t.name === "Skybox")).not.toHaveProperty("maxParty");
-        expect(skipped.some((s) => s.includes("maxParty"))).toBe(true);
+        // The mock Skybox party is 6 (the server order cap), so it is sent as it is.
+        expect(payload.tiers.find((t) => t.name === "Skybox")).toMatchObject({ maxParty: 6 });
+        expect(skipped.some((s) => s.includes("maxParty"))).toBe(false);
         expect(JSON.stringify(source)).toBe(before);
     });
     it("never manufactures a price or sends a zero-price tier", () => {

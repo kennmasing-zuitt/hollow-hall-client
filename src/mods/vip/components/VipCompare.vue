@@ -1,7 +1,6 @@
 <script setup>
     import { computed } from "vue";
     import { compareRows, skyboxTier } from "../lib/vip.js";
-    import { notify } from "../../../lib/notify.js";
     import PriceText from "../../../components/ui/Price.vue";
     import TextLink from "../../../components/ui/TextLink.vue";
     import VipLists from "./VipLists.vue";
@@ -20,15 +19,8 @@
     const skybox = computed(() => skyboxTier(props.event));
     const included = computed(() => props.tier?.benefits ?? []);
     const notIncluded = computed(() => props.event.vipNotIncluded ?? []);
-
-    // TODO(EBS-21): there is no waitlist API yet. This only shows a message and saves nothing.
-    function joinWaitlist() {
-        notify().open({
-            type: "info",
-            message: "You are on the waitlist (demo)",
-            background: "#3a3431",
-        });
-    }
+    // TODO(EBS-94): Kenneth confirms removing "Join waitlist". The server has no buyer waitlist
+    // endpoint (`waitlist` is an admin flag only), so a sold-out row shows "SOLD OUT" and nothing else.
 </script>
 
 <template>
@@ -66,9 +58,6 @@
                         :to="{ name: 'EventDetail', params: { id: event.id } }"
                     >
                         Choose GA
-                    </TextLink>
-                    <TextLink v-else-if="row.cta === 'waitlist'" @click="joinWaitlist">
-                        Join waitlist
                     </TextLink>
                 </div>
             </li>

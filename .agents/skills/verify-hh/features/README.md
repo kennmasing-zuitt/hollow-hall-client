@@ -15,9 +15,9 @@ Status notes compare with the group Event Booking System TSD, where some of thes
 | `/`                                                  | [Home](home.md)                                                 | EBS-4, EBS-19, EBS-29                          |
 | `/events`                                            | [Events list and search](events-list.md)                        | EBS-5, EBS-30                                  |
 | `/events/:id`                                        | [Event details and ticket tiers](event-detail.md)               | EBS-6, EBS-16, EBS-31, EBS-32, EBS-33          |
-| `/vip`                                               | [VIP experiences](vip.md)                                       | EBS-7, EBS-34, EBS-35, EBS-36                  |
-| `/events/:id/vip`                                    | [VIP experiences](vip.md)                                       | EBS-7, EBS-34, EBS-35, EBS-36                  |
-| `/events/:id/vip/tickets`                            | [VIP experiences](vip.md)                                       | EBS-7, EBS-34, EBS-35, EBS-36                  |
+| `/vip`                                               | [VIP experiences](vip.md)                                       | EBS-7, EBS-34, EBS-35, EBS-36, EBS-94          |
+| `/events/:id/vip`                                    | [VIP experiences](vip.md)                                       | EBS-7, EBS-34, EBS-35, EBS-36, EBS-94          |
+| `/events/:id/vip/tickets`                            | [VIP experiences](vip.md)                                       | EBS-7, EBS-34, EBS-35, EBS-36, EBS-94          |
 | `/sign-in`                                           | [Sign in and registration](sign-in.md)                          | EBS-3, EBS-8, EBS-37                           |
 | `/account`                                           | [Account and profile](account.md)                               | EBS-9, EBS-38                                  |
 | `/account/profile`                                   | [Account and profile](account.md)                               | EBS-9, EBS-38, EBS-89                          |

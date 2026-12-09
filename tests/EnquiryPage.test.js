@@ -60,7 +60,7 @@ describe("EnquiryPage form", () => {
         expect(wrapper.get("[data-test=enquiry-user]").text()).toContain(mockUsers[0].email);
         expect(wrapper.get("[role=group][aria-label='Group size']").exists()).toBe(true);
         expect(wrapper.get("output").text()).toBe("6");
-        expect(wrapper.text()).toContain("Up to 8 per box");
+        expect(wrapper.text()).toContain("Up to 6 per box");
         expect(wrapper.text()).toContain("Group size");
         expect(wrapper.get("textarea").exists()).toBe(true);
         expect(wrapper.get("label[for=enquiry-mobile]").text()).toBe("Mobile number");
@@ -155,12 +155,11 @@ describe("EnquiryPage form", () => {
         const plus = wrapper.get("button[aria-label='More guests']");
         const minus = wrapper.get("button[aria-label='Fewer guests']");
         expect(wrapper.get("[role=group]").classes()).toContain("stepper--vip");
-        await plus.trigger("click");
-        await plus.trigger("click");
-        expect(wrapper.get("output").text()).toBe("8");
+        // The mock Skybox holds 6, the same as the server's order cap.
+        expect(wrapper.get("output").text()).toBe("6");
         expect(plus.attributes("disabled")).toBeDefined();
         await minus.trigger("click");
-        expect(wrapper.get("output").text()).toBe("7");
+        expect(wrapper.get("output").text()).toBe("5");
     });
 
     it("shows a field error and sends nothing when the mobile number is empty", async () => {

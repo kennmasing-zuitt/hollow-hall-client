@@ -37,11 +37,7 @@
         <div class="vip-skybox-text">
             <p class="label vip-skybox-label">{{ label }}</p>
             <h3 class="vip-skybox-title">{{ title }}</h3>
-            <!-- TODO(EBS-17): the pitch is fixed text until the API sends it with the tier. -->
-            <p class="vip-skybox-copy">
-                Private box with a host, your own bar and restroom, and parking for two cars. 18 and
-                up. Priced on request.
-            </p>
+            <p v-if="tier.description" class="vip-skybox-copy">{{ tier.description }}</p>
             <RouterLink
                 class="btn btn-outline vip-skybox-btn"
                 :to="{ name: 'Enquire', params: { id: eventId, tierId: tier.id } }"
