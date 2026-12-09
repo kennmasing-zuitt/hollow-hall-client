@@ -6,8 +6,9 @@
 // Matches hollow-hall-server v1.3.0 (POST /enquiries): mobile stored as +639XXXXXXXXX, blank
 // company/notes stored as "", the reference allocated here the way the server does.
 //
-// TODO(EBS-18): the inbox paths and shapes are guesses too, and a reply is not really sent
-// to the buyer.
+// The inbox answers like hollow-hall-server v1.3.0 (EBS-99): a reply carries `toEmail` and a
+// `deliveryStatus` (queued | sent | failed), `sentAt` is null until it is sent, and the
+// enquiry becomes "replied" only when a reply is "sent". Nothing is really emailed.
 import { enquiryRef, normalizePhMobile, validateEnquiry } from "../mods/enquiries/lib/enquiry.js";
 import { validateReply } from "../mods/admin-enquiries/lib/adminEnquiries.js";
 import { paginate } from "../mods/events/lib/eventSearch.js";
@@ -137,6 +138,8 @@ function seed() {
                                   "Thanks for asking. We can hold a box for you. We will call you today.",
                               sentAt: new Date(Date.parse(createdAt) + 2 * HOUR_MS).toISOString(),
                               by: "Hollow Hall Admin",
+                              toEmail: email,
+                              deliveryStatus: "sent",
                           },
                       ]
                     : [],
@@ -145,8 +148,19 @@ function seed() {
     );
 }
 
+// Tests only: what the next reply becomes. "sent" is the normal answer; "failed" is the server's
+// 502 (the reply is kept as failed); "queued" is a 201 whose reply is not sent yet.
+let replyOutcome = "sent";
+export function setMockReplyOutcome(outcome) {
+    replyOutcome = outcome;
+}
+
+// The server keeps at most this many replies for one enquiry (service/constants.ts).
+const MAX_REPLIES = 50;
+
 export function resetEnquiries() {
     enquiries = seed();
+    replyOutcome = "sent";
 }
 
 resetEnquiries();
@@ -240,12 +254,33 @@ export function replyToEnquiry(ref, body, admin) {
     const problem = validateReply(body?.message);
     if (problem) return [422, { message: problem, errors: { message: problem } }];
 
-    // TODO(EBS-18): nothing is really sent to the buyer; the real API will email or text them.
-    enquiry.replies.push({
-        message: String(body.message).trim(),
-        sentAt: new Date().toISOString(),
+    const message = String(body.message).trim();
+    // As the server does: the same text already sent is answered again, with no second entry;
+    // the same text still queued is 409; the same text that failed is tried again on its entry.
+    const same = enquiry.replies.find((reply) => reply.message === message);
+    if (same?.deliveryStatus === "sent") return [201, { enquiry: toAdminEnquiry(enquiry) }];
+    if (same?.deliveryStatus === "queued") {
+        return [409, { message: "This reply is already being sent." }];
+    }
+    if (!same && enquiry.replies.length >= MAX_REPLIES) {
+        return [409, { message: "This enquiry has too many replies." }];
+    }
+    const reply = same ?? {
+        message,
+        sentAt: null,
         by: admin?.name ?? "",
-    });
+        toEmail: enquiry.email,
+        deliveryStatus: "queued",
+    };
+    if (!same) enquiry.replies.push(reply);
+
+    if (replyOutcome === "queued") return [201, { enquiry: toAdminEnquiry(enquiry) }];
+    if (replyOutcome === "failed") {
+        reply.deliveryStatus = "failed";
+        return [502, { message: "The reply is saved but the email was not sent. Try again." }];
+    }
+    reply.deliveryStatus = "sent";
+    reply.sentAt = new Date().toISOString();
     enquiry.status = "replied";
     return [201, { enquiry: toAdminEnquiry(enquiry) }];
 }

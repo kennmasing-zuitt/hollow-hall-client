@@ -38,8 +38,8 @@ Status notes compare with the group Event Booking System TSD, where some of thes
 | `/admin/settings`                                    | [Admin: events, editor and Pick of the week](admin-events.md)   | EBS-14, EBS-19, EBS-21, EBS-44, EBS-45, EBS-47, EBS-97 |
 | `/admin/bookings`                                    | [Admin: bookings](admin-bookings.md)                            | EBS-15, EBS-46, EBS-98                                 |
 | `/admin/bookings/:ref`                               | [Admin: bookings](admin-bookings.md)                            | EBS-15, EBS-46, EBS-98                                 |
-| `/admin/enquiries`                                   | [Admin: Skybox enquiry inbox](admin-enquiries.md)               | EBS-18                                                 |
-| `/admin/enquiries/:ref`                              | [Admin: Skybox enquiry inbox](admin-enquiries.md)               | EBS-18                                                 |
+| `/admin/enquiries`                                   | [Admin: Skybox enquiry inbox](admin-enquiries.md)               | EBS-18, EBS-99                                         |
+| `/admin/enquiries/:ref`                              | [Admin: Skybox enquiry inbox](admin-enquiries.md)               | EBS-18, EBS-99                                         |
 | `/admin/refunds`                                     | [Admin: refunds](admin-refunds.md)                              | EBS-23                                                 |
 | `/dev/photo-looks`                                   | [Photo looks (dev page)](photo-looks.md)                        | EBS-2                                                  |
 

@@ -23,6 +23,15 @@ describe("DateTime", () => {
         const later = mount(DateTime, { props: { value: "2026-04-18T07:00:00Z", relative: true } });
         expect(later.get("time").text()).toBe("SAT, APR 18 · 15:00 PHT");
     });
+
+    it("renders nothing for no date, an empty value or a bad date (never 1 Jan 1970)", () => {
+        for (const value of [null, undefined, "", "not a date"]) {
+            const wrapper = mount(DateTime, { props: { value } });
+            expect(wrapper.find("time").exists()).toBe(false);
+            expect(wrapper.text()).toBe("");
+        }
+        expect(mount(DateTime).find("time").exists()).toBe(false);
+    });
 });
 
 describe("Price", () => {

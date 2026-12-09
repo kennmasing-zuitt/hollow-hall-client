@@ -1,12 +1,13 @@
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../src/api.js";
+import { setMockReplyOutcome } from "../src/mocks/enquiries.js";
 import { MOCK_PASSWORD, mockUsers } from "../src/mocks/users.js";
 import AdminEnquiriesPage from "../src/pages/admin/AdminEnquiriesPage.vue";
 import * as service from "../src/mods/admin-enquiries/admin-enquiries.api.js";
 import { createTestApp, mountInAdminLayout, resetEnvironment } from "./helpers.js";
 
-const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), open: vi.fn() }));
 vi.mock("../src/lib/notify.js", () => ({ notify: () => toasts }));
 
 const signInAdmin = () =>
@@ -47,6 +48,12 @@ const rowFor = (wrapper, ref) => rows(wrapper).find((row) => row.text().includes
 const currentQuery = (router) => router.currentRoute.value.query;
 const chip = (wrapper, label) =>
     wrapper.findAll(".status-chip").find((button) => button.text().startsWith(label));
+async function openAna(wrapper) {
+    const ref = await refOf("Ana Reyes", "new");
+    await rowFor(wrapper, ref).find("a").trigger("click");
+    await settle();
+    return ref;
+}
 const newCount = (wrapper) => Number(chip(wrapper, "New").text().split("·")[1]);
 
 // The refs depend on the event date (today in the mock), so find them by buyer.
@@ -59,6 +66,7 @@ beforeEach(async () => {
     resetEnvironment();
     toasts.success.mockClear();
     toasts.error.mockClear();
+    toasts.open.mockClear();
     await signInAdmin();
 });
 afterEach(() => {
@@ -273,29 +281,208 @@ describe("Admin enquiry details on a wide screen", () => {
         expect(dialog.find("[data-test=details-status]").text()).toBe("New");
     });
 
-    it("keeps the text and shows an error when sending fails", async () => {
+    it("keeps the text and rereads the enquiry when the answer never comes", async () => {
         vi.spyOn(service, "replyToEnquiry").mockRejectedValueOnce(new Error("down"));
+        const fetchSpy = vi.spyOn(service, "fetchAdminEnquiry");
         const { wrapper } = await open();
-        await rowFor(wrapper, await refOf("Ana Reyes", "new"))
-            .find("a")
-            .trigger("click");
-        await settle();
+        await openAna(wrapper);
 
         const dialog = wrapper.find("[role=dialog]");
         await dialog.find("textarea").setValue("Hello there");
         await dialog.find("form").trigger("submit");
         await settle();
 
-        expect(dialog.text()).toContain("We could not send your reply. Try again.");
+        expect(dialog.text()).toContain(
+            "We could not confirm your reply. Check the replies below before you try again.",
+        );
         expect(dialog.find("textarea").element.value).toBe("Hello there");
         expect(dialog.find("[data-test=details-status]").text()).toBe("New");
         expect(toasts.success).not.toHaveBeenCalled();
+        // One read for the details, one more to see what the server saved.
+        expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it("treats a lost answer as sent when the reread shows the reply as sent", async () => {
+        const { wrapper } = await open();
+        const ref = await openAna(wrapper);
+        // The server took the reply, but the answer was lost on the way.
+        await api.post(`/admin/enquiries/${ref}/replies`, { message: "Lost answer" });
+        vi.spyOn(service, "replyToEnquiry").mockRejectedValueOnce(new Error("timeout"));
+
+        const dialog = wrapper.find("[role=dialog]");
+        await dialog.find("textarea").setValue("Lost answer");
+        await dialog.find("form").trigger("submit");
+        await settle();
+
+        expect(toasts.success).toHaveBeenCalledWith("Reply sent");
+        expect(dialog.find("textarea").element.value).toBe("");
+        expect(dialog.find("[data-test=details-status]").text()).toBe("Replied");
+        expect(dialog.findAll("[data-test=reply-delivery]").map((l) => l.text())).toEqual(["Sent"]);
+    });
+
+    it("shows a Sent label with a date and the address the reply went to", async () => {
+        const { wrapper } = await open();
+        await openAna(wrapper);
+        const dialog = wrapper.find("[role=dialog]");
+        await dialog.find("textarea").setValue("We can hold a box for you.");
+        await dialog.find("form").trigger("submit");
+        await settle();
+
+        const meta = dialog.get("[data-test=reply-meta]");
+        expect(meta.get("[data-test=reply-delivery]").text()).toBe("Sent");
+        expect(meta.get("[data-test=reply-sent-at]").text()).toMatch(/PHT$/);
+        expect(meta.get("[data-test=reply-to]").text()).toBe("ana.reyes@example.com");
+        expect(toasts.success).toHaveBeenCalledWith("Reply sent");
+    });
+
+    it("a failed send: Failed label, no date, the text stays, the enquiry stays New", async () => {
+        setMockReplyOutcome("failed");
+        const { wrapper } = await open();
+        const ref = await openAna(wrapper);
+        const dialog = wrapper.find("[role=dialog]");
+        await dialog.find("textarea").setValue("Will not go out");
+        await dialog.find("form").trigger("submit");
+        await settle();
+
+        expect(dialog.text()).toContain(
+            "The reply is saved but the email was not sent. Try again.",
+        );
+        expect(dialog.find("textarea").element.value).toBe("Will not go out");
+        expect(toasts.success).not.toHaveBeenCalled();
+        // The saved reply is shown as the server has it.
+        const meta = dialog.get("[data-test=reply-meta]");
+        expect(meta.get("[data-test=reply-delivery]").text()).toBe("Failed");
+        expect(meta.find("[data-test=reply-sent-at]").exists()).toBe(false);
+        expect(meta.text()).not.toContain("1970");
+        expect(dialog.find("[data-test=details-status]").text()).toBe("New");
+        expect(rowFor(wrapper, ref).find("[data-test=row-status]").text()).toBe("New");
+
+        // Try again with the mail server back: the same text goes out.
+        setMockReplyOutcome("sent");
+        await dialog.find("form").trigger("submit");
+        await settle();
+        expect(toasts.success).toHaveBeenCalledWith("Reply sent");
+        expect(dialog.findAll("[data-test=reply-delivery]").map((l) => l.text())).toEqual(["Sent"]);
+        expect(dialog.find("[data-test=details-status]").text()).toBe("Replied");
+    });
+
+    it("a queued reply is saved: the box clears, the toast says delivery is not confirmed", async () => {
+        setMockReplyOutcome("queued");
+        const { wrapper } = await open();
+        await openAna(wrapper);
+        const dialog = wrapper.find("[role=dialog]");
+        await dialog.find("textarea").setValue("Waiting for the mail server");
+        await dialog.find("form").trigger("submit");
+        await settle();
+
+        expect(toasts.success).not.toHaveBeenCalled();
+        expect(toasts.open).toHaveBeenCalledWith(
+            expect.objectContaining({ message: "Reply saved. Delivery is not confirmed yet." }),
+        );
+        expect(dialog.find("textarea").element.value).toBe("");
+        const meta = dialog.get("[data-test=reply-meta]");
+        expect(meta.get("[data-test=reply-delivery]").text()).toBe("Queued");
+        expect(meta.find("[data-test=reply-sent-at]").exists()).toBe(false);
+        expect(dialog.find("[data-test=details-status]").text()).toBe("New");
+    });
+
+    it("shows the server's text for a reply that is already being sent, and keeps the text", async () => {
+        setMockReplyOutcome("queued");
+        const { wrapper } = await open();
+        await openAna(wrapper);
+        const dialog = wrapper.find("[role=dialog]");
+        await dialog.find("textarea").setValue("Same text");
+        await dialog.find("form").trigger("submit");
+        await settle();
+        // Same text again while the first is still queued.
+        await dialog.find("textarea").setValue("Same text");
+        await dialog.find("form").trigger("submit");
+        await settle();
+
+        expect(dialog.text()).toContain("This reply is already being sent.");
+        expect(dialog.find("textarea").element.value).toBe("Same text");
+        expect(dialog.findAll("[data-test=reply-delivery]")).toHaveLength(1);
+    });
+
+    it("sends one request for a double click", async () => {
+        const spy = vi.spyOn(service, "replyToEnquiry");
+        const { wrapper } = await open();
+        await openAna(wrapper);
+        const dialog = wrapper.find("[role=dialog]");
+        await dialog.find("textarea").setValue("Once only");
+        await dialog.find("form").trigger("submit");
+        await dialog.find("form").trigger("submit");
+        await settle();
+
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(dialog.findAll("[data-test=reply-delivery]")).toHaveLength(1);
+    });
+
+    it("leaves the box of another enquiry alone when a late answer arrives", async () => {
+        let release;
+        vi.spyOn(service, "replyToEnquiry").mockImplementationOnce(
+            (ref, message) =>
+                new Promise((resolve) => {
+                    release = () =>
+                        api
+                            .post(`/admin/enquiries/${ref}/replies`, { message })
+                            .then((res) => resolve(res.data.enquiry));
+                }),
+        );
+        const { wrapper, router } = await open();
+        const first = await openAna(wrapper);
+        const dialog = wrapper.find("[role=dialog]");
+        await dialog.find("textarea").setValue("Slow reply");
+        await dialog.find("form").trigger("submit");
+        await settle();
+
+        // The drawer moves to another enquiry and its box gets text.
+        const other = await refOf("Andrea Santos", "new");
+        router.push(`/admin/enquiries/${other}`);
+        await settle();
+        const next = wrapper.find("[role=dialog]");
+        await next.find("textarea").setValue("For Andrea");
+
+        release();
+        await settle();
+        expect(wrapper.find("[role=dialog]").text()).toContain(other);
+        expect(wrapper.find("[role=dialog] textarea").element.value).toBe("For Andrea");
+        expect(wrapper.find("[role=dialog]").text()).not.toContain("Slow reply");
+        // The reply is saved on the first enquiry, and the list knows it.
+        expect(rowFor(wrapper, first).find("[data-test=row-status]").text()).toBe("Replied");
     });
 
     it("says the enquiry was not found for an unknown reference", async () => {
         const { wrapper } = await open("/admin/enquiries/HHE-000000-0000");
         expect(wrapper.find("[role=dialog]").text()).toContain("Enquiry not found");
         expect(rows(wrapper).length).toBeGreaterThan(0);
+    });
+});
+
+describe("Admin enquiries when the server says no", () => {
+    it("shows the error without a retry button for a 403 on the list", async () => {
+        vi.spyOn(service, "listAdminEnquiries").mockRejectedValue({
+            response: { status: 403, data: { message: "Administrators only." } },
+        });
+        const { wrapper } = await open();
+        expect(wrapper.text()).toContain("We could not load the enquiries");
+        expect(wrapper.text()).toContain("Administrators only.");
+        expect(wrapper.find("[role=alert] button").exists()).toBe(false);
+        expect(rows(wrapper)).toHaveLength(0);
+    });
+
+    it("still offers Try again for another failure", async () => {
+        vi.spyOn(service, "listAdminEnquiries").mockRejectedValue({ response: { status: 500 } });
+        const { wrapper } = await open();
+        expect(wrapper.find("[role=alert] button").text()).toBe("Try again");
+    });
+
+    it("shows the error without a retry button for a 403 on the details", async () => {
+        vi.spyOn(service, "fetchAdminEnquiry").mockRejectedValue({ response: { status: 403 } });
+        const { wrapper } = await open("/admin/enquiries/HHE-261202-0079");
+        const dialog = wrapper.find("[role=dialog]");
+        expect(dialog.text()).toContain("We could not load this enquiry");
+        expect(dialog.find("button.btn-outline").exists()).toBe(false);
     });
 });
 

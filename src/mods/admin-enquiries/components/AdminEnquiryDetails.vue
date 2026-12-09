@@ -7,6 +7,7 @@
     import { formatDateTime } from "../../../lib/format.js";
     import EnquiryReplyForm from "./EnquiryReplyForm.vue";
     import EnquiryStatusLabel from "./EnquiryStatusLabel.vue";
+    import ReplyDeliveryLabel from "./ReplyDeliveryLabel.vue";
 
     const props = defineProps({
         enquiry: { type: Object, required: true },
@@ -15,6 +16,9 @@
         sending: { type: Boolean, default: false },
     });
     defineEmits(["reply"]);
+
+    // A date only for a reply the mail server took: queued and failed replies have no sentAt.
+    const sentOn = (reply) => (reply.deliveryStatus === "sent" ? reply.sentAt : null);
 
     const facts = computed(() => {
         const { enquiry } = props;
@@ -60,8 +64,18 @@
             <h2 id="replies-title" class="label details-heading">Replies /</h2>
             <ul v-if="enquiry.replies.length" class="reply-list" data-test="reply-list">
                 <li v-for="(reply, index) in enquiry.replies" :key="index" class="reply-item">
-                    <p class="mono reply-meta">
-                        <DateTime :value="reply.sentAt" /> · {{ reply.by }}
+                    <p class="mono reply-meta" data-test="reply-meta">
+                        <ReplyDeliveryLabel
+                            :status="reply.deliveryStatus"
+                            data-test="reply-delivery"
+                        />
+                        <template v-if="sentOn(reply)">
+                            · <DateTime :value="sentOn(reply)" data-test="reply-sent-at" />
+                        </template>
+                        · {{ reply.by }}
+                        <template v-if="reply.toEmail">
+                            · <span data-test="reply-to">{{ reply.toEmail }}</span>
+                        </template>
                     </p>
                     <p class="reply-text">{{ reply.message }}</p>
                 </li>
@@ -130,5 +144,6 @@
     .reply-meta {
         margin: 0 0 4px;
         color: var(--ah-ash);
+        overflow-wrap: anywhere;
     }
 </style>

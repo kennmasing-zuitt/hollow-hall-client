@@ -507,8 +507,8 @@ const routes = [
         admin: true,
         handle: ({ params }) => retryAdminRefund(decodeURIComponent(params[0])),
     },
-    // The Skybox enquiry inbox for the organiser (EBS-18). Admin only. Done in mocks/enquiries.js.
-    // TODO(EBS-18): paths and shapes are guesses until the backend exists.
+    // The Skybox enquiry inbox for the organiser (EBS-18, EBS-99). Admin only. Done in
+    // mocks/enquiries.js, with the answers of hollow-hall-server v1.3.0.
     {
         method: "get",
         path: /^\/admin\/enquiries$/,
