@@ -1,7 +1,7 @@
 // Reads one booking from the server and, while it is "pending" (or its refund, or its queued
-// confirmation email, is), asks again
-// every 3 seconds (up to 20 more times). The status is never worked out here: it is what the
-// server says.
+// confirmation email, is), asks again every 3 seconds (up to 20 more times). The status is never
+// worked out here: it is what the server says. A cancel answer or a re-read replaces the booking
+// and bumps `requestId`, so a read that was already on its way cannot bring back an older one.
 import { onBeforeUnmount, ref, watch } from "vue";
 import { fetchBooking } from "../bookings.api.js";
 
@@ -44,20 +44,27 @@ export function useBookingPoll(getRef) {
         }, POLL_MS);
     }
 
-    // `background`: a timed re-read of a booking already on the page.
+    // `background`: a re-read of a booking already on the page. Resolves with the booking, or
+    // null when the read failed or was overtaken by a newer one.
     async function fetchOnce({ background = false } = {}) {
         const id = ++requestId;
         try {
             const data = await fetchBooking(getRef());
-            if (!alive || id !== requestId) return;
+            if (!alive || id !== requestId) return null;
             show(data);
+            return data;
         } catch (error) {
-            if (!alive || id !== requestId) return;
+            if (!alive || id !== requestId) return null;
             // Only the email or a refund is still settling: a failed re-read (a 429, a dropped
             // connection) must not hide a booking that is already shown and not pending. Stop
             // asking quietly.
-            if (background && booking.value && booking.value.status !== "pending") return;
-            state.value = error.response?.status === 404 ? "notFound" : "error";
+            // A 404 is different: the booking is gone, say so.
+            const missing = error.response?.status === 404;
+            if (!missing && background && booking.value && booking.value.status !== "pending") {
+                return null;
+            }
+            state.value = missing ? "notFound" : "error";
+            return null;
         }
     }
 
@@ -71,12 +78,13 @@ export function useBookingPoll(getRef) {
         return fetchOnce();
     }
 
-    // After giving up: read again and start counting again, keeping the page as it is.
+    // After giving up, after a 409/404 on cancel, or after a cancel with no answer: read again and
+    // start counting again, keeping the page as it is. Resolves with the fresh booking.
     function checkAgain() {
         stop();
         polls = 0;
         gaveUp.value = false;
-        return fetchOnce();
+        return fetchOnce({ background: true });
     }
 
     // Use a booking the page already has (the answer to a cancel), without a loading state.

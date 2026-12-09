@@ -1,5 +1,7 @@
 // Payment flows (EBS-93): the mock `pay` journey, `real-payments` (local server, fake provider)
 // and `real-stripe` (local server in Stripe test mode, Stripe.js Elements in the page).
+// Refund flows (EBS-96): the mock `refunds` journey and `real-refunds` (local server, fake
+// provider); `real-stripe` also cancels through the page.
 // Kept apart from project.mjs; the helpers of that file come in through `k`.
 //
 // No card number, security code or key is ever written to the output or the evidence: the flows
@@ -26,6 +28,10 @@ export function paymentFlows(k) {
         return { list, check };
     };
     const asText = (value) => JSON.stringify(value ?? null);
+    const money = (n) =>
+        Number.isInteger(n)
+            ? `₱${n.toLocaleString("en-US")}`
+            : `₱${n.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
 
     // ---------- in the page ----------
 
@@ -335,6 +341,9 @@ export function paymentFlows(k) {
         return { csrf, pick };
     }
 
+    // A value on `window` that a reload would lose.
+    const window_marker = (page) => page.run(`(window.__verifyMarker = true)`);
+
     const noMocks = async (page, check) => {
         const leaks = await page.run(
             `({ calls: typeof window.__mockCalls, keys: Object.keys(sessionStorage).filter((k) => k.startsWith("hh-mock-")) })`,
@@ -590,7 +599,7 @@ export function paymentFlows(k) {
         async run(page, shot, state) {
             const { list: checks, check } = checksOf();
             const files = [];
-            const { csrf, pick } = await realSetup(page, state, { far: 48 });
+            const { pick } = await realSetup(page, state, { far: 48 });
             check(
                 "a seeded event with a tier on sale starts in more than 48 h",
                 pick,
@@ -740,14 +749,37 @@ export function paymentFlows(k) {
                 !KEY_SHAPE.test(html),
             );
 
-            // The refund: cancel the booking and let the server say it is refunded.
-            const cancel = await call(page, "POST", `/bookings/${ref}/cancel`, { csrf });
+            // The refund: cancel THROUGH THE PAGE and let the server say it is refunded.
+            await go(page, "/");
+            await go(page, `/bookings/${ref}`);
+            await page.waitFor("[data-test=cancel-booking]", 15000);
+            await click(
+                page,
+                "document.querySelector('[data-test=cancel-booking]')",
+                "Cancel booking",
+            );
+            await page.waitFor("[data-test=cancel-booking-dialog]", 10000);
+            files.push(...(await shot("stripe-5-cancel-dialog")));
+            await click(
+                page,
+                "document.querySelector('[data-test=cancel-confirm]')",
+                "the confirm button",
+            );
+            await page.waitFor("[data-test=booking-cancelled-band]", 30000);
+            const cancels = await sent(page, "POST", `/bookings/${ref}/cancel$`);
+            const answered = cancels[0]?.answer ? JSON.parse(cancels[0].answer).booking : null;
             check(
-                "POST /bookings/:ref/cancel is 200 cancelled with the refund pending",
-                cancel.status === 200 &&
-                    cancel.body.booking.status === "cancelled" &&
-                    cancel.body.booking.refund?.status === "pending",
-                { status: cancel.status, refund: cancel.body?.booking?.refund?.status },
+                "the page's POST /bookings/:ref/cancel is 200, cancelled, refund pending for the full amount",
+                cancels.length === 1 &&
+                    cancels[0].status === 200 &&
+                    answered?.status === "cancelled" &&
+                    answered.refund?.status === "pending" &&
+                    answered.refund.amount === booking.total,
+                {
+                    posts: cancels.length,
+                    status: answered?.status,
+                    refund: answered?.refund?.status,
+                },
             );
             const refunded = await pollBooking(
                 page,
@@ -760,6 +792,22 @@ export function paymentFlows(k) {
                 refunded?.refund?.status === "refunded" && refunded.refund.amount === booking.total,
                 { status: refunded?.refund?.status, amount: refunded?.refund?.amount },
             );
+            await page.until(
+                `document.querySelector("[data-test=refund-status]")?.textContent.trim() === "Refunded"`,
+                "the page to show Refunded",
+                60000,
+            );
+            const after = await page.run(`({
+                band: document.querySelector("[data-test=booking-cancelled-band]")?.innerText ?? "",
+                cancelButton: Boolean(document.querySelector("[data-test=cancel-booking]")),
+                retry: /retry/i.test(document.querySelector("main")?.innerText ?? ""),
+            })`);
+            check(
+                "the page shows Refunded for the server's amount, with no Cancel booking and no retry control",
+                after.band.includes(money(booking.total)) && !after.cancelButton && !after.retry,
+                { band: after.band.replace(/\s+/g, " "), cancelButton: after.cancelButton },
+            );
+            files.push(...(await shot("stripe-6-refunded")));
 
             const result = { ok: checks.every((c) => c.ok), checks, files };
             check("the key is not in this output", !KEY_SHAPE.test(asText(result)));
@@ -768,5 +816,357 @@ export function paymentFlows(k) {
         },
     };
 
-    return { pay, "real-payments": realPayments, "real-stripe": realStripe };
+    // ---------- refunds (EBS-96) ----------
+
+    // What the booking page shows about the cancel and the refund, read in one go.
+    const manageView = (page) =>
+        page.run(`(() => {
+            const main = document.querySelector("main");
+            return {
+                cancelButton: Boolean(document.querySelector("[data-test=cancel-booking]")),
+                dialog: document.querySelector("[data-test=cancel-booking-dialog]")?.innerText ?? null,
+                band: document.querySelector("[data-test=booking-cancelled-band]")?.innerText.replace(/\\s+/g, " ") ?? null,
+                refund: document.querySelector("[data-test=refund-status]")?.textContent.trim() ?? null,
+                manage: document.querySelector("[data-test=booking-manage]")?.innerText.replace(/\\s+/g, " ") ?? null,
+                retry: /retry/i.test(main?.innerText ?? ""),
+                text: main?.innerText ?? "",
+            };
+        })()`);
+    const refundIs = (page, label, timeout = 40000) =>
+        page.until(
+            `document.querySelector("[data-test=refund-status]")?.textContent.trim() === ${JSON.stringify(label)}`,
+            `the page to show ${label}`,
+            timeout,
+        );
+    const openDetail = async (page, ref) => {
+        await go(page, "/");
+        await go(page, `/bookings/${ref}`);
+        await page.waitFor("[data-test=booking-manage]", 15000);
+    };
+
+    const refunds = {
+        about: "Mocks on: a customer pays for a ticket (event 2, more than 24 h away), opens it and cancels: the dialog names the refund, the page shows Booking cancelled with Refund pending, then Refunded by itself once the mock provider settles; no Cancel booking and no retry control afterwards.",
+        async run(page, shot) {
+            const { list: checks, check } = checksOf();
+            const files = [];
+            await signIn(page, "customer");
+            await toPayment(page, "2", "ga:1");
+            await choose(page, "gcash");
+            await pressPay(page);
+            await page.until(
+                `/\\/bookings\\/[^/]+\\/confirmation$/.test(location.pathname)`,
+                "the confirmation page",
+                30000,
+            );
+            await page.waitFor(".confirmation-body--confirmed", 40000);
+            const ref = await page.run(`location.pathname.split("/")[2]`);
+            check("a paid booking exists with an HHB ref", HHB.test(ref), ref);
+
+            await openDetail(page, ref);
+            await page.waitFor("[data-test=booking-qr]", 15000);
+            let view = await manageView(page);
+            check(
+                "a paid booking shows Cancel booking and the cutoff, not the old organiser message",
+                view.cancelButton &&
+                    /you can cancel until/i.test(view.manage) &&
+                    !/paid tickets can't be cancelled/i.test(view.manage),
+                view.manage,
+            );
+            files.push(...(await shot("refunds-1-before")));
+
+            await click(
+                page,
+                "document.querySelector('[data-test=cancel-booking]')",
+                "Cancel booking",
+            );
+            await page.waitFor("[data-test=cancel-booking-dialog]", 10000);
+            view = await manageView(page);
+            check(
+                "the dialog names the refund (Refund: ₱...)",
+                /refund: ₱[\d,.]+\./i.test(view.dialog ?? ""),
+                view.dialog?.replace(/\s+/g, " "),
+            );
+            files.push(...(await shot("refunds-2-dialog")));
+
+            await click(
+                page,
+                "document.querySelector('[data-test=cancel-confirm]')",
+                "the confirm button",
+            );
+            await page.waitFor("[data-test=booking-cancelled-band]", 15000);
+            view = await manageView(page);
+            check(
+                "right after the cancel: Booking cancelled, Refund pending, not Refunded",
+                /^booking cancelled/i.test(view.band) &&
+                    view.refund === "Refund pending" &&
+                    /is being processed/i.test(view.band) &&
+                    !/refunded/i.test(view.text),
+                { band: view.band, refund: view.refund },
+            );
+            files.push(...(await shot("refunds-3-pending")));
+
+            await refundIs(page, "Refunded", 40000);
+            view = await manageView(page);
+            check(
+                "the page reaches Refunded by itself (no reload), with the amount and method",
+                view.refund === "Refunded" &&
+                    /₱[\d,.]+ was refunded to your/i.test(view.band) &&
+                    !/refund pending/i.test(view.text),
+                view.band,
+            );
+            check(
+                "no Cancel booking and no retry control on a cancelled booking",
+                !view.cancelButton && !view.retry,
+            );
+            files.push(...(await shot("refunds-4-refunded")));
+            return { ok: checks.every((c) => c.ok), ref, checks, files };
+        },
+    };
+
+    const realRefunds = {
+        about: "Real API, fake provider (up --mocks off): a paid booking made through POST /holds + /payments; its page offers Cancel booking from the server's cancellable; the cancel through the page is 200 cancelled with the refund pending for the full amount; the page reaches Refunded only after a GET says refunded, without a reload; a second cancel is 409 not_cancellable, HHB-1 is 404, signed out is 401; no Cancel booking and no retry control afterwards.",
+        async run(page, shot, state) {
+            const { list: checks, check } = checksOf();
+            const files = [];
+            const notChecked = [];
+            const { csrf, pick } = await realSetup(page, state, { far: 48 });
+            check(
+                "a seeded event with a tier on sale starts in more than 48 h",
+                pick,
+                pick?.event.title,
+            );
+            if (!pick) return { ok: false, checks };
+
+            // A paid booking, the way the app makes one: hold, pay, wait for the server.
+            const makeBooking = async (event, tier, qty) => {
+                const hold = await call(page, "POST", "/holds", {
+                    csrf,
+                    body: { eventId: event.id, lines: [{ tierId: tier.id, qty }] },
+                });
+                if (hold.status !== 201) return { error: `POST /holds ${hold.status}` };
+                const paid = await call(page, "POST", `/holds/${hold.body.hold.id}/payments`, {
+                    csrf,
+                    body: { method: "card", token: `tok_test_ok_verify_refunds_${Date.now()}` },
+                });
+                if (paid.status !== 201) return { error: `POST payments ${paid.status}` };
+                let payment = paid.body.payment;
+                for (let i = 0; i < 30 && payment.status === "processing"; i += 1) {
+                    await sleep(500);
+                    payment = (await call(page, "GET", `/payments/${payment.id}`)).body.payment;
+                }
+                const ref = payment.bookingRef;
+                const booking = ref
+                    ? await pollBooking(page, ref, (b) => b.status === "confirmed", 30)
+                    : null;
+                return { ref, booking, error: booking ? null : `payment ${payment.status}` };
+            };
+            const made = await makeBooking(pick.event, pick.tier, 1);
+            check(
+                "a paid booking is confirmed with an HHB ref",
+                made.booking?.status === "confirmed" && HHB.test(made.ref),
+                made.error ?? { ref: made.ref, total: made.booking?.total },
+            );
+            if (!made.booking) return { ok: false, checks, notChecked };
+            const { ref, booking } = made;
+            check(
+                "GET /bookings/:ref is 200 with cancellable true, a cancelUntil, serverNow and no refund yet",
+                booking.cancellable === true &&
+                    Boolean(Date.parse(booking.cancelUntil)) &&
+                    Boolean(Date.parse(booking.serverNow)) &&
+                    booking.refund === null &&
+                    booking.total > 0,
+                {
+                    cancellable: booking.cancellable,
+                    cancelUntil: booking.cancelUntil,
+                    refund: booking.refund,
+                    total: booking.total,
+                },
+            );
+
+            await window_marker(page);
+            await openDetail(page, ref);
+            await page.waitFor("[data-test=booking-qr]", 15000);
+            let view = await manageView(page);
+            check(
+                "the page offers Cancel booking because the server says cancellable",
+                view.cancelButton && /you can cancel until/i.test(view.manage),
+                view.manage,
+            );
+            files.push(...(await shot("real-refunds-before")));
+
+            await click(
+                page,
+                "document.querySelector('[data-test=cancel-booking]')",
+                "Cancel booking",
+            );
+            await page.waitFor("[data-test=cancel-booking-dialog]", 10000);
+            view = await manageView(page);
+            check(
+                `the dialog says Refund: ${money(booking.total)}.`,
+                (view.dialog ?? "")
+                    .toLowerCase()
+                    .includes(`refund: ${money(booking.total)}.`.toLowerCase()),
+                view.dialog?.replace(/\s+/g, " "),
+            );
+            files.push(...(await shot("real-refunds-dialog")));
+            await click(
+                page,
+                "document.querySelector('[data-test=cancel-confirm]')",
+                "the confirm button",
+            );
+            await page.waitFor("[data-test=booking-cancelled-band]", 30000);
+
+            const posts = await sent(page, "POST", `/bookings/${ref}/cancel$`);
+            const answered = posts[0]?.answer ? JSON.parse(posts[0].answer).booking : null;
+            check(
+                "the page sent one POST /bookings/:ref/cancel, with no body and the CSRF header",
+                posts.length === 1 &&
+                    posts[0].body === null &&
+                    posts[0].headers.includes("x-csrf-token"),
+                { posts: posts.length, body: posts[0]?.body, headers: posts[0]?.headers },
+            );
+            check(
+                "the cancel answer is 200 cancelled, refund pending for the full amount, reason buyer_cancel",
+                posts[0]?.status === 200 &&
+                    answered?.status === "cancelled" &&
+                    Boolean(answered.cancelledAt) &&
+                    answered.refund?.status === "pending" &&
+                    answered.refund.amount === booking.total &&
+                    answered.refund.reason === "buyer_cancel",
+                answered && { status: answered.status, refund: answered.refund },
+            );
+            view = await manageView(page);
+            const firstRefund = view.refund;
+            files.push(...(await shot("real-refunds-after")));
+
+            await refundIs(page, "Refunded", 60000);
+            view = await manageView(page);
+            const reads = await sent(page, "GET", `/bookings/${ref}$`);
+            const cancelAt = await page.run(
+                `window.__xhr.findIndex((r) => r.method === "POST" && /\\/bookings\\/${ref}\\/cancel$/.test(r.url))`,
+            );
+            const order = await page.run(
+                `window.__xhr.map((r, i) => ({ i, m: r.method, u: r.url, refund: (() => { try { return JSON.parse(r.answer).booking?.refund?.status ?? null; } catch { return null; } })() }))
+                    .filter((r) => r.m === "GET" && r.u.endsWith("/bookings/${ref}") && r.i > ${cancelAt})`,
+            );
+            check(
+                "right after the cancel the page showed Booking cancelled with Refund pending or Refunded",
+                ["Refund pending", "Refunded"].includes(firstRefund),
+                firstRefund,
+            );
+            check(
+                "the page reached Refunded only after a GET /bookings/:ref (after the cancel) answered refunded",
+                view.refund === "Refunded" && order.some((r) => r.refund === "refunded"),
+                { reads: reads.length, afterCancel: order.map((r) => r.refund) },
+            );
+            const marker = await page.run(`window.__verifyMarker === true`);
+            check("the page did not reload between the cancel and Refunded", marker);
+            const server = await call(page, "GET", `/bookings/${ref}`);
+            check(
+                "the server says cancelled, cancellable false, refund refunded for the full amount",
+                server.body?.booking?.status === "cancelled" &&
+                    server.body.booking.cancellable === false &&
+                    server.body.booking.refund?.status === "refunded" &&
+                    server.body.booking.refund.amount === booking.total,
+                {
+                    status: server.body?.booking?.status,
+                    refund: server.body?.booking?.refund,
+                },
+            );
+            check(
+                `the page says ${money(booking.total)} was refunded to your Card, no Cancel booking, no retry control`,
+                view.band
+                    .toLowerCase()
+                    .includes(`${money(booking.total)} was refunded to your`.toLowerCase()) &&
+                    !view.cancelButton &&
+                    !view.retry,
+                view.band,
+            );
+            files.push(...(await shot("real-refunds-refunded")));
+
+            // The server's refusals.
+            const again = await call(page, "POST", `/bookings/${ref}/cancel`, { csrf });
+            check(
+                "a second cancel is 409 not_cancellable",
+                again.status === 409 && again.body?.code === "not_cancellable",
+                again.body,
+            );
+            const lost = await call(page, "POST", "/bookings/HHB-1/cancel", { csrf });
+            check(
+                "POST /bookings/HHB-1/cancel is 404 Booking not found.",
+                lost.status === 404 && lost.body?.message === "Booking not found.",
+                lost.body,
+            );
+            const noRetry = await call(page, "POST", `/bookings/${ref}/refund`, { csrf });
+            check(
+                "there is no buyer refund route (POST /bookings/:ref/refund is 404)",
+                noRetry.status === 404,
+                noRetry.status,
+            );
+
+            // Closed: an event less than 24 h away, if the seeded events have one.
+            const soon = (await call(page, "GET", "/events")).body?.find((e) => {
+                const start = Date.parse(e.startsAt);
+                return (
+                    start > Date.now() + 3600000 &&
+                    start < Date.now() + 23 * 3600000 &&
+                    (e.tiers ?? []).some(
+                        (t) => !t.onRequest && !t.soldOut && typeof t.price === "number",
+                    )
+                );
+            });
+            if (soon) {
+                const tier = soon.tiers.find(
+                    (t) => !t.onRequest && !t.soldOut && typeof t.price === "number",
+                );
+                const closed = await makeBooking(soon, tier, 1);
+                if (closed.booking) {
+                    await openDetail(page, closed.ref);
+                    const closedView = await manageView(page);
+                    const refused = await call(page, "POST", `/bookings/${closed.ref}/cancel`, {
+                        csrf,
+                    });
+                    check(
+                        "inside 24 h: no Cancel booking on the page and the server answers 409 cancel_closed",
+                        !closedView.cancelButton &&
+                            /too late to cancel/i.test(closedView.manage ?? "") &&
+                            refused.status === 409 &&
+                            refused.body?.code === "cancel_closed",
+                        { cancellable: closed.booking.cancellable, refused: refused.body?.code },
+                    );
+                } else
+                    notChecked.push(
+                        `cancel_closed: could not book the near event (${closed.error})`,
+                    );
+            } else {
+                notChecked.push(
+                    "cancel_closed on the real stack: no seeded event starts in 1-23 h (unit tests only)",
+                );
+            }
+
+            await noMocks(page, check);
+
+            // Signed out: a fresh anonymous session gets a token, then both routes say 401.
+            await page.run(
+                `document.querySelector("#app").__vue_app__.config.globalProperties.$pinia._s.get("auth").signOut().then(() => true)`,
+            );
+            const anon = (await call(page, "GET", "/auth/csrf")).body?.token;
+            const outGet = await call(page, "GET", `/bookings/${ref}`);
+            const outPost = await call(page, "POST", `/bookings/${ref}/cancel`, { csrf: anon });
+            check(
+                "signed out: GET /bookings/:ref and POST /bookings/:ref/cancel are 401",
+                outGet.status === 401 && outPost.status === 401,
+                { get: outGet.status, post: outPost.status },
+            );
+            return { ok: checks.every((c) => c.ok), ref, checks, notChecked, files };
+        },
+    };
+
+    return {
+        pay,
+        "real-payments": realPayments,
+        "real-stripe": realStripe,
+        refunds,
+        "real-refunds": realRefunds,
+    };
 }

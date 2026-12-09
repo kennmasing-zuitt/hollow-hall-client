@@ -10,9 +10,9 @@ import { addFreeBookingEvent, bookFor, createTestApp, resetEnvironment } from ".
 
 const HOUR = 3600000;
 const MINUTE = 60000;
-// A paid booking is not cancelled in the app any more (Figma 51-1306): it points to the organiser.
-// The cancel button is only for a free booking, made in beforeEach from a test-only free event (24
-// days out): the mock data has no free event.
+// The cancel button shows for a paid booking too (EBS-96: the server allows it and the refund
+// follows). A free booking is made in beforeEach from a test-only free event (24 days out): the
+// mock data has no free event.
 const FREE_EVENT = addFreeBookingEvent();
 const START = Date.parse(FREE_EVENT.startsAt);
 const FREE_TIER = FREE_EVENT.tiers.find((t) => t.id === "ga").name;
@@ -95,12 +95,23 @@ describe("BookingCancel: when the button shows", () => {
         expect(wrapper.text()).toContain("Nothing was charged.");
     });
 
-    it("does not show it for a paid booking: it says to message the organiser", async () => {
+    it('shows it for a paid booking too, with the cutoff and no "nothing was charged"', async () => {
         const wrapper = await open(PAID);
-        expect(button(wrapper).exists()).toBe(false);
+        expect(button(wrapper).exists()).toBe(true);
         const manage = wrapper.get("[data-test=booking-manage]");
-        expect(manage.text()).toContain("Paid tickets can't be cancelled in the app.");
-        expect(manage.get("[data-test=contact-organiser]").text()).toBe("Contact organiser");
+        expect(manage.text()).toContain("You can cancel until");
+        expect(manage.text()).not.toContain("Nothing was charged");
+        expect(manage.text()).not.toContain("Paid tickets can't be cancelled");
+        expect(manage.find("[data-test=contact-organiser]").exists()).toBe(false);
+    });
+
+    it("points a paid booking to the organiser once the cutoff has passed", async () => {
+        at(TODAY_START - 2 * HOUR);
+        const wrapper = await open(TODAY);
+        const text = wrapper.get("[data-test=contact-organiser-text]").text();
+        expect(text).toContain("It is too late to cancel in the app.");
+        expect(text).toContain("about refunds or changes");
+        expect(wrapper.get("[data-test=contact-organiser]").text()).toBe("Contact organiser");
     });
 
     it("is not red: the cancel button is an outline button", async () => {
@@ -251,6 +262,38 @@ describe("BookingCancel: after cancelling", () => {
         expect(wrapper.get("[data-test=booking-refund]").text()).toContain("Refunded");
         expect(wrapper.get("[data-test=booking-cancelled-band]").text()).toContain("was refunded");
         expect(wrapper.text()).not.toContain("Refund pending");
+    });
+
+    it("cancels a paid booking in the app: the dialog names the refund, Refund pending, then Refunded after a read says so", async () => {
+        const post = vi.spyOn(api, "post");
+        const wrapper = await open(PAID);
+        await button(wrapper).trigger("click");
+        expect(dialog(wrapper).text()).toContain(`Refund: ${money(total)}.`);
+        expect(dialog(wrapper).text()).not.toContain("Nothing was charged");
+        await dialog(wrapper).get("[data-test=cancel-confirm]").trigger("click");
+        await flushPromises();
+
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(post.mock.calls[0][0]).toBe(`/bookings/${PAID}/cancel`);
+        expect(dialog(wrapper).exists()).toBe(false);
+        expect(button(wrapper).exists()).toBe(false);
+        // The cancel answer is "pending": cancelled is not refunded.
+        expect(wrapper.get("[data-test=booking-refund]").text()).toContain(money(total));
+        expect(wrapper.get("[data-test=booking-refund]").text()).toContain("Refund pending");
+        expect(wrapper.get("[data-test=booking-cancelled-band]").text()).toContain(
+            "is being processed",
+        );
+        expect(wrapper.text()).not.toContain("Refunded");
+
+        await advance(POLL_MS);
+        expect(wrapper.text()).not.toContain("Refunded");
+        await advance(POLL_MS); // the mock provider settles after 5 s, on a read
+        expect(wrapper.get("[data-test=booking-refund]").text()).toContain("Refunded");
+        expect(wrapper.get("[data-test=booking-cancelled-band]").text()).toContain(
+            `${money(total)} was refunded to your`,
+        );
+        expect(wrapper.text()).not.toContain("Refund pending");
+        expect(wrapper.text().toLowerCase()).not.toContain("retry");
     });
 
     it("shows no refund line for a booking that was not paid", async () => {

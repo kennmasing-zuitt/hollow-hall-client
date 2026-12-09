@@ -9,7 +9,7 @@
     import ErrorState from "../../components/ui/ErrorState.vue";
     import LoadingState from "../../components/ui/LoadingState.vue";
     import TextLink from "../../components/ui/TextLink.vue";
-    import { formatPrice } from "../../lib/format.js";
+    import { refundView } from "../../mods/refunds/lib/cancel.js";
     import { useBookingPoll } from "../../mods/bookings/composables/useBookingPoll.js";
 
     // One booking, opened from My bookings. The only input is the reference in the address;
@@ -27,16 +27,15 @@
         band.value?.focus();
     }
 
-    // The line in the cancelled band: where the refund is now.
-    const refundLine = computed(() => {
-        const refund = booking.value?.refund;
-        if (!refund) return "";
-        const amount = formatPrice(refund.amount);
-        if (refund.status === "pending") return `Your refund of ${amount} is being processed.`;
-        if (refund.status === "refunded")
-            return `${amount} was refunded to your ${booking.value.payment.method}.`;
-        return `The refund of ${amount} did not go through.`;
-    });
+    // The line in the cancelled band: where the refund is now, from the server's refund state.
+    const refundLine = computed(() => refundView(booking.value)?.line ?? "");
+
+    // Still waiting on the server after the last poll: the booking, or its refund.
+    const stuck = computed(
+        () =>
+            gaveUp.value &&
+            (booking.value?.status === "pending" || booking.value?.refund?.status === "pending"),
+    );
 </script>
 
 <template>
@@ -77,7 +76,7 @@
         <div v-if="state === 'ready'" class="booking-detail-body">
             <div class="booking-detail-left">
                 <BookingTicket :booking="booking" />
-                <div v-if="booking.status === 'pending' && gaveUp" class="booking-detail-wait">
+                <div v-if="stuck" class="booking-detail-wait">
                     <p>Still processing. This is taking longer than usual.</p>
                     <button type="button" class="btn btn-outline" @click="checkAgain">
                         Check again
@@ -87,7 +86,12 @@
             <div class="booking-detail-right">
                 <BookingOrder :booking="booking" />
                 <BookingActions v-if="booking.status === 'confirmed'" :booking="booking" />
-                <BookingManage :booking="booking" @cancelled="onCancelled" @refresh="checkAgain" />
+                <BookingManage
+                    :booking="booking"
+                    :recheck="checkAgain"
+                    @cancelled="onCancelled"
+                    @refresh="checkAgain"
+                />
             </div>
         </div>
     </section>

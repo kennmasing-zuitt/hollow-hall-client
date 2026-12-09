@@ -27,8 +27,8 @@ Status notes compare with the group Event Booking System TSD, where some of thes
 | `/events/:id/checkout`                               | [Checkout: review, hold and payment](checkout.md)               | EBS-10, EBS-20, EBS-39, EBS-40, EBS-92, EBS-93 |
 | `/events/:id/checkout/payment`                       | [Checkout: review, hold and payment](checkout.md)               | EBS-10, EBS-20, EBS-39, EBS-40, EBS-92, EBS-93 |
 | `/bookings/:ref/confirmation`                        | [Booking confirmation](confirmation.md)                         | EBS-11, EBS-41                                 |
-| `/my-bookings`                                       | [My bookings, booking details and cancellation](my-bookings.md) | EBS-12, EBS-13, EBS-22, EBS-42                 |
-| `/bookings/:ref`                                     | [My bookings, booking details and cancellation](my-bookings.md) | EBS-12, EBS-13, EBS-22, EBS-42                 |
+| `/my-bookings`                                       | [My bookings, booking details and cancellation](my-bookings.md) | EBS-12, EBS-13, EBS-22, EBS-42, EBS-96         |
+| `/bookings/:ref`                                     | [My bookings, booking details and cancellation](my-bookings.md) | EBS-12, EBS-13, EBS-22, EBS-42, EBS-96         |
 | `/events/:id/enquire/:tierId`                        | [Skybox enquiry form](skybox-enquiry.md)                        | EBS-17, EBS-43                                 |
 | `/admin`                                             | [Admin: events, editor and Pick of the week](admin-events.md)   | EBS-14, EBS-19, EBS-21, EBS-44, EBS-45, EBS-47 |
 | `/admin/events`                                      | [Admin: events, editor and Pick of the week](admin-events.md)   | EBS-14, EBS-19, EBS-21, EBS-44, EBS-45, EBS-47 |

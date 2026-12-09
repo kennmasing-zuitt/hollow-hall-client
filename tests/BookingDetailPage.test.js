@@ -113,18 +113,17 @@ describe("BookingDetailPage: confirmed booking", () => {
         ]);
     });
 
-    it("tells a paid booking to message the organiser, with a Contact organiser button", async () => {
+    it("offers Cancel booking on a paid booking while the server allows it (EBS-96)", async () => {
         const wrapper = await open(GA);
         const manage = wrapper.get("[data-test=booking-manage]");
         expect(manage.text()).toContain("Need to cancel? /");
-        expect(manage.get("[data-test=contact-organiser-text]").text()).toBe(
-            "Paid tickets can't be cancelled in the app. Message the organiser, Live Nation PH, about refunds or changes. They usually reply within 2 working days.",
-        );
-        const contact = manage.get("[data-test=contact-organiser]");
-        expect(contact.text()).toBe("Contact organiser");
-        expect(contact.classes()).toContain("btn-outline");
-        expect(contact.attributes("href")).toMatch(/^mailto:/);
-        expect(manage.find("[data-test=cancel-booking]").exists()).toBe(false);
+        expect(manage.text()).toContain("You can cancel until");
+        expect(manage.text()).not.toContain("Nothing was charged");
+        expect(manage.text()).not.toContain("Paid tickets can't be cancelled");
+        const cancel = manage.get("[data-test=cancel-booking]");
+        expect(cancel.text()).toBe("Cancel booking");
+        expect(cancel.classes()).toContain("btn-outline");
+        expect(manage.find("[data-test=contact-organiser]").exists()).toBe(false);
     });
 
     it("shows the date as a time element in UTC and Manila text", async () => {

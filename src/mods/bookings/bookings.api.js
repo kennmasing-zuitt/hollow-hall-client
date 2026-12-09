@@ -30,10 +30,14 @@ export async function fetchMyBookings() {
     return bookings;
 }
 
-// Cancels the whole booking and starts the refund. No body: there is no partial cancel.
-// Resolves with the updated booking (status "cancelled", refund pending). Rejects with 409
-// ({ code: "cancel_closed" | "not_cancellable" }) when it can no longer be cancelled.
-// TODO(EBS-22): the path and the booking shape are guesses until the backend exists.
+// Cancels the whole booking and starts the refund. No body: there is no partial cancel, and the
+// server reads none. Resolves with the booking as GET /bookings/:ref shows it at that moment:
+// status "cancelled", `cancelledAt`, and `refund` { status: "pending", amount, reason, ... } or
+// null when nothing was paid. The refund is never "refunded" in this answer: the provider
+// settles it later, and only a later read says so. Rejects with 404 (not this user's booking, or
+// a malformed reference), 409 ({ code: "cancel_closed" | "not_cancellable", message }) when it
+// can no longer be cancelled, 401 (signed out). No answer at all (network, timeout, 5xx) means
+// the cancel may or may not have happened: see cancelOutcome() in refunds/lib/cancel.js.
 export async function cancelBooking(ref) {
     const { data } = await api.post(`/bookings/${encodeURIComponent(ref)}/cancel`);
     return data.booking;

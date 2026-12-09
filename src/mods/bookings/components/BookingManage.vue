@@ -1,9 +1,10 @@
 <script setup>
-    // "Need to cancel?" on the booking details page (EBS-22, EBS-42). A paid ticket is not cancelled
-    // in the app (Figma 51-1306): it says to message the organiser. A free booking keeps the
-    // cancel button while it is allowed (nothing was charged). After a cancel it says what
-    // happened. Whole booking only. Times are server time: the page keeps the gap between the
-    // server clock and this browser's clock, and checks again each minute.
+    // "Need to cancel?" on the booking details page (EBS-22, EBS-42, EBS-96). The button shows
+    // whenever the server allows the cancel, for a paid booking too (the refund follows). Past
+    // the cutoff it points to the organiser. After a cancel it says what happened. Whole booking
+    // only. Times are server time: the page keeps the gap between the server clock and this
+    // browser's clock, and checks again each minute. A failed cancel is sorted by cancelOutcome();
+    // when the server gave no answer the page reads the booking before it says anything.
     import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
     import { RouterLink } from "vue-router";
     import DateTime from "../../../components/ui/DateTime.vue";
@@ -11,7 +12,7 @@
     import CancelBookingDialog from "./CancelBookingDialog.vue";
     import RefundStatus from "../../refunds/components/RefundStatus.vue";
     import { cancelBooking } from "../bookings.api.js";
-    import { cancelState } from "../../refunds/lib/cancel.js";
+    import { cancelClosed, cancelOutcome, cancelState } from "../../refunds/lib/cancel.js";
     import { formatPrice } from "../../../lib/format.js";
     import { clockOffset } from "../../checkout/lib/hold.js";
 
@@ -19,6 +20,8 @@
 
     const props = defineProps({
         booking: { type: Object, required: true },
+        // Reads the booking again and resolves with it (null when that read failed too).
+        recheck: { type: Function, default: null },
     });
     // "cancelled" carries the updated booking. "refresh" asks the page to read it again.
     const emit = defineEmits(["cancelled", "refresh"]);
@@ -36,7 +39,6 @@
         () => Date.parse(props.booking.event.startsAt) > now.value + offset.value,
     );
     const refund = computed(() => props.booking.refund);
-    const paid = computed(() => props.booking.total > 0);
     const organiser = computed(() => props.booking.event.organiserName);
     // TODO(EBS-42): the real contact route (or address) of the organiser comes with the API.
     const contactHref = computed(
@@ -76,6 +78,20 @@
         trigger.value?.focus();
     }
 
+    // No answer to the cancel (lost connection, timeout, 5xx): the server may have committed it.
+    // Read the booking: if it is cancelled, show that; otherwise the cancel did not happen.
+    async function settleUnknown() {
+        const fresh = await props.recheck?.();
+        if (fresh?.status === "cancelled") {
+            open.value = false;
+            emit("cancelled", fresh);
+        } else if (fresh && fresh.status !== "confirmed") {
+            open.value = false; // it changed some other way: the page already shows it
+        } else {
+            failed.value = true;
+        }
+    }
+
     async function confirm() {
         busy.value = true;
         failed.value = false;
@@ -84,13 +100,16 @@
             open.value = false;
             emit("cancelled", booking);
         } catch (error) {
-            if (error.response?.status === 409) {
-                // Too late, or no longer confirmed: show what the server says now.
-                if (error.response.data?.code === "cancel_closed") closedByServer.value = true;
+            const outcome = cancelOutcome(error);
+            if (outcome === "refresh" || outcome === "gone") {
+                // Too late, no longer confirmed, or not found: show what the server says now.
+                if (cancelClosed(error)) closedByServer.value = true;
                 open.value = false;
                 emit("refresh");
+            } else if (outcome === "session") {
+                open.value = false; // api.js sends the user to sign in
             } else {
-                failed.value = true;
+                await settleUnknown();
             }
         } finally {
             busy.value = false;
@@ -124,10 +143,11 @@
 
         <template v-else>
             <h2 class="label booking-manage-heading">Need to cancel? /</h2>
-            <template v-if="state === 'available' && !paid">
+            <template v-if="state === 'available'">
                 <p class="booking-manage-text">
-                    You can cancel until <DateTime :value="booking.cancelUntil" />. Nothing was
-                    charged.
+                    You can cancel until <DateTime :value="booking.cancelUntil" />.{{
+                        booking.total > 0 ? "" : " Nothing was charged."
+                    }}
                 </p>
                 <button
                     ref="trigger"
@@ -141,14 +161,12 @@
             </template>
             <template v-else>
                 <p class="booking-manage-text" data-test="contact-organiser-text">
-                    {{
-                        paid
-                            ? "Paid tickets can't be cancelled in the app."
-                            : "It is too late to cancel in the app."
-                    }}
-                    Message the organiser<template v-if="organiser">, {{ organiser }},</template>
-                    about {{ paid ? "refunds or changes" : "changes" }}. They usually reply within 2
-                    working days.
+                    It is too late to cancel in the app. Message the organiser<template
+                        v-if="organiser"
+                        >, {{ organiser }},</template
+                    >
+                    about {{ booking.total > 0 ? "refunds or changes" : "changes" }}. They usually
+                    reply within 2 working days.
                 </p>
                 <a
                     class="btn btn-outline booking-manage-button"
