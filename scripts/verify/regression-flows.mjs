@@ -22,7 +22,14 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { join } from "node:path";
 import { sleep } from "./core.mjs";
 import { COLUMNS, parseCsv } from "./admin-bookings-flows.mjs";
-import { WIDTHS, auditMail, csvProblems, findSecrets, scrub } from "./regression-helpers.mjs";
+import {
+    WIDTHS,
+    auditMail,
+    csvProblems,
+    findSecrets,
+    qrSafeShot,
+    scrub,
+} from "./regression-helpers.mjs";
 
 const HHB = /^HHB-\d{6}-\d{4,}$/;
 const HHP = /^HHP-\d{6}-\d{4,}$/;
@@ -389,6 +396,17 @@ export function regressionFlows(k) {
             `new Set(window.__reg.filter((r) => r.method !== "GET" && r.csrf).map((r) => r.csrf)).size`,
         );
 
+    // Screenshots never show a scannable booking QR (HHB1:<ref>.<secret>): when a page has one, the
+    // check says it was masked at every width.
+    const qrReport = (check) => (name, m) => {
+        if (m.found > 0)
+            check(
+                `${name}: the booking QR is hidden in the screenshot at every width`,
+                m.hidden && m.widths > 0,
+                { qrOnPage: m.found, widths: m.widths },
+            );
+    };
+
     const finish = (checks, files, extra = {}) => {
         const result = {
             ok: checks.every((c) => c.ok),
@@ -536,8 +554,9 @@ export function regressionFlows(k) {
 
     const realJourney = {
         about: "Real API only (up --mocks off, local server v1.3.0 + mail catcher, fake provider): the whole customer journey of EBS-101. API contract first (names 1-50, password 7/8/72/73 bytes, +63 mobile, 422 for a foreign number, CSRF); then one customer through the PAGE: register with padded names, Events search, WAKAS, 2 GA + 1 VIP held, a declined then a good card, the confirmation (HHB/HHP refs), My bookings, the details with the QR equal to the server's; owner-only QR (another customer and the organiser get 404, the CSV has no QR column); a Skybox enquiry, the organiser's reply through the page and the caught mail; the organiser's CSV (one row per tier, total on the first line only); the customer's cancel and the refund (Refunded only after a read); a failed refund retried by the organiser. Last, the mail catcher holds only the three MVP emails, to example.com addresses, and every booking made ends cancelled and refunded.",
-        async run(page, shot, state, shared) {
+        async run(page, rawShot, state, shared) {
             const { list: checks, check } = checksOf(shared);
+            const shot = qrSafeShot(page, rawShot, qrReport(check));
             const files = [];
             const users = realUsers(state.runtime.serverDir);
             const serverDir = state.runtime.serverDir;
@@ -1055,8 +1074,9 @@ export function regressionFlows(k) {
 
     const realResilience = {
         about: "Real API only: stale identity (a password reset in another cookie jar ends the open tab's session: its next private call is 401 and the tab lands on sign-in with its page remembered; a cookie swapped to a customer under an organiser's tab shows the server's 403 sentence), ten parallel reads each of /auth/me, /bookings, /events and /bookings/:ref from two sessions (all 200, equal, no cross-user data), a browser clock 10 minutes fast and slow (the countdown still equals the server's) and 25 minutes fast (no Time's up before the server says so), answers lost AFTER the server committed (hold, cancel, organiser reply, refund retry: no false success, one row on the server), CSRF and cookie rejections (403 without, 403 with another session's token, 401 without a cookie, the page's token changes with the session), and ownership / organiser-only denials with the server's own sentences.",
-        async run(page, shot, state, shared) {
+        async run(page, rawShot, state, shared) {
             const { list: checks, check } = checksOf(shared);
+            const shot = qrSafeShot(page, rawShot, qrReport(check));
             const files = [];
             const users = realUsers(state.runtime.serverDir);
             const serverDir = state.runtime.serverDir;
@@ -1332,7 +1352,7 @@ export function regressionFlows(k) {
                     "the confirm button",
                 );
                 await page.until(
-                    `${JSON.stringify(true)} && !document.querySelector("[data-test=cancel-booking-dialog]")`,
+                    `!document.querySelector("[data-test=cancel-booking-dialog]")`,
                     "the dialog to close",
                     20000,
                 );
@@ -1601,8 +1621,9 @@ export function regressionFlows(k) {
 
     const realLayout = {
         about: "Real API only: 11 screens (sign-in, Home, Events, an event, checkout step 01, payment, confirmation, My bookings, booking details, organiser Bookings, organiser Refunds) at every width given with --width (use 390,768,1440,1920,2560,3840) with a horizontal-scroll check at each; keyboard and focus by real key events (Tab / Shift+Tab / Enter / Escape on sign-in, checkout, the cancel dialog and the organiser's reply form: a visible focus ring at every stop, the dialog keeps the focus and gives it back); deep links (fresh load) to a booking, a checkout, the organiser's Refunds and a reset link, signed in and out; reload; the sign-in return path; back and forward after paying (no second hold, no second payment).",
-        async run(page, shot, state, shared) {
+        async run(page, rawShot, state, shared) {
             const { list: checks, check } = checksOf(shared);
+            const shot = qrSafeShot(page, rawShot, qrReport(check));
             const files = [];
             const users = realUsers(state.runtime.serverDir);
             await go(page, "/");
@@ -1989,7 +2010,7 @@ export function regressionFlows(k) {
     // =====================================================================================
 
     const realRelease = {
-        about: "Real API only, run last: the audit that ends a regression run. Every booking the real-journey / real-resilience / real-layout flows made (the ledger) is cancelled with the refund refunded; the leftovers of the older module flows on the seeded customer are cancelled and refunded too (counted, not hidden); the mail catcher holds only the three MVP emails, to example.com / .invalid addresses; the saved evidence (JSON and text) holds no token, QR secret, cookie, CSRF value or key; the verify database is the local one.",
+        about: "Real API only, run last: the audit that ends a regression run. Every booking the real-journey / real-resilience / real-layout flows made (the ledger) is cancelled with the refund refunded; the leftovers of the older module flows on the seeded customer are cancelled and refunded too: what the customer can still cancel, then, for bookings past the cancel window or with a refund the server will not retry, the organiser's event cancel (that event stays cancelled on the local stack); the flow FAILS while any test payment stays unrefunded; the mail catcher holds only the three MVP emails, to example.com / .invalid addresses; the saved evidence (JSON and text) holds no token, QR secret, cookie, CSRF value or key; the verify database is the local one.",
         async run(page, shot, state, shared) {
             const { list: checks, check } = checksOf(shared);
             const users = realUsers(state.runtime.serverDir);
@@ -2069,24 +2090,45 @@ export function regressionFlows(k) {
                 if (!pending.length) break;
                 await sleep(1000);
             }
-            const left = await rowsOf();
+            let left = await rowsOf();
             check(
-                "the seeded customer's leftovers from the older flows: everything the product can still cancel is cancelled, nothing is left refund-pending",
+                "the seeded customer's leftovers from the older flows: everything the customer can still cancel is cancelled, nothing is left refund-pending",
                 pending.length === 0 &&
                     !left.some((b) => b.status === "confirmed" && b.cancellable),
                 { cancelled, failedRefundsRetried: retried, pending: pending.map((b) => b.ref) },
             );
+
+            // What the customer cannot close (the 24 h window is over, or a refund the server will
+            // not retry) the organiser closes through the product: cancelling the event refunds
+            // every booking on it (POST /admin/events/:id/cancel). The local stack is a test stack;
+            // that event is cancelled for good, so a release run is the LAST run on it.
+            const stuck = (rows) =>
+                rows.filter(
+                    (b) =>
+                        (b.status === "confirmed" && !b.cancellable) ||
+                        b.refund?.status === "failed",
+                );
+            const eventsToCancel = [...new Set(stuck(left).map((b) => b.event?.id))].filter(
+                Boolean,
+            );
+            const eventCancels = [];
+            for (const id of eventsToCancel) {
+                const done = await organiser.post(`/admin/events/${id}/cancel`);
+                eventCancels.push({ status: done.status, refundedCount: done.body?.refundedCount });
+            }
+            if (eventsToCancel.length) {
+                for (let i = 0; i < 120; i += 1) {
+                    left = await rowsOf();
+                    if (!left.some((b) => b.refund?.status === "pending")) break;
+                    await sleep(1000);
+                }
+            }
+            left = await rowsOf();
+            const unrefunded = stuck(left).map((b) => b.ref);
             check(
-                "listed, not hidden: test payments the product can no longer refund (confirmed after the cancel window closed; a refund the server refuses to retry)",
-                true,
-                {
-                    cancelWindowClosed: left
-                        .filter((b) => b.status === "confirmed")
-                        .map((b) => b.ref),
-                    refundStillFailed: left
-                        .filter((b) => b.refund?.status === "failed")
-                        .map((b) => b.ref),
-                },
+                "every test payment of the seeded customer ends refunded: none is confirmed and paid, none has a failed refund",
+                unrefunded.length === 0,
+                { eventsCancelled: eventsToCancel.length, eventCancels, unrefunded },
             );
 
             // Mail.

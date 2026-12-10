@@ -10,6 +10,7 @@ import {
     csvProblems,
     findSecrets,
     isTestAddress,
+    qrSafeShot,
     scrub,
     testCounts,
     writeArchive,
@@ -194,5 +195,63 @@ describe("test counts", () => {
 
     it("is all zero for output with no summary", () => {
         expect(testCounts("nothing").tests.total).toBe(0);
+    });
+});
+
+describe("QR masking for screenshots", () => {
+    // A page stand-in: run() answers the mask and unmask scripts the way a real page would.
+    const fakePage = (qrs, hidesIt = true) => {
+        const log = [];
+        return {
+            log,
+            run: async (script) => {
+                if (script.includes("remove()")) {
+                    log.push("unmask");
+                    return true;
+                }
+                log.push("mask");
+                return { found: qrs, hidden: hidesIt ? qrs : 0 };
+            },
+        };
+    };
+
+    it("masks before every width's capture, unmasks after, and reports the QR as hidden", async () => {
+        const page = fakePage(1);
+        const captured = [];
+        const shot = async (name, prepare) => {
+            for (const w of [390, 1440]) {
+                await prepare(page);
+                captured.push(`${name}-${w}:${page.log.at(-1)}`);
+            }
+            return [name];
+        };
+        const reports = [];
+        const files = await qrSafeShot(page, shot, (name, m) => reports.push([name, m]))("booking");
+        expect(files).toEqual(["booking"]);
+        expect(captured).toEqual(["booking-390:mask", "booking-1440:mask"]);
+        expect(page.log.at(-1)).toBe("unmask");
+        expect(reports).toEqual([["booking", { found: 1, hidden: true, widths: 2 }]]);
+    });
+
+    it("reports a QR that is still visible, and a page without one", async () => {
+        const reports = [];
+        const run = async (page) =>
+            qrSafeShot(
+                page,
+                async (name, prepare) => {
+                    await prepare(page);
+                    return [name];
+                },
+                (name, m) => reports.push(m),
+            )("x");
+        await run(fakePage(1, false));
+        await run(fakePage(0));
+        expect(reports[0]).toMatchObject({ found: 1, hidden: false });
+        expect(reports[1]).toMatchObject({ found: 0, hidden: true });
+    });
+
+    it("finds the QR secret in any HHB1: payload, not only the exact code alphabet", () => {
+        expect(findSecrets("HHB1:HHB-261210-0001.0OIL19")).toEqual(["qr secret"]);
+        expect(findSecrets("the QR (HHB1:<ref>.<6 chars>)")).toEqual([]);
     });
 });

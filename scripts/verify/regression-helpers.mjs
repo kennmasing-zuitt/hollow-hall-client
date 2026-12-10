@@ -12,7 +12,7 @@ export const WIDTHS = [390, 768, 1440, 1920, 2560, 3840];
 const SECRET_PATTERNS = [
     ["stripe key", /\b(?:pk|sk|rk)_(?:test|live)_[A-Za-z0-9]+/g],
     ["stripe key", /\b(?:pk|sk|rk)_[A-Za-z0-9]{16,}/g],
-    ["qr secret", /HHB1:HHB-\d{6}-\d{4,}\.[2-9A-HJKMNP-TV-Z]{6}/g],
+    ["qr secret", /HHB1:[A-Za-z0-9._-]{6,}/g],
     ["session cookie", /\bhh\.sid=[^\s;"',]+/g],
     ["cookie header", /\b(?:Set-)?Cookie:\s*[^\n"]+/gi],
     // A token in a URL fragment or query, or as a JSON / header value ("token": "…", X-CSRF-Token: …).
@@ -92,6 +92,48 @@ export function csvProblems(rows, columns) {
         } else if (row[totalAt]) problems.push(`${ref}: a total on a later line`);
     }
     return problems;
+}
+
+// A screenshot must never show a scannable booking QR: its payload is HHB1:<ref>.<secret>, and the
+// evidence ends up in PR images. `maskQr(page)` injects a style that hides every booking QR and
+// returns how many there are and how many are really hidden; `unmaskQr(page)` takes the style off.
+export const QR_SELECTOR = '[data-test="booking-qr"]';
+export const maskQr = (page) =>
+    page.run(`(() => {
+        if (!document.getElementById("__qr-mask")) {
+            const style = document.createElement("style");
+            style.id = "__qr-mask";
+            style.textContent = '${QR_SELECTOR}{visibility:hidden !important}';
+            document.head.append(style);
+        }
+        const found = [...document.querySelectorAll('${QR_SELECTOR}')];
+        return {
+            found: found.length,
+            hidden: found.filter((el) => getComputedStyle(el).visibility === "hidden").length,
+        };
+    })()`);
+export const unmaskQr = (page) =>
+    page.run(`(document.getElementById("__qr-mask")?.remove(), true)`);
+
+// `shot` (from the verify CLI) wrapped so the QR is masked before every capture, at every width,
+// and put back after. `report(name, {found, hidden, widths})` gets one entry per screenshot name.
+export function qrSafeShot(page, shot, report) {
+    return async (name, prepare) => {
+        const seen = [];
+        try {
+            return await shot(name, async (p) => {
+                if (prepare) await prepare(p);
+                seen.push(await maskQr(p));
+            });
+        } finally {
+            await unmaskQr(page).catch(() => {});
+            report(name, {
+                found: Math.max(0, ...seen.map((m) => m.found)),
+                hidden: seen.every((m) => m.hidden === m.found),
+                widths: seen.length,
+            });
+        }
+    };
 }
 
 // Saves `value` as JSON under `dir`, scrubbed, and returns the path. The file is the archive: it
