@@ -36,6 +36,8 @@ import { adminEnquiriesFlows } from "./admin-enquiries-flows.mjs";
 import { adminRefundsFlows } from "./admin-refunds-flows.mjs";
 import { adminEventsFlows } from "./admin-events-flows.mjs";
 import { recoveryFlows } from "./recovery-flows.mjs";
+import { regressionFlows } from "./regression-flows.mjs";
+import { release } from "./release.mjs";
 import { seedMockup } from "./seed-mockup.mjs";
 
 const USERS = Object.fromEntries(
@@ -1984,6 +1986,12 @@ Object.assign(flows, adminRefundsFlows({ signIn, go, settle, realUsers }));
 // The password recovery flows (EBS-104) live in recovery-flows.mjs.
 Object.assign(flows, recoveryFlows({ signIn, go, settle, submitForm, whoAmI, AUTH, realUsers }));
 
+// The regression and release evidence flows (EBS-101) live in regression-flows.mjs.
+Object.assign(
+    flows,
+    regressionFlows({ signIn, go, settle, click, button, submitForm, whoAmI, AUTH, realUsers }),
+);
+
 // Every route in the feature map, as the user who may open it. `expect` is where it should land
 // (a RegExp source) when that differs from the path. `from` reads a real id from a list page.
 export const TOUR = [
@@ -2150,11 +2158,13 @@ export default {
         "signout                            sign out (store action, no reload)",
         "flow <name> [--width 390,1440]     run a whole journey with screenshots; `flow --list` names them",
         "fit admin|wide [script args]       run scripts/check-admin-390.mjs or check-wide.mjs against this instance",
+        "release [--out dir] [--dry-run]    run format:check, lint, test and build, archive commands, rc, test counts and the gates NOT run (release.json); needs `down` first",
         "publish --pr N --label L [--only a,b] [--dry-run]  push .verify/evidence/L screenshots to the verify-evidence branch; prints PR Markdown",
     ],
 
     commands: {
         publish,
+        release,
         "seed-mockup"(args, { instance }) {
             const state = instance.require();
             if (state.runtime?.mocks !== "off")

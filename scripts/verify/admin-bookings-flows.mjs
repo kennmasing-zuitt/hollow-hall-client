@@ -12,7 +12,7 @@
 // details and the export through the UI compared with direct API calls.
 
 const REF = /^HHB-\d{6}-\d{4,}$/;
-const COLUMNS = [
+export const COLUMNS = [
     "Booking",
     "Buyer name",
     "Buyer email",
@@ -29,7 +29,7 @@ const COLUMNS = [
 const COUNT = /^([\d,]+) OF ([\d,]+) · NEWEST FIRST$/;
 
 // One CSV line into cells (RFC 4180: quotes wrap , " and line breaks, "" is a quote).
-function parseCsv(text) {
+export function parseCsv(text) {
     const rows = [];
     let row = [];
     let cell = "";
