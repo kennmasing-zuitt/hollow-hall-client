@@ -58,5 +58,4 @@ The verify CLI (headless Chrome over the DevTools protocol, already in the repo)
 - A password reset ends every session of the user, including the cookie jar the user registered with: sign in again before reading.
 - The cancel window closes 24 hours before the event: a flow needs an event further away than that (WAKAS AT SIMULA is seeded about 2 days out; when it is not, the journey fails with that reason).
 - Display titles and buttons are upper-cased by CSS: read `textContent`, compare case-insensitively.
-- Admin lists put a long unbroken buyer name (the server allows 50 characters) past the right edge at 390 px: the layout flow reports it as a sideways scroll. See the PR's Known gaps.
 - `fit admin` needs mocks on (it signs in as the mock admin); in real mode `real-layout` does the equivalent sideways check.
