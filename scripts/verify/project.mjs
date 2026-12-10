@@ -38,6 +38,7 @@ import { adminEventsFlows } from "./admin-events-flows.mjs";
 import { recoveryFlows } from "./recovery-flows.mjs";
 import { regressionFlows } from "./regression-flows.mjs";
 import { release } from "./release.mjs";
+import { qrSafeShot } from "./regression-helpers.mjs";
 import { seedMockup } from "./seed-mockup.mjs";
 
 const USERS = Object.fromEntries(
@@ -2232,12 +2233,24 @@ export default {
                     if (list.at(-1) !== width) await page.setWidth(width);
                     return files.map(rel);
                 };
+                // Every flow's screenshots hide the booking QR (its payload HHB1:<ref>.<secret> is
+                // a secret) at every width. A flow whose QR stayed visible fails here.
+                const qrShots = [];
+                const safeShot = qrSafeShot(page, shot, (name, m) => qrShots.push({ name, ...m }));
                 const started = Date.now();
-                const result = await flow.run(page, shot, state);
+                const result = await flow.run(page, safeShot, state);
+                const withQr = qrShots.filter((m) => m.found > 0);
+                const visible = withQr
+                    .filter((m) => !m.hidden || m.widths === 0)
+                    .map((m) => m.name);
                 return {
                     flow: args._[0],
                     seconds: Math.round((Date.now() - started) / 100) / 10,
                     ...result,
+                    ...(result.ok === undefined && !visible.length
+                        ? {}
+                        : { ok: result.ok !== false && !visible.length }),
+                    qrMasked: { shotsWithQr: withQr.map((m) => m.name), visible },
                 };
             });
         },
