@@ -29,7 +29,7 @@ const rel = (path) => relative(root, path);
 // Opens the page, runs fn(page, state), closes the connection. Adds console errors to the result.
 async function withPage(fn) {
     const state = instance.require();
-    const page = await connectPage(state);
+    const page = await connectPage(state, { mask: project.screenshotMask });
     try {
         const result = await fn(page, state);
         if (page.consoleErrors.length) result.consoleErrors = page.consoleErrors.slice(0, 10);

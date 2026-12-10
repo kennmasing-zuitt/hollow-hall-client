@@ -246,7 +246,43 @@ export async function startChrome(instance) {
 
 // A small DevTools client on the instance's one page. Emulation settings last only while this
 // connection is open, so each command sets the width it needs.
-export async function connectPage(state) {
+// Screenshots hide these selectors (project.screenshotMask) for the length of each capture, so a
+// secret on the page (e.g. a scannable booking QR) never reaches evidence or the public
+// verify-evidence branch. visibility:hidden keeps the layout and the DOM, so flows can still read it.
+export const MASK_STYLE_ID = "__verify-screenshot-mask";
+export function maskScript(selectors) {
+    const css = `${selectors.join(",")}{visibility:hidden !important}`;
+    return `(() => {
+        let style = document.getElementById(${JSON.stringify(MASK_STYLE_ID)});
+        if (!style) {
+            style = document.createElement("style");
+            style.id = ${JSON.stringify(MASK_STYLE_ID)};
+            document.head.append(style);
+        }
+        style.textContent = ${JSON.stringify(css)};
+        const found = [...document.querySelectorAll(${JSON.stringify(selectors.join(","))})];
+        return found.filter((el) => getComputedStyle(el).visibility !== "hidden").length;
+    })()`;
+}
+export const unmaskScript = `(document.getElementById(${JSON.stringify(MASK_STYLE_ID)})?.remove(), true)`;
+
+// Runs capture() with the selectors hidden and always shows them again afterwards. Refuses to
+// capture when a masked element is still visible.
+export async function withMask(run, selectors, capture) {
+    if (!selectors?.length) return capture();
+    const visible = await run(maskScript(selectors));
+    try {
+        if (visible)
+            throw new VerifyError(
+                `Screenshot refused: ${visible} masked element(s) still visible.`,
+            );
+        return await capture();
+    } finally {
+        await run(unmaskScript);
+    }
+}
+
+export async function connectPage(state, { mask = [] } = {}) {
     const list = await (await fetch(`http://127.0.0.1:${state.chrome.port}/json/list`)).json();
     const target = list.find((t) => t.type === "page");
     if (!target) throw new VerifyError("Chrome has no page open.", "Run `down` then `up`.");
@@ -334,8 +370,12 @@ export async function connectPage(state) {
             await sleep(300);
             await page.until(`document.readyState === "complete"`, "page load");
         },
-        // Viewport shot, plus a full-page shot when full is set. Returns the file paths.
-        async screenshot(file, { full = false } = {}) {
+        // Viewport shot, plus a full-page shot when full is set, with project.screenshotMask
+        // hidden (see withMask). Returns the file paths.
+        screenshot(file, options = {}) {
+            return withMask(page.run, mask, () => page.captureFiles(file, options));
+        },
+        async captureFiles(file, { full = false } = {}) {
             const files = [];
             const shot = await send("Page.captureScreenshot", { format: "png" });
             writeFileSync(file, Buffer.from(shot.data, "base64"));

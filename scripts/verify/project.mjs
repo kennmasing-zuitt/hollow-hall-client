@@ -2035,6 +2035,8 @@ export const TOUR = [
 export default {
     name: "hollow-hall-client",
     defaultWidths: "390,1440",
+    // A booking QR carries HHB1:<ref>.<secret>; no screenshot may show it scannable.
+    screenshotMask: ['[data-test="booking-qr"]'],
     validateUp: modeArgs,
     stopExtra: stopServer,
     settle,
