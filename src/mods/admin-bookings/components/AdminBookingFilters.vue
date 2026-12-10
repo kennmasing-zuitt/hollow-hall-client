@@ -115,7 +115,7 @@
     .filters-chips {
         display: flex;
         align-items: center;
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
         gap: 12px;
     }
     .chip-row {
@@ -161,6 +161,7 @@
         }
         .filters-chips {
             flex-direction: column;
+            flex-wrap: nowrap;
             align-items: stretch;
             min-width: 0;
             gap: 14px;

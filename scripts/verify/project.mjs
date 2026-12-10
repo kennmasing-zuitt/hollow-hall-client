@@ -36,6 +36,9 @@ import { adminEnquiriesFlows } from "./admin-enquiries-flows.mjs";
 import { adminRefundsFlows } from "./admin-refunds-flows.mjs";
 import { adminEventsFlows } from "./admin-events-flows.mjs";
 import { recoveryFlows } from "./recovery-flows.mjs";
+import { regressionFlows } from "./regression-flows.mjs";
+import { release } from "./release.mjs";
+import { qrSafeShot } from "./regression-helpers.mjs";
 import { seedMockup } from "./seed-mockup.mjs";
 
 const USERS = Object.fromEntries(
@@ -1984,6 +1987,12 @@ Object.assign(flows, adminRefundsFlows({ signIn, go, settle, realUsers }));
 // The password recovery flows (EBS-104) live in recovery-flows.mjs.
 Object.assign(flows, recoveryFlows({ signIn, go, settle, submitForm, whoAmI, AUTH, realUsers }));
 
+// The regression and release evidence flows (EBS-101) live in regression-flows.mjs.
+Object.assign(
+    flows,
+    regressionFlows({ signIn, go, settle, click, button, submitForm, whoAmI, AUTH, realUsers }),
+);
+
 // Every route in the feature map, as the user who may open it. `expect` is where it should land
 // (a RegExp source) when that differs from the path. `from` reads a real id from a list page.
 export const TOUR = [
@@ -2152,11 +2161,13 @@ export default {
         "signout                            sign out (store action, no reload)",
         "flow <name> [--width 390,1440]     run a whole journey with screenshots; `flow --list` names them",
         "fit admin|wide [script args]       run scripts/check-admin-390.mjs or check-wide.mjs against this instance",
+        "release [--out dir] [--dry-run]    run format:check, lint, test and build, archive commands, rc, test counts and the gates NOT run (release.json); needs `down` first",
         "publish --pr N --label L [--only a,b] [--dry-run]  push .verify/evidence/L screenshots to the verify-evidence branch; prints PR Markdown",
     ],
 
     commands: {
         publish,
+        release,
         "seed-mockup"(args, { instance }) {
             const state = instance.require();
             if (state.runtime?.mocks !== "off")
@@ -2224,12 +2235,24 @@ export default {
                     if (list.at(-1) !== width) await page.setWidth(width);
                     return files.map(rel);
                 };
+                // Every flow's screenshots hide the booking QR (its payload HHB1:<ref>.<secret> is
+                // a secret) at every width. A flow whose QR stayed visible fails here.
+                const qrShots = [];
+                const safeShot = qrSafeShot(page, shot, (name, m) => qrShots.push({ name, ...m }));
                 const started = Date.now();
-                const result = await flow.run(page, shot, state);
+                const result = await flow.run(page, safeShot, state);
+                const withQr = qrShots.filter((m) => m.found > 0);
+                const visible = withQr
+                    .filter((m) => !m.hidden || m.widths === 0)
+                    .map((m) => m.name);
                 return {
                     flow: args._[0],
                     seconds: Math.round((Date.now() - started) / 100) / 10,
                     ...result,
+                    ...(result.ok === undefined && !visible.length
+                        ? {}
+                        : { ok: result.ok !== false && !visible.length }),
+                    qrMasked: { shotsWithQr: withQr.map((m) => m.name), visible },
                 };
             });
         },

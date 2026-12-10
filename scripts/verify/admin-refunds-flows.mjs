@@ -396,6 +396,14 @@ export function adminRefundsFlows(k) {
             const [A, B, C, D, E] = made.map((m) => m.ref);
 
             // --- the failed and pending states: the verify database only ---
+            // The real refunds as the server made them, kept to put them back at the end: a
+            // test payment must not stay "refund failed" because of a state this flow wrote.
+            const originals = await writeDb(async (bookings) =>
+                (await bookings.find({ ref: { $in: [A, C, D, E] } }).toArray()).map((b) => ({
+                    ref: b.ref,
+                    refund: b.refund,
+                })),
+            );
             const wrote = await writeDb(async (bookings) => {
                 const at = () => new Date();
                 const failed = {
@@ -846,6 +854,32 @@ export function adminRefundsFlows(k) {
                 await page.run(
                     `typeof window.__mockCalls === "undefined" && Object.keys(sessionStorage).every((k) => !k.startsWith("hh-mock-"))`,
                 ),
+            );
+            // Put back every refund this flow wrote that the retries did not settle.
+            const restored = await writeDb(async (bookings) => {
+                const out = [];
+                for (const { ref, refund } of originals) {
+                    out.push(
+                        (
+                            await bookings.updateOne(
+                                { ref, "refund.status": { $ne: "refunded" } },
+                                { $set: { refund } },
+                            )
+                        ).modifiedCount,
+                    );
+                }
+                const rows = await bookings
+                    .find({ ref: { $in: originals.map((o) => o.ref) } })
+                    .toArray();
+                return {
+                    restored: out.reduce((a, b) => a + b, 0),
+                    rows: rows.map((b) => b.refund?.status),
+                };
+            });
+            check(
+                "the refunds this flow wrote into the verify database are put back: all four end refunded, as the server made them",
+                originals.length === 4 && restored.rows.every((status) => status === "refunded"),
+                restored,
             );
             notChecked.push(
                 "Stripe or PayMongo refunds: the provider is the fake one",

@@ -46,3 +46,5 @@ Status notes compare with the group Event Booking System TSD, where some of thes
 | `/dev/photo-looks`                                   | [Photo looks (dev page)](photo-looks.md)                        | EBS-2                                                  |
 
 `npm run verify -- flow tour` opens every route above as the right user (except the dev-only page) and flags wrong landings and error states.
+
+Not a route: [Release evidence](release-evidence.md) (EBS-101) describes the regression flows (`real-journey`, `real-resilience`, `real-layout`, `real-release`) and `verify -- release`.
